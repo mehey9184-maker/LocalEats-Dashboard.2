@@ -153,7 +153,9 @@ try{
           throw new Error('Order card entrance animation did not settle before action measurement.');
         });
         assert.equal(await button.isEnabled(),shouldEnable,name+' activation state');
-        const box=await button.boundingBox();assert.ok(box&&box.width>0&&box.height>=44,'Pickup action must remain at least 44px tall after animation settles');
+        const geometry=await button.evaluate(element=>({box:element.getBoundingClientRect(),minHeight:Number.parseFloat(getComputedStyle(element).minHeight),offsetHeight:element.offsetHeight}));
+        assert.equal(geometry.minHeight,44,'Pickup action CSS minimum height remains 44px');
+        assert.ok(geometry.box.width>0&&geometry.box.height>=43.9&&geometry.offsetHeight>=44,'Pickup action visual height must remain 44px within subpixel layout tolerance');
         if(shouldEnable){await button.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));await button.click({trial:true});}
       };
       const absent=async name=>assert.equal(await action(name).count(),0,name+' must not appear at this stage');
