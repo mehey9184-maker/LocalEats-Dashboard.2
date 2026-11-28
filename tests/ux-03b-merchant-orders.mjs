@@ -138,7 +138,7 @@ try{
       const action=name=>main.getByRole('button',{name,exact:true});
       const refresh=()=>page.evaluate(()=>window.dispatchEvent(new Event('focus')));
       const check=async(name,shouldEnable=enabled)=>{
-        const button=action(name);await button.waitFor({state:'visible'});
+        const button=action(name);assert.equal(await button.count(),1,name+' must render exactly one pickup action');await button.waitFor({state:'visible'});
         assert.equal(await button.isEnabled(),shouldEnable,name+' activation state');
         const box=await button.boundingBox();assert.ok(box&&box.width>0&&box.height>0);
         if(shouldEnable){await button.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));await button.click({trial:true});}
@@ -149,6 +149,7 @@ try{
       await noForeign();await capture('empty');
       // No push delivered: exercise the existing focus-triggered authoritative reconciliation.
       order=snapshot('pending');await refresh();
+      assert.equal(await main.getByRole('group',{name:'Pickup order actions',exact:true}).count(),1,'One pickup action group per real order');
       await check('Accept → Preparing');await check('Reject order (reason required)');
       await absent('Confirm handover');await noForeign();
       await capture('missed-push-reconciled-pending');
