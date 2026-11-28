@@ -138,9 +138,22 @@ try{
       const action=name=>main.getByRole('button',{name,exact:true});
       const refresh=()=>page.evaluate(()=>window.dispatchEvent(new Event('focus')));
       const check=async(name,shouldEnable=enabled)=>{
-        const button=action(name);assert.equal(await button.count(),1,name+' must render exactly one pickup action');await button.waitFor({state:'visible'});
+        const button=action(name);await button.first().waitFor({state:'visible'});
+        assert.equal(await button.count(),1,name+' must render exactly one pickup action');
+        await button.evaluate(async element=>{
+          const card=element.closest('.order-card');
+          if(!card)return;
+          for(let frame=0;frame<60;frame++){
+            const transform=getComputedStyle(card).transform;
+            if(transform==='none')return;
+            const matrix=new DOMMatrixReadOnly(transform);
+            if(Math.abs(matrix.a-1)<0.001&&Math.abs(matrix.d-1)<0.001)return;
+            await new Promise(requestAnimationFrame);
+          }
+          throw new Error('Order card entrance animation did not settle before action measurement.');
+        });
         assert.equal(await button.isEnabled(),shouldEnable,name+' activation state');
-        const box=await button.boundingBox();assert.ok(box&&box.width>0&&box.height>0);
+        const box=await button.boundingBox();assert.ok(box&&box.width>0&&box.height>=44,'Pickup action must remain at least 44px tall after animation settles');
         if(shouldEnable){await button.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));await button.click({trial:true});}
       };
       const absent=async name=>assert.equal(await action(name).count(),0,name+' must not appear at this stage');
