@@ -693,7 +693,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         <button
           onClick={handleSyncAndVerify}
           disabled={isSyncing}
-          className="px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 shrink-0 w-full sm:w-auto"
+          className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 shrink-0 w-full sm:w-auto"
         >
           <RefreshCw size={16} className={isSyncing ? "animate-spin" : ""} />
           <span>{isSyncing ? "Verifying..." : "Sync & Verify"}</span>
@@ -739,7 +739,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               }
             }}
             className={cn(
-              "px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all duration-300 w-full md:w-auto shrink-0 shadow-md flex items-center justify-center gap-2",
+              "min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all duration-300 w-full md:w-auto shrink-0 shadow-md flex items-center justify-center gap-2",
               shops.some(s => s.is_active)
                 ? "bg-primary text-white hover:bg-primary/90 shadow-primary/20"
                 : "bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20"
@@ -751,25 +751,25 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
       )}
 
       {/* "At a Glance" Top Status Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+      <div data-testid="merchant-home-stat-grid" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
         {/* Today's Orders Card */}
         <motion.div
           whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-3 sm:p-5 md:p-6 min-w-0 shadow-sm relative overflow-hidden"
         >
-          <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Today's Orders</p>
-            <div className="p-2 bg-orange-500/10 rounded-xl text-orange-500">
+          <div className="flex justify-between items-start gap-1">
+            <p className="text-xs font-black uppercase tracking-normal sm:tracking-wider text-on-surface">Today's Orders</p>
+            <div className="shrink-0 p-1.5 sm:p-2 bg-orange-500/10 rounded-xl text-orange-500">
               <ReceiptText size={18} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
+          <div className="mt-3 sm:mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className={cn("font-black text-on-surface tracking-tight",orderReadState==="fresh" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
               {orderReadState==="fresh" ? todayOrdersCount : orderReadState==="failed" ? "Unavailable" : "Loading…"}
             </span>
             <span className={cn(
-              "text-[10px] font-black px-2 py-0.5 rounded-full flex items-center gap-1",
-              todayTrendIsPositive ? "bg-emerald-500/15 text-emerald-500" : "bg-rose-500/15 text-rose-500"
+              "text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1",
+              todayTrendIsPositive ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300" : "bg-rose-500/15 text-rose-800 dark:text-rose-300"
             )}>
               {orderReadState==="fresh" ? `${todayTrendIsPositive ? "↑" : "↓"} ${todayTrendText}` : "Open Orders to verify"}
             </span>
@@ -780,11 +780,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         {/* Pay at Shop Card */}
         <motion.div
           whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-3 sm:p-5 md:p-6 min-w-0 shadow-sm relative overflow-hidden"
         >
-          <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Pay at shop</p>
-            <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-500">
+          <div className="flex justify-between items-start gap-1">
+            <p className="text-xs font-black uppercase tracking-normal sm:tracking-wider text-on-surface">Pay at shop</p>
+            <div className="shrink-0 p-1.5 sm:p-2 bg-emerald-500/10 rounded-xl text-emerald-500">
               <CreditCard size={18} />
             </div>
           </div>
@@ -792,7 +792,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             <span className="text-base md:text-xl font-black text-on-surface leading-tight">
               Cash or card machine
             </span>
-            <p className="text-[10px] text-on-surface/75 font-extrabold mt-1">
+            <p className="text-xs text-on-surface font-semibold mt-1">
               Payment is confirmed at the shop
             </p>
           </div>
@@ -802,19 +802,19 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         {/* Active Menu Items Card */}
         <motion.section aria-label="Menu availability"
           whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-3 sm:p-5 md:p-6 min-w-0 shadow-sm relative overflow-hidden"
         >
-          <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Active Menu Items</p>
-            <div className="p-2 bg-blue-500/10 rounded-xl text-blue-500">
+          <div className="flex justify-between items-start gap-1">
+            <p className="text-xs font-black uppercase tracking-normal sm:tracking-wider text-on-surface">Active Menu Items</p>
+            <div className="shrink-0 p-1.5 sm:p-2 bg-blue-500/10 rounded-xl text-blue-500">
               <Pizza size={18} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
+          <div className="mt-3 sm:mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className={cn("font-black text-on-surface tracking-tight",menuReadState==="ready" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
               {menuReadState==="ready" ? activeMenuItemsCount : menuReadState==="failed" ? "Unavailable" : "Loading…"}
             </span>
-            <span className="text-[10px] text-on-surface/75 font-extrabold">
+            <span className="text-xs text-on-surface font-semibold">
               {menuReadState==="ready" ? `/ ${menuItems.length} listed` : "Open Menu to check"}
             </span>
           </div>
@@ -825,19 +825,19 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         {/* Ready for Pickup Card */}
         <motion.div
           whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-3 sm:p-5 md:p-6 min-w-0 shadow-sm relative overflow-hidden"
         >
-          <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Ready for pickup</p>
-            <div className="p-2 bg-primary/10 rounded-xl text-primary">
+          <div className="flex justify-between items-start gap-1">
+            <p className="text-xs font-black uppercase tracking-normal sm:tracking-wider text-on-surface">Ready for pickup</p>
+            <div className="shrink-0 p-1.5 sm:p-2 bg-primary/10 rounded-xl text-primary">
               <UtensilsCrossed size={18} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
+          <div className="mt-3 sm:mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className={cn("font-black text-on-surface tracking-tight",orderReadState==="fresh" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
               {orderReadState==="fresh" ? readyForPickup : orderReadState==="failed" ? "Unavailable" : "Loading…"}
             </span>
-            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full text-primary bg-primary/10">
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full text-on-surface bg-primary/10">
               Awaiting collection
             </span>
           </div>
@@ -1046,7 +1046,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
           <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row items-center gap-3 justify-center shrink-0 min-w-[200px] relative z-10 border-t md:border-t-0 md:border-l border-outline-variant/10 pt-4 md:pt-0 md:pl-6">
             <div className="text-center md:text-right lg:text-center w-full">
-              <span className="text-[9px] font-black text-on-surface-variant/40 uppercase tracking-widest block mb-1.5">
+              <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wide block mb-1.5">
                 Shop Status Control
               </span>
               <button
@@ -1076,7 +1076,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                   setIsStatusToggling(false);
                 }}
                 className={cn(
-                  "w-full px-6 py-3 rounded-2xl font-headline font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-md flex items-center justify-center gap-2",
+                  "min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary w-full px-6 py-3 rounded-2xl font-headline font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-md flex items-center justify-center gap-2",
                   currentShop.is_active
                     ? "bg-error text-white hover:bg-error/95 shadow-error/10 hover:scale-[1.02]"
                     : "bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-500/10 hover:scale-[1.02]"
@@ -1424,7 +1424,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               localStorage.setItem("localeats_dashboard_layout", "advanced");
               toast.success("Advanced layout mode unlocked with full telemetries.");
             }}
-            className="w-full md:w-auto px-5 py-2.5 bg-primary text-white font-black text-xs uppercase tracking-wider rounded-xl hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer text-center shadow-md shadow-primary/20"
+            className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary w-full md:w-auto px-5 py-2.5 bg-primary text-white font-black text-xs uppercase tracking-wider rounded-xl hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer text-center shadow-md shadow-primary/20"
           >
             Unlock Full Analytics
           </button>
@@ -1502,13 +1502,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           transition={{ delay: 0.5 }}
           className="lg:col-span-8 bg-surface-container-lowest rounded-[2rem] p-8 border border-outline-variant/10 shadow-sm"
         >
-          <div className="flex justify-between items-center mb-8">
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-6 md:mb-8">
             <h2 className="text-xl font-headline font-bold text-on-surface">
               {orderReadState==="failed" ? "Last Confirmed Activity" : "Recent Activity"}
             </h2>
             <button
               onClick={() => onNavigate("orders")}
-              className="text-xs font-bold text-primary hover:underline"
+              className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0 px-2 rounded-lg text-xs font-bold text-primary hover:underline"
             >
               View All Activity
             </button>
@@ -1570,7 +1570,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 </div>
                 <div className="max-w-xs mx-auto">
                   <h3 className="font-bold text-on-surface">{orderReadState==="fresh" ? "No pickups in this inbox" : orderReadState==="failed" ? "Pickup statuses unavailable" : "Loading pickups…"}</h3>
-                  <p className="text-xs text-on-surface-variant mt-2 opacity-70">
+                  <p className="text-xs text-on-surface-variant mt-2 leading-relaxed">
                     Your shop activity will appear here in real-time as customers place their orders.
                   </p>
                 </div>
@@ -1622,7 +1622,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 <p className="text-on-surface-variant text-sm font-medium italic">
                   No followers yet.
                 </p>
-                <p className="text-[10px] text-on-surface-variant/60 leading-tight">
+                <p className="text-xs text-on-surface-variant leading-relaxed">
                   Share your shop link to get more followers!
                 </p>
               </div>
