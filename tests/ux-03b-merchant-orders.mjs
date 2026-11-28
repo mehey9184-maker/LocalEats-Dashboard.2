@@ -149,8 +149,8 @@ try{
       await noForeign();await capture('empty');
       // No push delivered: exercise the existing focus-triggered authoritative reconciliation.
       order=snapshot('pending');await refresh();
-      assert.equal(await main.getByRole('group',{name:'Pickup order actions',exact:true}).count(),1,'One pickup action group per real order');
       await check('Accept → Preparing');await check('Reject order (reason required)');
+      assert.equal(await main.getByRole('group',{name:'Pickup order actions',exact:true}).count(),1,'One pickup action group per real order');
       await absent('Confirm handover');await noForeign();
       await capture('missed-push-reconciled-pending');
       if(enabled){
