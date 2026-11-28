@@ -136,7 +136,10 @@ try{
         await page.evaluate(()=>window.scrollTo(0,0));
         // Exercise the non-mutating navigation action, then return to the original dashboard.
         await page.getByRole('button',{name:'View All Activity',exact:true}).click();
-        await page.getByRole('button',{name:width<768?'Home':'Dashboard',exact:true}).first().click();
+        await page.getByRole('heading',{name:'Orders Management',exact:true}).waitFor({timeout:15000});
+        // Mobile displays Home, but both responsive navs expose the Dashboard accessible name.
+        const dashboard=page.getByRole('button',{name:'Dashboard',exact:true});
+        await dashboard.click();
         await page.getByText('Sync & Verify Store Ownership',{exact:true}).waitFor({timeout:10000});
         await page.evaluate(()=>window.scrollTo(0,0));
 
