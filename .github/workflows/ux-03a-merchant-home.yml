@@ -1,0 +1,46 @@
+name: UX-03A Merchant Home baseline (NO DEPLOY)
+on:
+  pull_request:
+    branches: [refine/ux-01c3-shell-corrections-20261128]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: node tests/ux-01c3-shell-corrections.mjs
+        env:
+          VITE_PICKUP_ORDERING_ENABLED: 'false'
+          VITE_PROFILE_WRITES_ENABLED: 'false'
+      - name: Inventory Merchant Home layout and interaction candidates
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const dir='ux-authenticated-shell-evidence';
+          const records=JSON.parse(readFileSync(dir+'/results.json','utf8'));
+          const home=records.filter(r=>r.state==='home');
+          assert.equal(home.length,16,'Open and closed Home at all eight viewport/theme combinations');
+          assert.equal(new Set(home.map(r=>[r.width,r.theme,r.variant].join(':'))).size,16);
+          for(const r of records){assert.deepEqual(r.mutations,[]);assert.deepEqual(r.errors,[]);assert.ok(r.metrics.documentWidth<=r.width+1,'Horizontal overflow');}
+          const inventory=home.map(r=>({width:r.width,height:r.height,theme:r.theme,variant:r.variant,file:r.file,documentWidth:r.metrics.documentWidth,headerAndFixed:r.metrics.fixed,main:r.metrics.main,offlineBannerOverlap:r.metrics.offlineBannerOverlap,smallControls:r.metrics.controls.filter(c=>c.w<44||c.h<44),centerCoveredCandidates:r.metrics.controls.filter(c=>c.covered)}));
+          writeFileSync(dir+'/ux03a-home-inventory.json',JSON.stringify(inventory,null,2));
+          console.log('UX_03A_HOME_BASELINE',home.length,'records',records.length);
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ux-03a-merchant-home-baseline
+          path: ux-authenticated-shell-evidence/
+          if-no-files-found: warn
