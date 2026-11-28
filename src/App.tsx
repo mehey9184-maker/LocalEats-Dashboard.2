@@ -2326,7 +2326,7 @@ function App() {
                   toast.error(typeof error === "string" ? error : "Failed to go online");
                 }
              }}
-             className="px-4 py-1 bg-white text-error rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-zinc-100 transition-colors ml-2 shadow-xs cursor-pointer active:scale-95 border border-white"
+             className="min-h-11 px-4 py-2 bg-white text-error rounded-full text-xs font-black uppercase tracking-wide hover:bg-zinc-100 transition-colors ml-2 shadow-xs cursor-pointer active:scale-95 border border-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
            >
              Go Online Now
            </button>
