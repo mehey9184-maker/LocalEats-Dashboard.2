@@ -9,3 +9,7 @@ Append cross-app decisions to canonical Customer register; sync relevant Merchan
 
 ## H1B update — 2026-11-24
 See [canonical pinned source inventory](https://github.com/mehey9184-maker/LocalEats-app/blob/docs/l4-h1-ai-handover-20261124/docs/LOCALEATS_L4_H1B_SOURCE_INVENTORY.md). API root confirmed as localeats-api/, exact main SHA 45eb99d93c60efc0bfafcaa866d7a17f829fab28, 465 tracked blobs, Graphify 2,383 nodes/4,772 edges at matching SHA. Direct shop SDK operation and auth revocation candidates documented; reachability/security and fresh isolated tests not yet verified. Future C++ is a proposed benchmark-led option only; no native dependency added.
+
+
+## L4-PG1 release gate — 2026-12-17
+Read [PG1 record](LOCALEATS_L4_PG1_STAGING_CADENCE_20261217.md) and [PG0 release gate](LOCALEATS_L4_PILOT_RELEASE_GATE_20261217.md). Staging ACTIVE_HEALTHY after owner-authorized in-place R0 resume; Production INACTIVE. Remaining blockers and exact source-cadence run 50144232635 preserved, no app/runtime/UI/schema change, no public pickup. Canonical release gate issue #73 remains open.
