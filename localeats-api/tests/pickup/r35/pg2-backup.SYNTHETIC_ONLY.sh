@@ -60,7 +60,31 @@ diff -u "$tmp/source-data" "$tmp/restored-data"
 schema(){ docker exec "$1" pg_dump -U postgres -d "$2" --schema-only | sed -E '/^\\(un)?restrict /d'; }
 schema "$source_name" pickup_r35_lab >"$tmp/source-schema"
 schema "$name" pg2_restore >"$tmp/restored-schema"
+# PostgreSQL deparser flattens one binary AND group into its surrounding AND list after restore.
+# Permit only these two exact deparsed representations, then compare every remaining schema byte.
+# Validate the actual constraint on both sides, including invalid arrays and transaction rollback.
+python3 - "$tmp/source-schema" "$tmp/restored-schema" <<'PY'
+from pathlib import Path
+import sys
+src, dst = map(Path, sys.argv[1:])
+old = "    ADD CONSTRAINT shops_pickup_payment_methods_valid CHECK (((pickup_payment_methods IS NULL) OR (((cardinality(pickup_payment_methods) >= 1) AND (cardinality(pickup_payment_methods) <= 2)) AND (array_ndims(pickup_payment_methods) = 1) AND (array_lower(pickup_payment_methods, 1) = 1) AND (array_position(pickup_payment_methods, NULL::text) IS NULL) AND (pickup_payment_methods <@ ARRAY['cash'::text, 'card_machine'::text]) AND ((cardinality(pickup_payment_methods) = 1) OR (pickup_payment_methods[1] <> pickup_payment_methods[2]))))) NOT VALID;"
+new = "    ADD CONSTRAINT shops_pickup_payment_methods_valid CHECK (((pickup_payment_methods IS NULL) OR ((cardinality(pickup_payment_methods) >= 1) AND (cardinality(pickup_payment_methods) <= 2) AND (array_ndims(pickup_payment_methods) = 1) AND (array_lower(pickup_payment_methods, 1) = 1) AND (array_position(pickup_payment_methods, NULL::text) IS NULL) AND (pickup_payment_methods <@ ARRAY['cash'::text, 'card_machine'::text]) AND ((cardinality(pickup_payment_methods) = 1) OR (pickup_payment_methods[1] <> pickup_payment_methods[2]))))) NOT VALID;"
+left, right = src.read_text(), dst.read_text()
+assert left.count(old) == 1 and right.count(new) == 1, "unexpected payment constraint representation"
+src.write_text(left.replace(old, new, 1))
+PY
 diff -u "$tmp/source-schema" "$tmp/restored-schema"
+for target in "$source_name:pickup_r35_lab" "$name:pg2_restore"; do
+ container="${target%:*}";db="${target#*:}"
+ expect "$container" "$db" "select not convalidated from pg_constraint where conrelid='public.shops'::regclass and conname='shops_pickup_payment_methods_valid'" t
+ for val in "ARRAY['cash']" "ARRAY['card_machine']" "ARRAY['cash','card_machine']" "NULL::text[]"; do
+  sql "$container" "$db" "begin;update public.shops set pickup_payment_methods=$val where id='my-kota-synthetic';rollback" >/dev/null
+ done
+ for val in "ARRAY['cash','cash']" "ARRAY['cash','online_card']" "ARRAY[]::text[]" "ARRAY['cash',NULL::text]" "ARRAY[['cash','card_machine']]" "'[0:0]={cash}'::text[]"; do
+  reject "$container" "$db" "begin;update public.shops set pickup_payment_methods=$val where id='my-kota-synthetic';rollback" shops_pickup_payment_methods_valid
+ done
+done
+echo 'PG2_PAYMENT_CONSTRAINT_EQUIVALENCE_PASS exact_deparse_pair=matched valid_cases=4 invalid_cases=6 per_database=true'
 expect "$name" pg2_restore "select rolbypassrls and not rolcanlogin from pg_roles where rolname='service_role'" t
 expect "$name" pg2_restore "select count(*) from pg_roles where rolname in ('anon','authenticated') and not rolbypassrls and not rolcanlogin" 2
 expect "$name" pg2_restore "select count(*) from (values ('anon'),('authenticated')) r(role) cross join (values ('public.orders'),('public.pickup_order_events'),('public.pickup_push_outbox')) t(tbl) where has_table_privilege(r.role,t.tbl,'SELECT,INSERT,UPDATE,DELETE')" 0
