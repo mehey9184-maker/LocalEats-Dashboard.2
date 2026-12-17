@@ -1,0 +1,73 @@
+name: L4 pickup pilot release rehearsal (NO DEPLOY)
+on:
+  pull_request:
+    branches: [release/l4-r2a-reconciled-pickup-20261125]
+    paths:
+      - '.github/workflows/l4-pilot-release-gate.yml'
+      - 'localeats-api/tests/performance/l4-pilot-lunch-load.mjs'
+permissions:
+  contents: read
+jobs:
+  pilot:
+    name: Exact R2 candidate isolated lunch-rush and quote/security rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Verify pinned runtime and install locked dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          git diff --exit-code 656bae20228f7621aa931051c58802af3e82d3cd HEAD -- src localeats-api/src supabase package.json package-lock.json localeats-api/package.json localeats-api/package-lock.json
+          cd localeats-api
+          npm ci --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
+      - name: Credential-free network-isolated compiled actual routes and gates
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true PICKUP_WRITES_ENABLED=false DELIVERY_WRITES_ENABLED=false VITE_PICKUP_ORDERING_ENABLED=false PILOT_LOOPBACK_ONLY=true bash -euc "cd localeats-api; npm run build; node tests/performance/l4-pilot-lunch-load.mjs"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME" | tee pilot-evidence.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pilot-lunch-rush-evidence
+          path: pilot-evidence.log
+          if-no-files-found: warn
+  api-regression:
+    name: Exact R2 API full inherited safety tests (isolated)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: |
+          set -euo pipefail
+          git diff --exit-code 656bae20228f7621aa931051c58802af3e82d3cd HEAD -- src localeats-api/src supabase package.json package-lock.json localeats-api/package.json localeats-api/package-lock.json
+          cd localeats-api
+          npm ci --no-audit --no-fund
+      - name: Full API and strict Preview regression, no external network
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true PICKUP_WRITES_ENABLED=false DELIVERY_WRITES_ENABLED=false VITE_PICKUP_ORDERING_ENABLED=false bash -euc "cd localeats-api; npm test; node --test tests/l3-n8u-z-preview-readonly-smoke.test.mjs"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME"

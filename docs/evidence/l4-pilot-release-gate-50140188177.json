@@ -1,0 +1,2018 @@
+{
+  "run": 50140188177,
+  "tested_head": "08e463b6f1eeaa92dc7078f4c61313ab364b1e24",
+  "artifact": 17157011008,
+  "source": "PILOT_ markers decoded from completed Actions job 154610274328",
+  "inherited": {
+    "api": {
+      "pass": 257,
+      "fail": 0,
+      "skipped": 0
+    },
+    "strict_preview": {
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0
+    }
+  },
+  "results": [
+    {
+      "kind": "CONTRACT",
+      "data": {
+        "in_range_minor": 2500,
+        "submission": false,
+        "legacy_price_injection": "denied",
+        "out_of_radius": "denied",
+        "revoked": "denied_before_db",
+        "missing_view_alias": "503_no_quote",
+        "strict_preview_quote_inbox_create": "denied_before_db",
+        "mutations": 0
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 25,
+        "foreground": 225,
+        "active": 79,
+        "withCatalog": false,
+        "label": "H6B-reference",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 534,
+            "ok": 534,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 192,
+                "ok": 192,
+                "limited": 0,
+                "p95_ok_ms": 1.434
+              },
+              "inbox": {
+                "attempts": 192,
+                "ok": 192,
+                "limited": 0,
+                "p95_ok_ms": 1.456
+              },
+              "orders": {
+                "attempts": 100,
+                "ok": 100,
+                "limited": 0,
+                "p95_ok_ms": 1.506
+              },
+              "shop": {
+                "attempts": 50,
+                "ok": 50,
+                "limited": 0,
+                "p95_ok_ms": 1.38
+              }
+            }
+          },
+          {
+            "attempts": 690,
+            "ok": 600,
+            "limited": 90,
+            "by_route": {
+              "history": {
+                "attempts": 270,
+                "ok": 243,
+                "limited": 27,
+                "p95_ok_ms": 1.075
+              },
+              "inbox": {
+                "attempts": 270,
+                "ok": 243,
+                "limited": 27,
+                "p95_ok_ms": 1.082
+              },
+              "orders": {
+                "attempts": 100,
+                "ok": 76,
+                "limited": 24,
+                "p95_ok_ms": 1.182
+              },
+              "shop": {
+                "attempts": 50,
+                "ok": 38,
+                "limited": 12,
+                "p95_ok_ms": 0.825
+              }
+            }
+          }
+        ],
+        "attempts": 1224,
+        "ok": 1134,
+        "limited": 90,
+        "by_route": {
+          "history": {
+            "attempts": 462,
+            "ok": 435,
+            "limited": 27,
+            "p95_ok_ms": 1.204
+          },
+          "inbox": {
+            "attempts": 462,
+            "ok": 435,
+            "limited": 27,
+            "p95_ok_ms": 1.352
+          },
+          "orders": {
+            "attempts": 200,
+            "ok": 176,
+            "limited": 24,
+            "p95_ok_ms": 1.454
+          },
+          "shop": {
+            "attempts": 100,
+            "ok": 88,
+            "limited": 12,
+            "p95_ok_ms": 1.154
+          }
+        },
+        "calls": {
+          "orders": 611,
+          "pickup_order_events": 435,
+          "rpc:pickup_claim_push": 435,
+          "shops": 352,
+          "orders:unfinished": 176,
+          "shops_with_availability": 88
+        },
+        "auth": 1134,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 1122,
+        "cpu_ms": 1486.361,
+        "rss_peak_bytes": 154136576
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 10,
+        "foreground": 25,
+        "active": 9,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 162,
+            "ok": 162,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 22,
+                "ok": 22,
+                "limited": 0,
+                "p95_ok_ms": 0.973
+              },
+              "inbox": {
+                "attempts": 22,
+                "ok": 22,
+                "limited": 0,
+                "p95_ok_ms": 1.001
+              },
+              "catalog": {
+                "attempts": 25,
+                "ok": 25,
+                "limited": 0,
+                "p95_ok_ms": 1.006
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 1.189
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.761
+              },
+              "menu": {
+                "attempts": 25,
+                "ok": 25,
+                "limited": 0,
+                "p95_ok_ms": 1.324
+              },
+              "quote": {
+                "attempts": 8,
+                "ok": 8,
+                "limited": 0,
+                "p95_ok_ms": 1.736
+              }
+            }
+          },
+          {
+            "attempts": 121,
+            "ok": 121,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 30,
+                "ok": 30,
+                "limited": 0,
+                "p95_ok_ms": 1.007
+              },
+              "inbox": {
+                "attempts": 30,
+                "ok": 30,
+                "limited": 0,
+                "p95_ok_ms": 1.148
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 1.36
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.983
+              },
+              "quote": {
+                "attempts": 1,
+                "ok": 1,
+                "limited": 0,
+                "p95_ok_ms": 1.062
+              }
+            }
+          }
+        ],
+        "attempts": 283,
+        "ok": 283,
+        "limited": 0,
+        "by_route": {
+          "history": {
+            "attempts": 52,
+            "ok": 52,
+            "limited": 0,
+            "p95_ok_ms": 1.007
+          },
+          "inbox": {
+            "attempts": 52,
+            "ok": 52,
+            "limited": 0,
+            "p95_ok_ms": 1.148
+          },
+          "catalog": {
+            "attempts": 25,
+            "ok": 25,
+            "limited": 0,
+            "p95_ok_ms": 1.006
+          },
+          "orders": {
+            "attempts": 80,
+            "ok": 80,
+            "limited": 0,
+            "p95_ok_ms": 1.273
+          },
+          "shop": {
+            "attempts": 40,
+            "ok": 40,
+            "limited": 0,
+            "p95_ok_ms": 0.983
+          },
+          "menu": {
+            "attempts": 25,
+            "ok": 25,
+            "limited": 0,
+            "p95_ok_ms": 1.324
+          },
+          "quote": {
+            "attempts": 9,
+            "ok": 9,
+            "limited": 0,
+            "p95_ok_ms": 1.736
+          }
+        },
+        "calls": {
+          "orders": 132,
+          "pickup_order_events": 52,
+          "rpc:pickup_claim_push": 52,
+          "shops_with_availability": 99,
+          "shops": 160,
+          "orders:unfinished": 80,
+          "menu_items": 34
+        },
+        "auth": 233,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 249,
+        "cpu_ms": 350.22,
+        "rss_peak_bytes": 163704832
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 10,
+        "foreground": 50,
+        "active": 18,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 262,
+            "ok": 262,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 43,
+                "ok": 43,
+                "limited": 0,
+                "p95_ok_ms": 1.032
+              },
+              "inbox": {
+                "attempts": 43,
+                "ok": 43,
+                "limited": 0,
+                "p95_ok_ms": 1.028
+              },
+              "catalog": {
+                "attempts": 50,
+                "ok": 50,
+                "limited": 0,
+                "p95_ok_ms": 0.956
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.911
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.96
+              },
+              "menu": {
+                "attempts": 50,
+                "ok": 50,
+                "limited": 0,
+                "p95_ok_ms": 0.682
+              },
+              "quote": {
+                "attempts": 16,
+                "ok": 16,
+                "limited": 0,
+                "p95_ok_ms": 3.05
+              }
+            }
+          },
+          {
+            "attempts": 183,
+            "ok": 183,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 61,
+                "ok": 61,
+                "limited": 0,
+                "p95_ok_ms": 0.943
+              },
+              "inbox": {
+                "attempts": 61,
+                "ok": 61,
+                "limited": 0,
+                "p95_ok_ms": 0.776
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 1.045
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.814
+              },
+              "quote": {
+                "attempts": 1,
+                "ok": 1,
+                "limited": 0,
+                "p95_ok_ms": 0.922
+              }
+            }
+          }
+        ],
+        "attempts": 445,
+        "ok": 445,
+        "limited": 0,
+        "by_route": {
+          "history": {
+            "attempts": 104,
+            "ok": 104,
+            "limited": 0,
+            "p95_ok_ms": 0.98
+          },
+          "inbox": {
+            "attempts": 104,
+            "ok": 104,
+            "limited": 0,
+            "p95_ok_ms": 0.955
+          },
+          "catalog": {
+            "attempts": 50,
+            "ok": 50,
+            "limited": 0,
+            "p95_ok_ms": 0.956
+          },
+          "orders": {
+            "attempts": 80,
+            "ok": 80,
+            "limited": 0,
+            "p95_ok_ms": 0.953
+          },
+          "shop": {
+            "attempts": 40,
+            "ok": 40,
+            "limited": 0,
+            "p95_ok_ms": 0.96
+          },
+          "menu": {
+            "attempts": 50,
+            "ok": 50,
+            "limited": 0,
+            "p95_ok_ms": 0.682
+          },
+          "quote": {
+            "attempts": 17,
+            "ok": 17,
+            "limited": 0,
+            "p95_ok_ms": 3.05
+          }
+        },
+        "calls": {
+          "orders": 184,
+          "pickup_order_events": 104,
+          "rpc:pickup_claim_push": 104,
+          "shops_with_availability": 157,
+          "shops": 160,
+          "orders:unfinished": 80,
+          "menu_items": 67
+        },
+        "auth": 345,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 350,
+        "cpu_ms": 464.161,
+        "rss_peak_bytes": 166719488
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 10,
+        "foreground": 100,
+        "active": 35,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 462,
+            "ok": 462,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 85,
+                "ok": 85,
+                "limited": 0,
+                "p95_ok_ms": 0.91
+              },
+              "inbox": {
+                "attempts": 85,
+                "ok": 85,
+                "limited": 0,
+                "p95_ok_ms": 0.848
+              },
+              "catalog": {
+                "attempts": 100,
+                "ok": 100,
+                "limited": 0,
+                "p95_ok_ms": 0.84
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.915
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.656
+              },
+              "menu": {
+                "attempts": 100,
+                "ok": 100,
+                "limited": 0,
+                "p95_ok_ms": 0.786
+              },
+              "quote": {
+                "attempts": 32,
+                "ok": 32,
+                "limited": 0,
+                "p95_ok_ms": 1.124
+              }
+            }
+          },
+          {
+            "attempts": 302,
+            "ok": 302,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 120,
+                "ok": 120,
+                "limited": 0,
+                "p95_ok_ms": 0.792
+              },
+              "inbox": {
+                "attempts": 120,
+                "ok": 120,
+                "limited": 0,
+                "p95_ok_ms": 0.669
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 1.038
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.794
+              },
+              "quote": {
+                "attempts": 2,
+                "ok": 2,
+                "limited": 0,
+                "p95_ok_ms": 0.854
+              }
+            }
+          }
+        ],
+        "attempts": 764,
+        "ok": 764,
+        "limited": 0,
+        "by_route": {
+          "history": {
+            "attempts": 205,
+            "ok": 205,
+            "limited": 0,
+            "p95_ok_ms": 0.842
+          },
+          "inbox": {
+            "attempts": 205,
+            "ok": 205,
+            "limited": 0,
+            "p95_ok_ms": 0.806
+          },
+          "catalog": {
+            "attempts": 100,
+            "ok": 100,
+            "limited": 0,
+            "p95_ok_ms": 0.84
+          },
+          "orders": {
+            "attempts": 80,
+            "ok": 80,
+            "limited": 0,
+            "p95_ok_ms": 1.038
+          },
+          "shop": {
+            "attempts": 40,
+            "ok": 40,
+            "limited": 0,
+            "p95_ok_ms": 0.746
+          },
+          "menu": {
+            "attempts": 100,
+            "ok": 100,
+            "limited": 0,
+            "p95_ok_ms": 0.786
+          },
+          "quote": {
+            "attempts": 34,
+            "ok": 34,
+            "limited": 0,
+            "p95_ok_ms": 1.124
+          }
+        },
+        "calls": {
+          "orders": 285,
+          "pickup_order_events": 205,
+          "rpc:pickup_claim_push": 205,
+          "shops_with_availability": 274,
+          "shops": 160,
+          "orders:unfinished": 80,
+          "menu_items": 134
+        },
+        "auth": 564,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 530,
+        "cpu_ms": 669.77,
+        "rss_peak_bytes": 167374848
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 10,
+        "foreground": 200,
+        "active": 70,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 864,
+            "ok": 864,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 170,
+                "ok": 170,
+                "limited": 0,
+                "p95_ok_ms": 0.787
+              },
+              "inbox": {
+                "attempts": 170,
+                "ok": 170,
+                "limited": 0,
+                "p95_ok_ms": 0.858
+              },
+              "catalog": {
+                "attempts": 200,
+                "ok": 200,
+                "limited": 0,
+                "p95_ok_ms": 0.802
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 1.008
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.674
+              },
+              "menu": {
+                "attempts": 200,
+                "ok": 200,
+                "limited": 0,
+                "p95_ok_ms": 0.793
+              },
+              "quote": {
+                "attempts": 64,
+                "ok": 64,
+                "limited": 0,
+                "p95_ok_ms": 1.26
+              }
+            }
+          },
+          {
+            "attempts": 543,
+            "ok": 543,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 240,
+                "ok": 240,
+                "limited": 0,
+                "p95_ok_ms": 0.588
+              },
+              "inbox": {
+                "attempts": 240,
+                "ok": 240,
+                "limited": 0,
+                "p95_ok_ms": 0.711
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 1.044
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.703
+              },
+              "quote": {
+                "attempts": 3,
+                "ok": 3,
+                "limited": 0,
+                "p95_ok_ms": 0.801
+              }
+            }
+          }
+        ],
+        "attempts": 1407,
+        "ok": 1407,
+        "limited": 0,
+        "by_route": {
+          "history": {
+            "attempts": 410,
+            "ok": 410,
+            "limited": 0,
+            "p95_ok_ms": 0.763
+          },
+          "inbox": {
+            "attempts": 410,
+            "ok": 410,
+            "limited": 0,
+            "p95_ok_ms": 0.785
+          },
+          "catalog": {
+            "attempts": 200,
+            "ok": 200,
+            "limited": 0,
+            "p95_ok_ms": 0.802
+          },
+          "orders": {
+            "attempts": 80,
+            "ok": 80,
+            "limited": 0,
+            "p95_ok_ms": 1.033
+          },
+          "shop": {
+            "attempts": 40,
+            "ok": 40,
+            "limited": 0,
+            "p95_ok_ms": 0.703
+          },
+          "menu": {
+            "attempts": 200,
+            "ok": 200,
+            "limited": 0,
+            "p95_ok_ms": 0.793
+          },
+          "quote": {
+            "attempts": 67,
+            "ok": 67,
+            "limited": 0,
+            "p95_ok_ms": 1.26
+          }
+        },
+        "calls": {
+          "orders": 490,
+          "pickup_order_events": 410,
+          "rpc:pickup_claim_push": 410,
+          "shops_with_availability": 507,
+          "shops": 160,
+          "orders:unfinished": 80,
+          "menu_items": 267
+        },
+        "auth": 1007,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 875,
+        "cpu_ms": 1204.202,
+        "rss_peak_bytes": 199880704
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 10,
+        "foreground": 225,
+        "active": 79,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 966,
+            "ok": 966,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 192,
+                "ok": 192,
+                "limited": 0,
+                "p95_ok_ms": 0.796
+              },
+              "inbox": {
+                "attempts": 192,
+                "ok": 192,
+                "limited": 0,
+                "p95_ok_ms": 0.8
+              },
+              "catalog": {
+                "attempts": 225,
+                "ok": 225,
+                "limited": 0,
+                "p95_ok_ms": 0.538
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.8
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.662
+              },
+              "menu": {
+                "attempts": 225,
+                "ok": 225,
+                "limited": 0,
+                "p95_ok_ms": 0.507
+              },
+              "quote": {
+                "attempts": 72,
+                "ok": 72,
+                "limited": 0,
+                "p95_ok_ms": 0.847
+              }
+            }
+          },
+          {
+            "attempts": 603,
+            "ok": 600,
+            "limited": 3,
+            "by_route": {
+              "history": {
+                "attempts": 270,
+                "ok": 269,
+                "limited": 1,
+                "p95_ok_ms": 0.643
+              },
+              "inbox": {
+                "attempts": 270,
+                "ok": 268,
+                "limited": 2,
+                "p95_ok_ms": 0.677
+              },
+              "orders": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.645
+              },
+              "shop": {
+                "attempts": 20,
+                "ok": 20,
+                "limited": 0,
+                "p95_ok_ms": 0.49
+              },
+              "quote": {
+                "attempts": 3,
+                "ok": 3,
+                "limited": 0,
+                "p95_ok_ms": 0.703
+              }
+            }
+          }
+        ],
+        "attempts": 1569,
+        "ok": 1566,
+        "limited": 3,
+        "by_route": {
+          "history": {
+            "attempts": 462,
+            "ok": 461,
+            "limited": 1,
+            "p95_ok_ms": 0.705
+          },
+          "inbox": {
+            "attempts": 462,
+            "ok": 460,
+            "limited": 2,
+            "p95_ok_ms": 0.682
+          },
+          "catalog": {
+            "attempts": 225,
+            "ok": 225,
+            "limited": 0,
+            "p95_ok_ms": 0.538
+          },
+          "orders": {
+            "attempts": 80,
+            "ok": 80,
+            "limited": 0,
+            "p95_ok_ms": 0.724
+          },
+          "shop": {
+            "attempts": 40,
+            "ok": 40,
+            "limited": 0,
+            "p95_ok_ms": 0.643
+          },
+          "menu": {
+            "attempts": 225,
+            "ok": 225,
+            "limited": 0,
+            "p95_ok_ms": 0.507
+          },
+          "quote": {
+            "attempts": 75,
+            "ok": 75,
+            "limited": 0,
+            "p95_ok_ms": 0.847
+          }
+        },
+        "calls": {
+          "orders": 541,
+          "pickup_order_events": 460,
+          "rpc:pickup_claim_push": 460,
+          "shops_with_availability": 565,
+          "shops": 160,
+          "orders:unfinished": 80,
+          "menu_items": 300
+        },
+        "auth": 1116,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 872,
+        "cpu_ms": 1079.656,
+        "rss_peak_bytes": 203026432
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 20,
+        "foreground": 25,
+        "active": 9,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 222,
+            "ok": 222,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 22,
+                "ok": 22,
+                "limited": 0,
+                "p95_ok_ms": 0.517
+              },
+              "inbox": {
+                "attempts": 22,
+                "ok": 22,
+                "limited": 0,
+                "p95_ok_ms": 0.551
+              },
+              "catalog": {
+                "attempts": 25,
+                "ok": 25,
+                "limited": 0,
+                "p95_ok_ms": 0.63
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 80,
+                "limited": 0,
+                "p95_ok_ms": 0.653
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.484
+              },
+              "menu": {
+                "attempts": 25,
+                "ok": 25,
+                "limited": 0,
+                "p95_ok_ms": 0.468
+              },
+              "quote": {
+                "attempts": 8,
+                "ok": 8,
+                "limited": 0,
+                "p95_ok_ms": 0.906
+              }
+            }
+          },
+          {
+            "attempts": 181,
+            "ok": 181,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 30,
+                "ok": 30,
+                "limited": 0,
+                "p95_ok_ms": 0.556
+              },
+              "inbox": {
+                "attempts": 30,
+                "ok": 30,
+                "limited": 0,
+                "p95_ok_ms": 0.533
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 80,
+                "limited": 0,
+                "p95_ok_ms": 0.671
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.519
+              },
+              "quote": {
+                "attempts": 1,
+                "ok": 1,
+                "limited": 0,
+                "p95_ok_ms": 0.751
+              }
+            }
+          }
+        ],
+        "attempts": 403,
+        "ok": 403,
+        "limited": 0,
+        "by_route": {
+          "history": {
+            "attempts": 52,
+            "ok": 52,
+            "limited": 0,
+            "p95_ok_ms": 0.556
+          },
+          "inbox": {
+            "attempts": 52,
+            "ok": 52,
+            "limited": 0,
+            "p95_ok_ms": 0.551
+          },
+          "catalog": {
+            "attempts": 25,
+            "ok": 25,
+            "limited": 0,
+            "p95_ok_ms": 0.63
+          },
+          "orders": {
+            "attempts": 160,
+            "ok": 160,
+            "limited": 0,
+            "p95_ok_ms": 0.662
+          },
+          "shop": {
+            "attempts": 80,
+            "ok": 80,
+            "limited": 0,
+            "p95_ok_ms": 0.506
+          },
+          "menu": {
+            "attempts": 25,
+            "ok": 25,
+            "limited": 0,
+            "p95_ok_ms": 0.468
+          },
+          "quote": {
+            "attempts": 9,
+            "ok": 9,
+            "limited": 0,
+            "p95_ok_ms": 0.906
+          }
+        },
+        "calls": {
+          "orders": 212,
+          "pickup_order_events": 52,
+          "rpc:pickup_claim_push": 52,
+          "shops_with_availability": 139,
+          "shops": 320,
+          "orders:unfinished": 160,
+          "menu_items": 34
+        },
+        "auth": 353,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 236,
+        "cpu_ms": 255.946,
+        "rss_peak_bytes": 203157504
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 20,
+        "foreground": 50,
+        "active": 18,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 322,
+            "ok": 322,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 43,
+                "ok": 43,
+                "limited": 0,
+                "p95_ok_ms": 0.518
+              },
+              "inbox": {
+                "attempts": 43,
+                "ok": 43,
+                "limited": 0,
+                "p95_ok_ms": 0.492
+              },
+              "catalog": {
+                "attempts": 50,
+                "ok": 50,
+                "limited": 0,
+                "p95_ok_ms": 1.133
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 80,
+                "limited": 0,
+                "p95_ok_ms": 0.697
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.621
+              },
+              "menu": {
+                "attempts": 50,
+                "ok": 50,
+                "limited": 0,
+                "p95_ok_ms": 0.586
+              },
+              "quote": {
+                "attempts": 16,
+                "ok": 16,
+                "limited": 0,
+                "p95_ok_ms": 1.071
+              }
+            }
+          },
+          {
+            "attempts": 243,
+            "ok": 243,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 61,
+                "ok": 61,
+                "limited": 0,
+                "p95_ok_ms": 0.524
+              },
+              "inbox": {
+                "attempts": 61,
+                "ok": 61,
+                "limited": 0,
+                "p95_ok_ms": 0.509
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 80,
+                "limited": 0,
+                "p95_ok_ms": 0.819
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.47
+              },
+              "quote": {
+                "attempts": 1,
+                "ok": 1,
+                "limited": 0,
+                "p95_ok_ms": 0.769
+              }
+            }
+          }
+        ],
+        "attempts": 565,
+        "ok": 565,
+        "limited": 0,
+        "by_route": {
+          "history": {
+            "attempts": 104,
+            "ok": 104,
+            "limited": 0,
+            "p95_ok_ms": 0.524
+          },
+          "inbox": {
+            "attempts": 104,
+            "ok": 104,
+            "limited": 0,
+            "p95_ok_ms": 0.505
+          },
+          "catalog": {
+            "attempts": 50,
+            "ok": 50,
+            "limited": 0,
+            "p95_ok_ms": 1.133
+          },
+          "orders": {
+            "attempts": 160,
+            "ok": 160,
+            "limited": 0,
+            "p95_ok_ms": 0.819
+          },
+          "shop": {
+            "attempts": 80,
+            "ok": 80,
+            "limited": 0,
+            "p95_ok_ms": 0.487
+          },
+          "menu": {
+            "attempts": 50,
+            "ok": 50,
+            "limited": 0,
+            "p95_ok_ms": 0.586
+          },
+          "quote": {
+            "attempts": 17,
+            "ok": 17,
+            "limited": 0,
+            "p95_ok_ms": 1.071
+          }
+        },
+        "calls": {
+          "orders": 264,
+          "pickup_order_events": 104,
+          "rpc:pickup_claim_push": 104,
+          "shops_with_availability": 197,
+          "shops": 320,
+          "orders:unfinished": 160,
+          "menu_items": 67
+        },
+        "auth": 465,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 322,
+        "cpu_ms": 384.122,
+        "rss_peak_bytes": 205647872
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 20,
+        "foreground": 100,
+        "active": 35,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 522,
+            "ok": 522,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 85,
+                "ok": 85,
+                "limited": 0,
+                "p95_ok_ms": 0.755
+              },
+              "inbox": {
+                "attempts": 85,
+                "ok": 85,
+                "limited": 0,
+                "p95_ok_ms": 0.747
+              },
+              "catalog": {
+                "attempts": 100,
+                "ok": 100,
+                "limited": 0,
+                "p95_ok_ms": 0.78
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 80,
+                "limited": 0,
+                "p95_ok_ms": 0.801
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.489
+              },
+              "menu": {
+                "attempts": 100,
+                "ok": 100,
+                "limited": 0,
+                "p95_ok_ms": 0.789
+              },
+              "quote": {
+                "attempts": 32,
+                "ok": 32,
+                "limited": 0,
+                "p95_ok_ms": 1.074
+              }
+            }
+          },
+          {
+            "attempts": 362,
+            "ok": 362,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 120,
+                "ok": 120,
+                "limited": 0,
+                "p95_ok_ms": 0.465
+              },
+              "inbox": {
+                "attempts": 120,
+                "ok": 120,
+                "limited": 0,
+                "p95_ok_ms": 0.481
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 80,
+                "limited": 0,
+                "p95_ok_ms": 0.602
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.461
+              },
+              "quote": {
+                "attempts": 2,
+                "ok": 2,
+                "limited": 0,
+                "p95_ok_ms": 0.702
+              }
+            }
+          }
+        ],
+        "attempts": 884,
+        "ok": 884,
+        "limited": 0,
+        "by_route": {
+          "history": {
+            "attempts": 205,
+            "ok": 205,
+            "limited": 0,
+            "p95_ok_ms": 0.63
+          },
+          "inbox": {
+            "attempts": 205,
+            "ok": 205,
+            "limited": 0,
+            "p95_ok_ms": 0.57
+          },
+          "catalog": {
+            "attempts": 100,
+            "ok": 100,
+            "limited": 0,
+            "p95_ok_ms": 0.78
+          },
+          "orders": {
+            "attempts": 160,
+            "ok": 160,
+            "limited": 0,
+            "p95_ok_ms": 0.673
+          },
+          "shop": {
+            "attempts": 80,
+            "ok": 80,
+            "limited": 0,
+            "p95_ok_ms": 0.489
+          },
+          "menu": {
+            "attempts": 100,
+            "ok": 100,
+            "limited": 0,
+            "p95_ok_ms": 0.789
+          },
+          "quote": {
+            "attempts": 34,
+            "ok": 34,
+            "limited": 0,
+            "p95_ok_ms": 1.074
+          }
+        },
+        "calls": {
+          "orders": 365,
+          "pickup_order_events": 205,
+          "rpc:pickup_claim_push": 205,
+          "shops_with_availability": 314,
+          "shops": 320,
+          "orders:unfinished": 160,
+          "menu_items": 134
+        },
+        "auth": 684,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 491,
+        "cpu_ms": 625.913,
+        "rss_peak_bytes": 218361856
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 20,
+        "foreground": 200,
+        "active": 70,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 924,
+            "ok": 924,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 170,
+                "ok": 170,
+                "limited": 0,
+                "p95_ok_ms": 0.481
+              },
+              "inbox": {
+                "attempts": 170,
+                "ok": 170,
+                "limited": 0,
+                "p95_ok_ms": 0.48
+              },
+              "catalog": {
+                "attempts": 200,
+                "ok": 200,
+                "limited": 0,
+                "p95_ok_ms": 0.528
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 80,
+                "limited": 0,
+                "p95_ok_ms": 0.642
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.484
+              },
+              "menu": {
+                "attempts": 200,
+                "ok": 200,
+                "limited": 0,
+                "p95_ok_ms": 0.486
+              },
+              "quote": {
+                "attempts": 64,
+                "ok": 64,
+                "limited": 0,
+                "p95_ok_ms": 0.753
+              }
+            }
+          },
+          {
+            "attempts": 603,
+            "ok": 600,
+            "limited": 3,
+            "by_route": {
+              "history": {
+                "attempts": 240,
+                "ok": 239,
+                "limited": 1,
+                "p95_ok_ms": 0.54
+              },
+              "inbox": {
+                "attempts": 240,
+                "ok": 239,
+                "limited": 1,
+                "p95_ok_ms": 0.499
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 79,
+                "limited": 1,
+                "p95_ok_ms": 0.611
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.497
+              },
+              "quote": {
+                "attempts": 3,
+                "ok": 3,
+                "limited": 0,
+                "p95_ok_ms": 0.748
+              }
+            }
+          }
+        ],
+        "attempts": 1527,
+        "ok": 1524,
+        "limited": 3,
+        "by_route": {
+          "history": {
+            "attempts": 410,
+            "ok": 409,
+            "limited": 1,
+            "p95_ok_ms": 0.491
+          },
+          "inbox": {
+            "attempts": 410,
+            "ok": 409,
+            "limited": 1,
+            "p95_ok_ms": 0.486
+          },
+          "catalog": {
+            "attempts": 200,
+            "ok": 200,
+            "limited": 0,
+            "p95_ok_ms": 0.528
+          },
+          "orders": {
+            "attempts": 160,
+            "ok": 159,
+            "limited": 1,
+            "p95_ok_ms": 0.642
+          },
+          "shop": {
+            "attempts": 80,
+            "ok": 80,
+            "limited": 0,
+            "p95_ok_ms": 0.493
+          },
+          "menu": {
+            "attempts": 200,
+            "ok": 200,
+            "limited": 0,
+            "p95_ok_ms": 0.486
+          },
+          "quote": {
+            "attempts": 67,
+            "ok": 67,
+            "limited": 0,
+            "p95_ok_ms": 0.753
+          }
+        },
+        "calls": {
+          "orders": 568,
+          "pickup_order_events": 409,
+          "rpc:pickup_claim_push": 409,
+          "shops_with_availability": 547,
+          "shops": 319,
+          "orders:unfinished": 159,
+          "menu_items": 267
+        },
+        "auth": 1124,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 781,
+        "cpu_ms": 891.977,
+        "rss_peak_bytes": 218492928
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 20,
+        "foreground": 225,
+        "active": 79,
+        "withCatalog": true,
+        "label": "lunch-mixed",
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 1026,
+            "ok": 1026,
+            "limited": 0,
+            "by_route": {
+              "history": {
+                "attempts": 192,
+                "ok": 192,
+                "limited": 0,
+                "p95_ok_ms": 0.5
+              },
+              "inbox": {
+                "attempts": 192,
+                "ok": 192,
+                "limited": 0,
+                "p95_ok_ms": 0.564
+              },
+              "catalog": {
+                "attempts": 225,
+                "ok": 225,
+                "limited": 0,
+                "p95_ok_ms": 0.564
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 80,
+                "limited": 0,
+                "p95_ok_ms": 0.644
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 40,
+                "limited": 0,
+                "p95_ok_ms": 0.701
+              },
+              "menu": {
+                "attempts": 225,
+                "ok": 225,
+                "limited": 0,
+                "p95_ok_ms": 0.479
+              },
+              "quote": {
+                "attempts": 72,
+                "ok": 72,
+                "limited": 0,
+                "p95_ok_ms": 0.845
+              }
+            }
+          },
+          {
+            "attempts": 663,
+            "ok": 600,
+            "limited": 63,
+            "by_route": {
+              "history": {
+                "attempts": 270,
+                "ok": 249,
+                "limited": 21,
+                "p95_ok_ms": 0.717
+              },
+              "inbox": {
+                "attempts": 270,
+                "ok": 249,
+                "limited": 21,
+                "p95_ok_ms": 0.646
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 66,
+                "limited": 14,
+                "p95_ok_ms": 0.706
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 33,
+                "limited": 7,
+                "p95_ok_ms": 0.49
+              },
+              "quote": {
+                "attempts": 3,
+                "ok": 3,
+                "limited": 0,
+                "p95_ok_ms": 0.726
+              }
+            }
+          }
+        ],
+        "attempts": 1689,
+        "ok": 1626,
+        "limited": 63,
+        "by_route": {
+          "history": {
+            "attempts": 462,
+            "ok": 441,
+            "limited": 21,
+            "p95_ok_ms": 0.564
+          },
+          "inbox": {
+            "attempts": 462,
+            "ok": 441,
+            "limited": 21,
+            "p95_ok_ms": 0.582
+          },
+          "catalog": {
+            "attempts": 225,
+            "ok": 225,
+            "limited": 0,
+            "p95_ok_ms": 0.564
+          },
+          "orders": {
+            "attempts": 160,
+            "ok": 146,
+            "limited": 14,
+            "p95_ok_ms": 0.706
+          },
+          "shop": {
+            "attempts": 80,
+            "ok": 73,
+            "limited": 7,
+            "p95_ok_ms": 0.701
+          },
+          "menu": {
+            "attempts": 225,
+            "ok": 225,
+            "limited": 0,
+            "p95_ok_ms": 0.479
+          },
+          "quote": {
+            "attempts": 75,
+            "ok": 75,
+            "limited": 0,
+            "p95_ok_ms": 0.845
+          }
+        },
+        "calls": {
+          "orders": 587,
+          "pickup_order_events": 441,
+          "rpc:pickup_claim_push": 441,
+          "shops_with_availability": 598,
+          "shops": 292,
+          "orders:unfinished": 146,
+          "menu_items": 300
+        },
+        "auth": 1176,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 855,
+        "cpu_ms": 1013.456,
+        "rss_peak_bytes": 223604736
+      }
+    },
+    {
+      "kind": "VIRTUAL",
+      "data": {
+        "shops": 20,
+        "foreground": 225,
+        "active": 225,
+        "withCatalog": true,
+        "label": "all-active-stress",
+        "allMenus": true,
+        "registered_accounts": 225,
+        "virtual_ms": 120000,
+        "windows": [
+          {
+            "attempts": 2217,
+            "ok": 1200,
+            "limited": 1017,
+            "by_route": {
+              "history": {
+                "attempts": 450,
+                "ok": 242,
+                "limited": 208,
+                "p95_ok_ms": 0.498
+              },
+              "inbox": {
+                "attempts": 450,
+                "ok": 242,
+                "limited": 208,
+                "p95_ok_ms": 0.482
+              },
+              "catalog": {
+                "attempts": 225,
+                "ok": 126,
+                "limited": 99,
+                "p95_ok_ms": 0.567
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 44,
+                "limited": 36,
+                "p95_ok_ms": 0.591
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 22,
+                "limited": 18,
+                "p95_ok_ms": 0.455
+              },
+              "menu": {
+                "attempts": 900,
+                "ok": 488,
+                "limited": 412,
+                "p95_ok_ms": 0.491
+              },
+              "quote": {
+                "attempts": 72,
+                "ok": 36,
+                "limited": 36,
+                "p95_ok_ms": 0.769
+              }
+            }
+          },
+          {
+            "attempts": 1023,
+            "ok": 600,
+            "limited": 423,
+            "by_route": {
+              "history": {
+                "attempts": 450,
+                "ok": 263,
+                "limited": 187,
+                "p95_ok_ms": 0.66
+              },
+              "inbox": {
+                "attempts": 450,
+                "ok": 263,
+                "limited": 187,
+                "p95_ok_ms": 0.667
+              },
+              "orders": {
+                "attempts": 80,
+                "ok": 47,
+                "limited": 33,
+                "p95_ok_ms": 0.906
+              },
+              "shop": {
+                "attempts": 40,
+                "ok": 24,
+                "limited": 16,
+                "p95_ok_ms": 0.569
+              },
+              "quote": {
+                "attempts": 3,
+                "ok": 3,
+                "limited": 0,
+                "p95_ok_ms": 0.785
+              }
+            }
+          }
+        ],
+        "attempts": 3240,
+        "ok": 1800,
+        "limited": 1440,
+        "by_route": {
+          "history": {
+            "attempts": 900,
+            "ok": 505,
+            "limited": 395,
+            "p95_ok_ms": 0.628
+          },
+          "inbox": {
+            "attempts": 900,
+            "ok": 505,
+            "limited": 395,
+            "p95_ok_ms": 0.64
+          },
+          "catalog": {
+            "attempts": 225,
+            "ok": 126,
+            "limited": 99,
+            "p95_ok_ms": 0.567
+          },
+          "orders": {
+            "attempts": 160,
+            "ok": 91,
+            "limited": 69,
+            "p95_ok_ms": 0.865
+          },
+          "shop": {
+            "attempts": 80,
+            "ok": 46,
+            "limited": 34,
+            "p95_ok_ms": 0.486
+          },
+          "menu": {
+            "attempts": 900,
+            "ok": 488,
+            "limited": 412,
+            "p95_ok_ms": 0.491
+          },
+          "quote": {
+            "attempts": 75,
+            "ok": 39,
+            "limited": 36,
+            "p95_ok_ms": 0.785
+          }
+        },
+        "calls": {
+          "orders": 596,
+          "pickup_order_events": 505,
+          "rpc:pickup_claim_push": 505,
+          "shops_with_availability": 699,
+          "shops": 183,
+          "orders:unfinished": 91,
+          "menu_items": 527
+        },
+        "auth": 1186,
+        "mutations": 0,
+        "provider_sends": 0,
+        "elapsed_ms": 1342,
+        "cpu_ms": 1623.489,
+        "rss_peak_bytes": 229240832
+      }
+    },
+    {
+      "kind": "PACED",
+      "data": {
+        "attempts": 240,
+        "ok": 240,
+        "limited": 0,
+        "by_route": {
+          "history": {
+            "attempts": 60,
+            "ok": 60,
+            "limited": 0,
+            "p95_ok_ms": 3.979
+          },
+          "inbox": {
+            "attempts": 30,
+            "ok": 30,
+            "limited": 0,
+            "p95_ok_ms": 3.66
+          },
+          "orders": {
+            "attempts": 30,
+            "ok": 30,
+            "limited": 0,
+            "p95_ok_ms": 3.752
+          },
+          "shop": {
+            "attempts": 30,
+            "ok": 30,
+            "limited": 0,
+            "p95_ok_ms": 4.736
+          },
+          "quote": {
+            "attempts": 30,
+            "ok": 30,
+            "limited": 0,
+            "p95_ok_ms": 5.148
+          },
+          "catalog": {
+            "attempts": 30,
+            "ok": 30,
+            "limited": 0,
+            "p95_ok_ms": 4.061
+          },
+          "menu": {
+            "attempts": 30,
+            "ok": 30,
+            "limited": 0,
+            "p95_ok_ms": 4.153
+          }
+        },
+        "elapsed_ms": 29503,
+        "rps": 8.13,
+        "latency": {
+          "p50": 2.712,
+          "p95": 4.325,
+          "p99": 5.148,
+          "max": 6.026
+        },
+        "calls": {
+          "orders": 90,
+          "pickup_order_events": 30,
+          "rpc:pickup_claim_push": 30,
+          "shops": 90,
+          "orders:unfinished": 30,
+          "shops_with_availability": 120,
+          "menu_items": 60
+        },
+        "auth": 180,
+        "mutations": 0,
+        "cpu_ms": 576.869,
+        "rss_peak_bytes": 229822464,
+        "event_loop_p95_ms": 11.125,
+        "provider_sends": 0
+      }
+    },
+    {
+      "kind": "FINAL",
+      "data": {
+        "status": "isolated_rehearsal_complete",
+        "public_orders": false,
+        "hosted_requests": 0
+      }
+    }
+  ]
+}
