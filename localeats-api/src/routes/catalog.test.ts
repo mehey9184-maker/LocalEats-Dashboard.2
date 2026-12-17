@@ -18,15 +18,17 @@ class FakeSupabase {
       mockShopData: this.mockShopData,
       mockMenuData: this.mockMenuData,
       mockError: this.mockError,
+      allowedIds: null as string[] | null,
       select(fields: string) { this.calls.push({ method: 'select', args: [fields] }); return this; },
       eq(col: string, val: unknown) { this.calls.push({ method: 'eq', args: [col, val] }); return this; },
       is(col: string, val: unknown) { this.calls.push({ method: 'is', args: [col, val] }); return this; },
+      in(col: string, vals: string[]) { this.calls.push({ method: 'in', args: [col, vals] }); if(col==='id')this.allowedIds=vals;return this; },
       maybeSingle() { this.calls.push({ method: 'maybeSingle', args: [] }); return this; },
       then(resolve: (result:{data:unknown;error:null})=>void, reject:(reason:unknown)=>void) {
         this.calls.push({ method: 'execute', table: this.table, args: [] });
         if (this.mockError) return reject(this.mockError);
         
-        if (this.table === 'shops_with_availability') {const map=(s:Record<string,unknown>)=>({...s,effective_is_active:s.is_active===true,availability_revision:0});resolve({data:Array.isArray(this.mockShopData)?this.mockShopData.map(map):this.mockShopData?map(this.mockShopData):null,error:null});}
+        if (this.table === 'shops_with_availability') {const map=(s:Record<string,unknown>)=>({...s,effective_is_active:s.is_active===true,availability_revision:0});resolve({data:Array.isArray(this.mockShopData)?this.mockShopData.filter(row=>this.allowedIds===null||this.allowedIds.includes(String(row.id))).map(map):this.mockShopData?map(this.mockShopData):null,error:null});}
         else if (this.table === 'menu_items') resolve({ data: this.mockMenuData, error: null });
         else resolve({ data: null, error: null });
       }
@@ -299,4 +301,47 @@ test("H4C repository applies allowlists, IN predicates, publication and exact-co
  assert.ok(calls.some(c=>c[0]==="in"&&c[1]==="shop_id"));
  assert.ok(calls.some(c=>c[0]==="limit"&&c[1]===500));
  assert.ok(calls.filter(c=>c[0]==="select").every(c=>typeof c[1]==="string"&&c[1]!=="*"&&!c[1].includes("owner_id")));
+});
+
+test("PG3 explicit bounded pilot predicate narrows both listings without changing discovery, approval or distance",async()=>{
+ const db=new FakeSupabase(),app=express();
+ const near={id:"near",name:"Near",lat:-26,lng:28,is_active:true};
+ const closed={...near,id:"closed",lat:-26.1,is_active:false};
+ db.mockShopData=[near,closed,...Array.from({length:98},(_,i)=>({...near,id:"excluded-"+i}))];
+ app.use("/api/v1/catalog",makeCatalogRouter(new SupabaseCatalogRepository(db),new Set(["near","closed"])));
+ await runWithServer(app,async base=>{
+  const list=await fetch(base+"/api/v1/catalog/shops");
+  assert.equal(list.status,200);
+  assert.deepEqual((await list.json()).shops.map((x:{id:string;is_active:boolean})=>[x.id,x.is_active]),[["near",true],["closed",false]]);
+  const nearby=await fetch(base+"/api/v1/catalog/pickup-shops?lat=-26&lng=28");
+  assert.equal(nearby.status,200);
+  assert.deepEqual((await nearby.json()).shops.map((x:{id:string})=>x.id),["near"]);
+  assert.deepEqual(db.calls.filter(x=>x.method==="in").map(x=>x.args),[["id",["near","closed"]],["id",["near","closed"]]]);
+  assert.equal(db.calls.filter(x=>x.method==="eq"&&x.args[0]==="approval_status"&&x.args[1]==="approved").length,2);
+  assert.equal(db.calls.filter(x=>x.method==="is"&&x.args[0]==="archived_at"&&x.args[1]===null).length,2);
+  assert.ok(db.calls.filter(x=>x.method==="select").every(x=>typeof x.args[0]==="string"&&!x.args[0].includes("owner_id")&&x.args[0]!=="*"));
+  db.mockError=new Error("fixture query failure");const before=db.calls.filter(x=>x.method==="from").length;
+  assert.equal((await fetch(base+"/api/v1/catalog/shops")).status,500);
+  assert.equal(db.calls.filter(x=>x.method==="from").length,before+1,"No broad-read fallback after failed bounded filter");
+ });
+});
+test("PG3 fallback preserves absent, empty, large and unsupported publication behavior; final filter survives extra returned rows",async()=>{
+ const valid={id:"allowed",is_active:true,lat:-26,lng:28},excluded={...valid,id:"excluded"};
+ for(const [ids,expected,useBatch] of [
+   [null,["allowed","excluded"],false],
+   [new Set<string>(),[],false],
+   [new Set(["allowed",...Array.from({length:20},(_,i)=>"extra-"+i)]),["allowed"],false],
+   [new Set(["allowed"]),["allowed"],true],
+ ] as const){
+  let full=0,batch=0;
+  const repo={getApprovedShops:async()=>{full++;return [valid,excluded]},getApprovedShopById:async()=>null,getMenuByShopId:async()=>[],getApprovedShopsByIds:async()=>{batch++;return [valid,excluded]}};
+  const app=express();app.use("/api/v1/catalog",makeCatalogRouter(repo,ids));
+  await runWithServer(app,async base=>{
+   const list=await fetch(base+"/api/v1/catalog/shops");assert.equal(list.status,200);assert.deepEqual((await list.json()).shops.map((x:{id:string})=>x.id),expected);
+   assert.equal(batch,useBatch?1:0);assert.equal(full,useBatch?0:1);
+  });
+ }
+ const legacy={getApprovedShops:async()=>[valid,excluded],getApprovedShopById:async()=>null,getMenuByShopId:async()=>[]};
+ const app=express();app.use("/api/v1/catalog",makeCatalogRouter(legacy,new Set(["allowed"])));
+ await runWithServer(app,async base=>assert.deepEqual((await (await fetch(base+"/api/v1/catalog/shops")).json()).shops.map((x:{id:string})=>x.id),["allowed"]));
 });

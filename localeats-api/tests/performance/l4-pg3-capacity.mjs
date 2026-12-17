@@ -37,9 +37,9 @@ const inc=k=>calls[k]=(calls[k]||0)+1;
 supabaseAdmin.from=function(table){
  let rows=table==='menu_items'?menu:table==='orders'?orders:table==='pickup_order_events'?events:table==='shops'||table==='shops_with_availability'?shops:null;
  assert.ok(rows,'unexpected table '+table);
- let range=false,filtered=false,multi=false,columns='',countRequested=false;
- const result=(single=false)=>{if(table==='shops_with_availability'&&!single)listingRows+=rows.length;inc(table+(range?':unfinished':filtered?':filter':''));if(missingViewAlias&&table==='shops_with_availability'&&columns.split(',').includes('lat'))return {data:null,error:{message:'synthetic missing column',code:'42703'}};if(failTable===table||(failTable==='menu_items:batch'&&table==='menu_items'&&multi))return {data:null,error:{message:'fixture error'}};return {data:single?(rows[0]??null):rows,error:null,...(countRequested?{count:rows.length}:{})};};
- const q={select(cols,opts){columns=cols??'';countRequested=opts?.count==='exact';return q},eq(k,v){rows=rows.filter(x=>x[k]===v);return q},is(k,v){rows=rows.filter(x=>x[k]===v);return q},in(k,v){multi=true;rows=rows.filter(x=>v.includes(x[k]));return q},or(){filtered=true;rows=rows.filter(x=>x.status==='pending');return q},order(){return q},limit(n){rows=rows.slice(0,n);return q},range(a,b){range=true;rows=rows.slice(a,b+1);return q},maybeSingle(){assert.ok(rows.length<=1,'ambiguous single row');return Promise.resolve(result(true))},then(resolve,reject){return ((table===heldTable||(heldTable==='menu_items:batch'&&table==='menu_items'&&multi))&&heldPromise?heldPromise.then(()=>result()):Promise.resolve(result())).then(resolve,reject)},insert(){mutations++;throw new Error('unexpected insert')},update(){mutations++;throw new Error('unexpected update')},delete(){mutations++;throw new Error('unexpected delete')},upsert(){mutations++;throw new Error('unexpected upsert')}};
+ let range=false,filtered=false,multi=false,columns='',countRequested=false,exactCount=null;
+ const result=(single=false)=>{if(table==='shops_with_availability'&&!single)listingRows+=rows.length;inc(table+(range?':unfinished':filtered?':filter':''));if(missingViewAlias&&table==='shops_with_availability'&&columns.split(',').includes('lat'))return {data:null,error:{message:'synthetic missing column',code:'42703'}};if(failTable===table||(failTable==='menu_items:batch'&&table==='menu_items'&&multi))return {data:null,error:{message:'fixture error'}};return {data:single?(rows[0]??null):rows,error:null,...(countRequested?{count:exactCount??rows.length}:{})};};
+ const q={select(cols,opts){columns=cols??'';countRequested=opts?.count==='exact';return q},eq(k,v){rows=rows.filter(x=>x[k]===v);return q},is(k,v){rows=rows.filter(x=>x[k]===v);return q},in(k,v){multi=true;rows=rows.filter(x=>v.includes(x[k]));return q},or(){filtered=true;rows=rows.filter(x=>x.status==='pending');return q},order(){return q},limit(n){exactCount=rows.length;rows=rows.slice(0,n);return q},range(a,b){range=true;rows=rows.slice(a,b+1);return q},maybeSingle(){assert.ok(rows.length<=1,'ambiguous single row');return Promise.resolve(result(true))},then(resolve,reject){return ((table===heldTable||(heldTable==='menu_items:batch'&&table==='menu_items'&&multi))&&heldPromise?heldPromise.then(()=>result()):Promise.resolve(result())).then(resolve,reject)},insert(){mutations++;throw new Error('unexpected insert')},update(){mutations++;throw new Error('unexpected update')},delete(){mutations++;throw new Error('unexpected delete')},upsert(){mutations++;throw new Error('unexpected upsert')}};
  return q;
 };
 supabaseAdmin.rpc=async(name,args)=>{if(name!=='pickup_claim_push'){mutations++;throw new Error('unexpected RPC '+name);}assert.match(args.p_uid,/^u-/);inc('rpc:'+name);return {data:null,error:null}};
@@ -136,7 +136,7 @@ try{
    Object.assign(shops[3],{archived_at:'fixture'});
    const normal=(await repo.getApprovedShops()).filter(x=>ids.includes(x.id));
    assert.deepEqual(await repo.getApprovedShopsByIds(ids),normal);
-   const listing=await raw(endpoints.catalog);assert.equal(listing.status,200);
+   const listStart=counts().listingRows;const listing=await raw(endpoints.catalog);assert.equal(listing.status,200);assert.equal(counts().listingRows-listStart,18,'actual promoted route fetches only approved, nonarchived pilot rows');
    assert.ok(listing.body.shops.some(x=>x.id==='shop-0'&&x.is_active===false&&x.lat===-27));
    assert.ok(!listing.body.shops.some(x=>['shop-2','shop-3','shop-20'].includes(x.id)));
    const partial=await streamRequest('menuStream',['shop-2','shop-1','shop-3','shop-20']);
@@ -152,7 +152,16 @@ try{
   let release;heldTable='menu_items:batch';heldPromise=new Promise(ok=>release=ok);let firstSeen=false;
   try{r=await streamRequest('menuStream',ids,undefined,{onFrame:f=>{if(f.kind==='priority'){firstSeen=true;release()}}});assert.ok(firstSeen);assert.equal(r.frames.length,5);assert.ok(r.frames.every(f=>f.status===200))}finally{release();heldTable='';heldPromise=null}
   const before=JSON.stringify(counts());assert.equal((await raw(MENU_STREAM+'?ids=shop-0,shop-0')).status,400);assert.equal(JSON.stringify(counts()),before);
-  emit('CATALOG_PROGRESS',{priority_before_held_batch:true,batch_error_independent:true,ownership_and_public_gate:true,duplicate_denied_before_db:true});
+  // Exact-count oversized batch must return a real 413; no incomplete menu as truth.
+  const originalLength=menu.length;
+  try{
+   for(let i=0;i<501;i++)menu.push({id:'oversize-'+i,shop_id:'shop-1',name:'Fixture',price:25,is_available:true});
+   const oversized=await streamRequest('menuStream',['shop-0','shop-1','shop-2','shop-3','shop-4','shop-5','shop-6','shop-7']);
+   assert.equal(oversized.frames.find(f=>f.kind==='priority').status,200);
+   assert.equal(oversized.frames.find(f=>f.ids.includes('shop-1')).status,413);
+   assert.equal(oversized.frames.find(f=>f.ids.includes('shop-7')).status,200);
+  }finally{menu.splice(originalLength)}
+  emit('CATALOG_PROGRESS',{priority_before_held_batch:true,batch_error_independent:true,ownership_and_public_gate:true,duplicate_denied_before_db:true,oversize_independent_413:true});
  });
  // Protected parts: both error directions, actual fresh token revocation and per-category caps.
  await lab(20,async(request,setNow,counts,raw,streamRequest)=>{
@@ -194,6 +203,7 @@ try{
   const active=Math.ceil(foreground*.35);
   for(const mode of ['baseline','menu-only','pair-only','both'])scenarios.push({shops,foreground,active,mode,balanced:false});
  }
+ scenarios.push({shops:20,foreground:275,active:275,mode:'both',balanced:false,stress:'all-active'});
  for(const scenario of scenarios)await lab(scenario.shops,async(request,setNow,counts)=>{
   const offered=schedule(scenario.shops,scenario.foreground,scenario.active,scenario.mode,scenario.balanced);
   const rows=[],windows=Array.from({length:DURATION/60000},()=>[]),catalogResult=new Map(),skipped={priority:0,menu:0,menuStream:0},started=performance.now(),cpu=process.cpuUsage();let peak=process.memoryUsage().rss;
@@ -211,6 +221,21 @@ try{
   assert.ok(counts().auth<=DEFAULT_LIMITS.auth*5);assert.equal(counts().mutations,0);
   const used=process.cpuUsage(cpu);
   emit('PG3_CAPACITY',{...scenario,menu_requests_modeled:true,prototype_only:scenario.mode!=='baseline',frames_ok:rows.flatMap(r=>r.frames??[]).filter(f=>f.status===200).length,frames_limited:rows.flatMap(r=>r.frames??[]).filter(f=>f.status===429).length,menu_pairs_delivered:rows.reduce((n,r)=>n+(r.menuPairs??0)+(r.frames??[]).reduce((m,f)=>m+f.items,0),0),logical_ok:rows.reduce((n,r)=>n+(r.status===200?(r.frames?r.frames.filter(f=>f.status===200).length:1):0),0),registered_accounts:scenario.foreground,virtual_ms:DURATION,offered:offered.length,offered_auth_by_minute:Array.from({length:5},(_,i)=>offered.filter(e=>e.uid&&Math.floor(e.t/60000)===i).length),skipped,windows:windows.map(summary),...summary(rows),...counts(),provider_sends:0,elapsed_ms:Math.round(performance.now()-started),cpu_ms:(used.user+used.system)/1000,rss_peak_bytes:peak});
+ });
+ // Bounded concurrent reconnect burst against actual loopback routes; no claims of hosted throughput.
+ await lab(20,async(request,setNow,counts)=>{
+  setNow(0);const tasks=[];let attempted=0,limited=0,pairs=0;
+  const doReq=async e=>{const row=await request(e);attempted++;if(row.status===429)limited++;for(const f of row.frames??[]){if(f.status===429)limited++;pairs+=f.items}return row};
+  for(let i=0;i<275;i++)tasks.push(async()=>{
+   await doReq({kind:'pair',uid:'u-'+i});
+   const r=await doReq({kind:'catalog'});
+   if(r.status===200)await doReq({kind:'menuStream',ids:Array.from({length:20},(_,j)=>'shop-'+((i+j)%20))});
+   if(i%3===0)await doReq({kind:'quote',uid:'u-'+i,shop:i%20});
+  });
+  for(let i=0;i<20;i++)tasks.push(async()=>{await doReq({kind:'orders',uid:'m-'+i});await doReq({kind:'shop',uid:'m-'+i})});
+  let next=0;await Promise.all(Array.from({length:12},async()=>{while(next<tasks.length){const i=next++;await tasks[i]()}}));
+  assert.equal(attempted,957);assert.equal(limited,0);assert.equal(pairs,5500);assert.equal(counts().auth,407);
+  emit('RECONNECT',{shops:20,customers:275,workers:12,attempted,limited,menu_pairs:pairs,...counts(),hosted_requests:0});
  });
  emit('FINAL',{status:'pg3_prototype_only_complete',public_orders:false,hosted_requests:0});
 }finally{supabaseAdmin.from=original.from;supabaseAdmin.rpc=original.rpc;authAdmin.verifyIdToken=original.verify;await deleteApp(fixtureApp)}
