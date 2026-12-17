@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
-          git diff --exit-code cdd5f2dbe79253d959fd36fbfbb1a636482c1b60 HEAD -- src localeats-api/src supabase package.json package-lock.json localeats-api/package.json localeats-api/package-lock.json localeats-api/tests/performance/l4-pilot-lunch-load.mjs localeats-api/tests/performance/l4-pg1-source-cadence.mjs localeats-api/tests/performance/l4-pg3-capacity.mjs
+          git diff --exit-code cdd5f2dbe79253d959fd36fbfbb1a636482c1b60 HEAD -- src localeats-api/src supabase package.json package-lock.json localeats-api/package.json localeats-api/package-lock.json localeats-api/tests/performance/l4-pilot-lunch-load.mjs localeats-api/tests/performance/l4-pg1-source-cadence.mjs localeats-api/tests/performance/l4-pg2-capacity.mjs
           cd localeats-api
           npm ci --no-audit --no-fund
           git diff --exit-code -- package.json package-lock.json
