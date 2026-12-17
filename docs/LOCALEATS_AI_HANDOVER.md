@@ -17,3 +17,7 @@ Read [PG1 record](LOCALEATS_L4_PG1_STAGING_CADENCE_20261217.md) and [PG0 release
 
 ## L4-PG2 — 2026-12-17
 [PG2 evidence and decisions](LOCALEATS_L4_PG2_DISPOSABLE_PARITY_20261217.md), draft #295 based on #294; final run 50147563550 (2/2) and H2B 50147563618 PASS. Full synthetic-only PG17 restoration and rollback passed, stage-shaped archived coordinate prerequisite rejected before mutation. Actual backup and staging/hosted parity not proven. Capacity model 10–20 shops, 225/275 customers: public catalog lower bound insufficient at 20/225 and 275; protected-read correction remains a release blocker. Keep issue #73 open and public orders disabled. No runtime or UI, Production, hosted staging, historical draft or paid-resource changes.
+
+
+## L4-PG3 — 2026-12-17
+[PG3 record](LOCALEATS_L4_PG3_CAPACITY_CORRECTIONS_20261217.md), #296 from #295, final 50149986286 + 50149985103 PASS. Narrow bounded configured public pilot query in draft runtime only (100→20 fixture rows; keep publication/approval guard). Test-only independent streams 0 mixed-workload 429 at 20/275, 957/957 concurrent reconnect; sustained all-active stress 476 rate-limited, real hosted/mounted and actual backup/schema/security gates still open. No stream routes mounted, no cap/notification weakening or live changes. Issue #73 stays open and public pickup NO-GO; original UI and prior drafts preserved.

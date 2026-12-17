@@ -10,6 +10,7 @@ const PUBLIC_MENU_FIELDS = "id,shop_id,name,price,description,image_url,category
 type CatalogRow = Record<string, unknown>;
 type CatalogResult = {data: unknown; error: unknown; count?: number | null};
 const BATCH_MAX_SHOPS=6;
+const PILOT_LIST_PREFILTER_MAX=20;
 const BATCH_MAX_MENU_ROWS=500;
 class CatalogBatchTooLarge extends Error {}
 type CatalogQuery = PromiseLike<CatalogResult> & {
@@ -104,6 +105,19 @@ export const makeCatalogRouter = (
   const isPublished = (id:unknown):boolean =>
     typeof id==="string" && (pilotIds===null || pilotIds.has(id));
 
+  // PG3: an explicit small public pilot list already limits publication.
+  // Push that same bounded predicate into the existing approved/nonarchived
+  // query to avoid transferring unrelated rows. Keep the final publication
+  // filter below, and retain the original path for absent/empty/large sets
+  // or repositories without a batch-read capability. Do not retry on error.
+  const getPublishedListing = ():Promise<CatalogRow[]> => {
+    if(pilotIds!==null && pilotIds.size>0 && pilotIds.size<=PILOT_LIST_PREFILTER_MAX &&
+       repository.getApprovedShopsByIds && [...pilotIds].every(id=>/^[A-Za-z0-9_-]{1,128}$/.test(id))) {
+      return repository.getApprovedShopsByIds([...pilotIds]);
+    }
+    return repository.getApprovedShops();
+  };
+
   router.get("/pickup-shops", async (req:Request,res:Response):Promise<void>=>{
     const rawLat=req.query.lat,rawLng=req.query.lng;
     const numberText=/^-?\d+(?:\.\d+)?$/;
@@ -112,7 +126,7 @@ export const makeCatalogRouter = (
       res.status(400).json({success:false,code:"INVALID_COORDINATES",error:"Your real location is required."});return;
     }
     try {
-      const shops=(await repository.getApprovedShops()).flatMap(shop=>{
+      const shops=(await getPublishedListing()).flatMap(shop=>{
         if(!isPublished(shop.id))return [];
         const lat=shop.lat ?? shop.latitude,lng=shop.lng ?? shop.longitude;
         // Approved closed shops remain discoverable for menu browsing, but
@@ -128,7 +142,7 @@ export const makeCatalogRouter = (
 
   router.get("/shops", async (req: Request, res: Response): Promise<void> => {
     try {
-      const shops = (await repository.getApprovedShops()).filter(shop=>isPublished(shop.id));
+      const shops = (await getPublishedListing()).filter(shop=>isPublished(shop.id));
       res.status(200).json({
         success: true,
         shops,
