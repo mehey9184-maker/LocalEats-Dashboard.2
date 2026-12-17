@@ -41,7 +41,8 @@ test -s "$tmp/synthetic.dump"
 sha256sum "$tmp/synthetic.dump" > "$tmp/checksum"
 sha256sum -c "$tmp/checksum"
 docker exec "$name" createdb -U postgres pg2_restore
-sql "$name" pg2_restore 'DROP SCHEMA public CASCADE' >/dev/null
+expect "$name" pg2_restore "select count(*) from pg_tables where schemaname='public'" 0
+# Full-database pg_dump uses the template's existing empty public schema (unlike filtered schema-only dump).
 docker exec -i "$name" pg_restore -U postgres -d pg2_restore --exit-on-error --single-transaction < "$tmp/synthetic.dump"
 sha256sum -c "$tmp/checksum"
 # Deterministic all-table row count/digest, no row values in output. Compare all non-system schemas.
