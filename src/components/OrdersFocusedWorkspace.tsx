@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from "react";
-import {Bell, ChevronDown, ClipboardList, Clock3, MoreHorizontal, RefreshCw, Search, ShieldCheck, X} from "lucide-react";
+import {Bell, ChevronDown, ClipboardList, Clock3, HelpCircle, MoreHorizontal, RefreshCw, Search, ShieldCheck, X} from "lucide-react";
 import type {Order} from "../types";
 import {PreviewFakeOrderTrigger, type PreviewTestPickupOrder, type PreviewTestPickupAction} from "./PreviewFakeOrders";
 import {OrdersStyleBoard, type OrderBoardStyle, type BoardEntry} from "./OrdersStyleBoard";
@@ -25,6 +25,7 @@ interface OrdersFocusedWorkspaceProps {
   onViewModeChange: (next: ViewMode) => void;
   renderRealOrder: (order: Order, index: number) => React.ReactNode;
   onRefresh: () => void;
+  onOpenHelp?: () => void;
   onExportCSV: () => void;
   onExportJSON: () => void;
   soundAlerts: boolean;
@@ -53,7 +54,7 @@ const stageMatches=(stage:Stage,status:string)=>
 export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
   const {
     realOrders,fakeOrders,onDemoAction,incoming,onSimulate,onSimulateBatch,onClear,styleStorageKey,completedRealOrders,viewMode,onViewModeChange,
-    renderRealOrder,onRefresh,onExportCSV,onExportJSON,
+    renderRealOrder,onRefresh,onOpenHelp,onExportCSV,onExportJSON,
     soundAlerts,setSoundAlerts,kitchenMode,setKitchenMode,maxConcurrentOrders,setMaxConcurrentOrders,
     startDate,endDate,setStartDate,setEndDate
   }=props;
@@ -126,8 +127,9 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
             </div>
           </div>
           <div className="flex items-center gap-2 min-w-0">
+            {onOpenHelp && <button type="button" onClick={onOpenHelp} aria-label="Help & Tips" title="Help & Tips" className={`h-11 w-11 shrink-0 flex items-center justify-center rounded-xl bg-surface-container-low text-primary ${commonFocus}`}><HelpCircle size={20} aria-hidden="true"/></button>}
             <button type="button" onClick={onRefresh} aria-label="Refresh real orders"
-              className={`inline-flex min-h-10 items-center gap-1.5 px-3 rounded-xl border border-outline-variant/20 bg-surface-container-low text-xs font-semibold text-on-surface ${commonFocus}`}>
+              className={`inline-flex min-h-11 items-center gap-1.5 px-3 rounded-xl border border-outline-variant/20 bg-surface-container-low text-xs font-semibold text-on-surface ${commonFocus}`}>
               <RefreshCw size={15} aria-hidden="true"/><span className="hidden sm:inline">Refresh</span>
             </button>
             <PreviewFakeOrderTrigger incoming={incoming} count={fakeOrders.length} onSimulate={testArrival} onClear={onClear}/>

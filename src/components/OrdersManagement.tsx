@@ -53,6 +53,7 @@ import {
   Timer,
   Edit2,
   Settings,
+  HelpCircle,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -108,6 +109,7 @@ export interface OrdersManagementProps {
   onDeleteAllOrders: () => void;
   loading: boolean;
   onRefresh: () => void;
+  onOpenHelp?: () => void;
   kitchenMode: boolean;
   setKitchenMode: (val: boolean) => void;
   soundAlerts: boolean;
@@ -303,6 +305,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   onDeleteAllOrders,
   loading,
   onRefresh,
+  onOpenHelp,
   kitchenMode,
   setKitchenMode,
   soundAlerts,
@@ -2733,6 +2736,7 @@ Notes: "${order.notes || "None"}"
         onViewModeChange={setViewMode}
         renderRealOrder={renderOrderCard}
         onRefresh={onRefresh}
+        onOpenHelp={onOpenHelp}
         onExportCSV={exportToCSV}
         onExportJSON={exportToJSON}
         soundAlerts={soundAlerts}
@@ -2754,21 +2758,24 @@ Notes: "${order.notes || "None"}"
       <p role="status" className="text-xs text-on-surface-variant rounded-lg bg-surface-container-low/50 px-3 py-2">{pickupOrderingEnabled() ? "Pickup actions are API-authorized. Confirm actual payment before food handover and Collected. Historical delivery records remain available." : "Pickup order, payment and collection changes are disabled pending separately approved database activation. Existing management and historical delivery records remain available."}</p>
       <section className="flex flex-col gap-2 md:gap-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="max-w-2xl space-y-0.5">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="max-w-2xl space-y-0.5 flex-1 min-w-0">
             <h2 className="font-headline text-xl md:text-2xl font-bold text-on-surface tracking-tight">
               Orders Management
             </h2>
             <p className="text-xs text-on-surface-variant font-medium">Current orders first. Extra tools are tucked away.</p>
+            </div>
+            {onOpenHelp && <button type="button" onClick={onOpenHelp} aria-label="Help & Tips" title="Help & Tips" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full bg-surface-container-low text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><HelpCircle size={20} aria-hidden="true"/></button>}
           </div>
           
           <div className="hidden md:flex items-center gap-2 shrink-0 relative">
             <button type="button" onClick={onRefresh}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-full text-xs font-bold shadow-sm">
+              className="inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-full text-xs font-bold shadow-sm">
               <RefreshCw size={15} aria-hidden="true"/> Refresh
             </button>
             <button type="button" onClick={() => setShowDesktopActions(value => !value)}
               aria-expanded={showDesktopActions} aria-controls="merchant-orders-more-tools"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-surface-container-low text-on-surface rounded-full text-xs font-bold">
+              className="inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-surface-container-low text-on-surface rounded-full text-xs font-bold">
               <SlidersHorizontal size={15} aria-hidden="true"/> More tools
             </button>
             {showDesktopActions && (
@@ -2795,7 +2802,7 @@ Notes: "${order.notes || "None"}"
             <button
               onClick={() => setViewMode("active")}
               className={cn(
-                "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
+                "min-h-11 px-4 py-1.5 rounded-full text-xs font-bold transition-all",
                 viewMode === "active"
                   ? "bg-surface-container-lowest shadow-sm text-primary"
                   : "text-on-secondary-container hover:bg-surface-container-high",
@@ -2806,7 +2813,7 @@ Notes: "${order.notes || "None"}"
             <button
               onClick={() => setViewMode("history")}
               className={cn(
-                "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
+                "min-h-11 px-4 py-1.5 rounded-full text-xs font-bold transition-all",
                 viewMode === "history"
                   ? "bg-surface-container-lowest shadow-sm text-primary"
                   : "text-on-secondary-container hover:bg-surface-container-high",
@@ -2821,7 +2828,7 @@ Notes: "${order.notes || "None"}"
           <button
             onClick={() => setKitchenMode(!kitchenMode)}
             className={cn(
-              "hidden md:flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all border-2 ml-auto",
+              "hidden md:flex min-h-11 items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all border-2 ml-auto",
               kitchenMode
                 ? "bg-primary text-on-primary border-primary"
                 : "bg-surface-container-low text-on-surface-variant border-transparent hover:border-primary/20",
@@ -2840,7 +2847,7 @@ Notes: "${order.notes || "None"}"
                 <button
                   onClick={() => setViewMode("active")}
                   className={cn(
-                    "flex-1 py-2 text-center rounded-full text-xs font-black transition-all",
+                    "flex-1 min-h-11 py-2 text-center rounded-full text-xs font-black transition-all",
                     viewMode === "active"
                       ? "bg-white dark:bg-zinc-800 shadow-sm text-primary"
                       : "text-on-surface-variant/70 hover:text-on-surface",
@@ -2851,7 +2858,7 @@ Notes: "${order.notes || "None"}"
                 <button
                   onClick={() => setViewMode("history")}
                   className={cn(
-                    "flex-1 py-2 text-center rounded-full text-xs font-black transition-all",
+                    "flex-1 min-h-11 py-2 text-center rounded-full text-xs font-black transition-all",
                     viewMode === "history"
                       ? "bg-white dark:bg-zinc-800 shadow-sm text-primary"
                       : "text-on-surface-variant/70 hover:text-on-surface",
@@ -2867,7 +2874,7 @@ Notes: "${order.notes || "None"}"
                   console.log("Refreshing orders...");
                   onRefresh();
                 }}
-                className="w-10 h-10 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform"
+                className="w-11 h-11 shrink-0 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform"
                 title="Refresh Queue"
               >
                 <Clock size={16} />
@@ -2877,7 +2884,7 @@ Notes: "${order.notes || "None"}"
               <button
                 onClick={() => setShowMobileActions(!showMobileActions)}
                 className={cn(
-                  "w-10 h-10 rounded-full flex items-center justify-center transition-all border",
+                  "w-11 h-11 shrink-0 rounded-full flex items-center justify-center transition-all border",
                   showMobileActions
                     ? "bg-primary text-white border-primary shadow-md shadow-primary/20"
                     : "bg-surface-container-high text-on-surface border-transparent"
@@ -2907,7 +2914,7 @@ Notes: "${order.notes || "None"}"
                     <button
                       onClick={() => setKitchenMode(!kitchenMode)}
                       className={cn(
-                        "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors",
+                        "min-h-11 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-colors",
                         kitchenMode
                           ? "bg-primary text-on-primary"
                           : "bg-surface-container-high text-on-surface"

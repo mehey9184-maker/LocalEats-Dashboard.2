@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Settings,
   HelpCircle,
+  X,
   Check,
   ShieldCheck,
   MapPin,
@@ -2383,7 +2384,7 @@ function App() {
                   {orderReadStatus.state === "failed" && (
                     <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
                       <span>Order list could not be verified. It may be out of date; do not assume there are no new orders. {orderReadStatus.lastSuccessAt ? `Last confirmed sync: ${new Date(orderReadStatus.lastSuccessAt).toLocaleTimeString()}.` : "No confirmed order sync yet."}</span>
-                      <button type="button" className="rounded-lg border border-current px-3 py-2 font-bold" onClick={() => void fetchOrders()}>Retry order sync</button>
+                      <button type="button" className="min-h-11 rounded-lg border border-current px-3 py-2 font-bold" onClick={() => void fetchOrders()}>Retry order sync</button>
                     </div>
                   )}
                 <OrdersManagement
@@ -2394,6 +2395,7 @@ function App() {
                   onDeleteAllOrders={deleteAllOrders}
                   loading={loading}
                   onRefresh={fetchOrders}
+                  onOpenHelp={() => setShowHelp(true)}
                   kitchenMode={kitchenMode}
                   setKitchenMode={setKitchenMode}
                   soundAlerts={soundAlerts}
@@ -3850,8 +3852,8 @@ function App() {
           </div>
       </main>
 
-      {/* Floating Help Button */}
-      <button
+      {/* Orders has its own in-flow Help entry; retain floating entry elsewhere. */}
+      {activeTab !== "orders" && <button
         onClick={() => setShowHelp(true)}
         className={cn(
           "fixed z-[60] w-14 h-14 bg-primary text-on-primary rounded-full shadow-2xl shadow-primary/40 flex items-center justify-center hover:scale-110 active:scale-95 transition-all group",
@@ -3866,7 +3868,7 @@ function App() {
         <span className="absolute right-full mr-4 px-3 py-1.5 bg-surface-container-highest text-on-surface text-xs font-bold rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-xl border border-outline-variant/10">
           Need help?
         </span>
-      </button>
+      </button>}
 
       {/* Help Modal */}
       <AnimatePresence>
@@ -3899,10 +3901,12 @@ function App() {
                     </h2>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setShowHelp(false)}
-                    className="p-2 hover:bg-surface-container rounded-full transition-colors"
+                    aria-label="Close help guide"
+                    className="min-w-11 min-h-11 shrink-0 flex items-center justify-center hover:bg-surface-container rounded-full transition-colors"
                   >
-                    <TrendingUp size={24} />
+                    <X size={24} aria-hidden="true" />
                   </button>
                 </header>
 

@@ -110,7 +110,7 @@ try{
     const metrics=await page.evaluate(()=>{
       const box=e=>{const b=e.getBoundingClientRect();return{x:b.x,y:b.y,w:b.width,h:b.height,bottom:b.bottom}};
       const visible=e=>{const b=box(e),s=getComputedStyle(e);return b.w>0&&b.h>0&&s.visibility!=='hidden'&&s.display!=='none'};
-      const label=e=>(e.getAttribute('aria-label')||e.innerText||e.id||e.tagName).trim().slice(0,120);
+      const label=e=>(e.getAttribute('aria-label')||e.getAttribute('title')||e.innerText||e.id||e.tagName).trim().slice(0,120);
       const fixed=[...document.querySelectorAll('body *')].filter(e=>visible(e)&&['fixed','sticky'].includes(getComputedStyle(e).position)).map(e=>({label:label(e),...box(e)}));
       const controls=[...document.querySelectorAll('button:not([disabled]),a[href],input:not([type=hidden]),[role=button]')].filter(visible).map(e=>{const b=box(e),x=b.x+b.w/2,y=b.y+b.h/2,hit=x>=0&&x<innerWidth&&y>=0&&y<innerHeight?document.elementFromPoint(x,y):null;return {label:label(e),...b,covered:!!hit&&hit!==e&&!e.contains(hit),cover:hit?label(hit):null}});
       const main=document.querySelector('main'), first=main?.firstElementChild;
@@ -162,6 +162,22 @@ try{
       const noForeign=async()=>assert.equal(await page.getByText('Foreign Fixture Customer',{exact:true}).count(),0);
       await main.getByText('No verified real orders',{exact:true}).waitFor();
       await noForeign();await capture('empty');
+       // Operational controls must be in-flow and genuinely actionable at every size/theme.
+       const usable=async button=>{
+         assert.equal(await button.count(),1,'Exactly one operational control');
+         await button.waitFor({state:'visible'});
+         assert.equal(await button.isEnabled(),true);await button.click({trial:true});
+         const box=await button.boundingBox();assert.ok(box&&box.width>=43.9&&box.height>=43.9,'Operational control must be at least 44px in both dimensions');
+       };
+       const help=main.getByRole('button',{name:'Help & Tips',exact:true});
+       await usable(help);assert.equal(await help.evaluate(e=>getComputedStyle(e).position==='fixed'),false);
+       assert.equal(await page.getByTitle('Help & Tips',{exact:true}).count(),1);
+       await help.click();await page.getByRole('heading',{name:'How LocalEats Works'}).waitFor();
+       const closeHelp=page.getByRole('button',{name:'Close help guide',exact:true});await usable(closeHelp);await closeHelp.click();
+       await page.getByRole('heading',{name:'How LocalEats Works'}).waitFor({state:'hidden'});
+       if(width<768){await usable(main.getByTitle('Refresh Queue'));await usable(main.getByTitle('Toggle Extra Tools'));await usable(action('Current'));await usable(action('History'));}
+       else{await usable(action('Refresh'));await usable(action('More tools'));await usable(action('Current Orders'));await usable(action('Order History'));await usable(action('Kitchen Mode OFF'));}
+       await capture('operational-controls');
       // No push delivered: exercise the existing focus-triggered authoritative reconciliation.
       order=snapshot('pending');await refresh();
       await check('Accept → Preparing');await check('Reject order (reason required)');
@@ -183,7 +199,9 @@ try{
       readFailure=true;await refresh();
       await main.getByText(/Order list could not be verified/).waitFor();
       await action('Mark Ready').waitFor();await capture('stale-preparing');
-      readFailure=false;await action('Retry order sync').click();
+      readFailure=false;
+       // Preserve real retry action and require the enlarged target (no forced click).
+       await usable(action('Retry order sync'));await action('Retry order sync').click();
       await main.getByText(/Order list could not be verified/).waitFor({state:'hidden'});
       await check('Mark Ready');
       if(enabled)await action('Mark Ready').click();else{order=snapshot('ready_for_pickup');await refresh();}
@@ -194,7 +212,7 @@ try{
       await check('Confirm handover');await absent('Confirm cash received');
       await capture('paid-not-collected');
       // Exercise the actual Kitchen Mode switch while the order still needs handover.
-      if(width<768){await main.getByTitle('Toggle Extra Tools').click();await action('Toggle').click();}
+      if(width<768){await usable(main.getByTitle('Toggle Extra Tools'));await main.getByTitle('Toggle Extra Tools').click();await usable(action('Toggle'));await action('Toggle').click();}
       else await action('Kitchen Mode OFF').click();
       await page.waitForFunction(()=>localStorage.getItem('localeats_kitchen_mode')==='true');
       await check('Confirm handover');await capture('kitchen-paid-not-collected');
