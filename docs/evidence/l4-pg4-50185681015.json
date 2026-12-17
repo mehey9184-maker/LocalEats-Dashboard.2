@@ -1,0 +1,709 @@
+{
+  "date": "2026-12-18",
+  "status": "NO_GO",
+  "scope": "loopback synthetic, no full App render or hosted acceptance",
+  "pg3": {
+    "pr": 296,
+    "run": 50149986286,
+    "merchant": "8dcf9f8e55a46f1cee8ef58a3b329eff9c905976",
+    "customer": "7c58a8c3c2442b5590da690ad0112b7ecf03e871"
+  },
+  "pg4": {
+    "pr": 297,
+    "head": "11b948fbd8cea1fa46a6b823d4eda9b1170ebb38",
+    "run": 50185681015,
+    "capacity_job": 154769686419,
+    "browser_job": 154769686904,
+    "capability_isolation_run": 50185681072,
+    "first_run": 50185346617
+  },
+  "browser": [
+    {
+      "id": "original-sequential-blocks-inbox",
+      "exact_app_effect": true,
+      "foreign_order_filtered": true
+    },
+    {
+      "id": "original-same-uid-stale-read-counterexample",
+      "synthetic_batched_identity_transition": true
+    },
+    {
+      "id": "independent-history",
+      "real_chromium": true,
+      "stream_only_fixture": true
+    },
+    {
+      "id": "independent-inbox",
+      "real_chromium": true,
+      "stream_only_fixture": true
+    },
+    {
+      "id": "same-uid-generation-invalidates-late-frame"
+    },
+    {
+      "id": "signout-clears-state-cancels-read"
+    },
+    {
+      "id": "initial-401-fails-closed"
+    },
+    {
+      "id": "truncated-stream-retains-independent-truth"
+    },
+    {
+      "id": "unmount-cancels-stream"
+    },
+    {
+      "id": "individual-deadline-releases-stream-retains-history"
+    },
+    {
+      "id": "baseline-revocation-before-second-read-denied"
+    },
+    {
+      "id": "single-start-auth-not-equivalent",
+      "expected_security_counterexample": true,
+      "do_not_ship": true
+    },
+    {
+      "id": "scoped-429-wake-no-replay"
+    },
+    {
+      "id": "catalog-first-verified-menu-partial-failure",
+      "actual_nearby_reader": true,
+      "actual_card_ui": false
+    },
+    {
+      "id": "FINAL",
+      "prototype_only": true,
+      "production": false,
+      "hosted_requests": 0,
+      "public_orders": false,
+      "full_app": false
+    }
+  ],
+  "regression": {
+    "api": 259,
+    "strict_preview": 5,
+    "crossrepo_pinned_customer": 4,
+    "customer_deadline": 3,
+    "failed": 0
+  },
+  "capacity": [
+    {
+      "shops": 10,
+      "customers": 225,
+      "stress": "all-active",
+      "virtual_ms": 300000,
+      "offered": 4875,
+      "attempts": 4875,
+      "accepted": 4875,
+      "limited": 0,
+      "dependent_skips": {
+        "priority": 0,
+        "menu": 0,
+        "menuStream": 0
+      },
+      "auth_offered_per_minute": [
+        582,
+        513,
+        510,
+        510,
+        510
+      ],
+      "menu_pairs": 11250,
+      "route_counts": {
+        "pair": {
+          "attempts": 2250,
+          "ok": 2250,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 200,
+          "ok": 200,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 100,
+          "ok": 100,
+          "limited": 0
+        },
+        "menuStream": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 75,
+          "ok": 75,
+          "limited": 0
+        }
+      },
+      "mutations": 0,
+      "provider_sends": 0
+    },
+    {
+      "shops": 10,
+      "customers": 275,
+      "stress": "all-active",
+      "virtual_ms": 300000,
+      "offered": 5892,
+      "attempts": 5888,
+      "accepted": 5737,
+      "limited": 151,
+      "dependent_skips": {
+        "priority": 0,
+        "menu": 0,
+        "menuStream": 4
+      },
+      "auth_offered_per_minute": [
+        697,
+        615,
+        610,
+        610,
+        610
+      ],
+      "menu_pairs": 13660,
+      "route_counts": {
+        "pair": {
+          "attempts": 2750,
+          "ok": 2629,
+          "limited": 121
+        },
+        "catalog": {
+          "attempts": 1375,
+          "ok": 1371,
+          "limited": 4
+        },
+        "orders": {
+          "attempts": 200,
+          "ok": 194,
+          "limited": 6
+        },
+        "shop": {
+          "attempts": 100,
+          "ok": 98,
+          "limited": 2
+        },
+        "menuStream": {
+          "attempts": 1371,
+          "ok": 1366,
+          "limited": 5
+        },
+        "quote": {
+          "attempts": 92,
+          "ok": 79,
+          "limited": 13
+        }
+      },
+      "mutations": 0,
+      "provider_sends": 0
+    },
+    {
+      "shops": 20,
+      "customers": 225,
+      "stress": "all-active",
+      "virtual_ms": 300000,
+      "offered": 5175,
+      "attempts": 5175,
+      "accepted": 5133,
+      "limited": 42,
+      "dependent_skips": {
+        "priority": 0,
+        "menu": 0,
+        "menuStream": 0
+      },
+      "auth_offered_per_minute": [
+        642,
+        573,
+        570,
+        570,
+        570
+      ],
+      "menu_pairs": 22500,
+      "route_counts": {
+        "pair": {
+          "attempts": 2250,
+          "ok": 2221,
+          "limited": 29
+        },
+        "catalog": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 400,
+          "ok": 395,
+          "limited": 5
+        },
+        "shop": {
+          "attempts": 200,
+          "ok": 198,
+          "limited": 2
+        },
+        "menuStream": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 75,
+          "ok": 69,
+          "limited": 6
+        }
+      },
+      "mutations": 0,
+      "provider_sends": 0
+    },
+    {
+      "shops": 20,
+      "customers": 275,
+      "stress": "all-active",
+      "virtual_ms": 300000,
+      "offered": 6192,
+      "attempts": 6175,
+      "accepted": 5699,
+      "limited": 476,
+      "dependent_skips": {
+        "priority": 0,
+        "menu": 0,
+        "menuStream": 17
+      },
+      "auth_offered_per_minute": [
+        757,
+        675,
+        670,
+        670,
+        670
+      ],
+      "menu_pairs": 26820,
+      "route_counts": {
+        "pair": {
+          "attempts": 2750,
+          "ok": 2400,
+          "limited": 350
+        },
+        "catalog": {
+          "attempts": 1375,
+          "ok": 1358,
+          "limited": 17
+        },
+        "orders": {
+          "attempts": 400,
+          "ok": 351,
+          "limited": 49
+        },
+        "shop": {
+          "attempts": 200,
+          "ok": 176,
+          "limited": 24
+        },
+        "menuStream": {
+          "attempts": 1358,
+          "ok": 1341,
+          "limited": 17
+        },
+        "quote": {
+          "attempts": 92,
+          "ok": 73,
+          "limited": 19
+        }
+      },
+      "mutations": 0,
+      "provider_sends": 0
+    },
+    {
+      "shops": 10,
+      "customers": 225,
+      "stress": "all-active-balanced",
+      "virtual_ms": 300000,
+      "offered": 4875,
+      "attempts": 4875,
+      "accepted": 4875,
+      "limited": 0,
+      "dependent_skips": {
+        "priority": 0,
+        "menu": 0,
+        "menuStream": 0
+      },
+      "auth_offered_per_minute": [
+        582,
+        513,
+        510,
+        510,
+        510
+      ],
+      "menu_pairs": 11250,
+      "route_counts": {
+        "catalog": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "pair": {
+          "attempts": 2250,
+          "ok": 2250,
+          "limited": 0
+        },
+        "menuStream": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 200,
+          "ok": 200,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 100,
+          "ok": 100,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 75,
+          "ok": 75,
+          "limited": 0
+        }
+      },
+      "mutations": 0,
+      "provider_sends": 0
+    },
+    {
+      "shops": 10,
+      "customers": 275,
+      "stress": "all-active-balanced",
+      "virtual_ms": 300000,
+      "offered": 5892,
+      "attempts": 5888,
+      "accepted": 5737,
+      "limited": 151,
+      "dependent_skips": {
+        "priority": 0,
+        "menu": 0,
+        "menuStream": 4
+      },
+      "auth_offered_per_minute": [
+        697,
+        615,
+        610,
+        610,
+        610
+      ],
+      "menu_pairs": 13660,
+      "route_counts": {
+        "catalog": {
+          "attempts": 1375,
+          "ok": 1371,
+          "limited": 4
+        },
+        "pair": {
+          "attempts": 2750,
+          "ok": 2636,
+          "limited": 114
+        },
+        "menuStream": {
+          "attempts": 1371,
+          "ok": 1366,
+          "limited": 5
+        },
+        "orders": {
+          "attempts": 200,
+          "ok": 190,
+          "limited": 10
+        },
+        "shop": {
+          "attempts": 100,
+          "ok": 96,
+          "limited": 4
+        },
+        "quote": {
+          "attempts": 92,
+          "ok": 78,
+          "limited": 14
+        }
+      },
+      "mutations": 0,
+      "provider_sends": 0
+    },
+    {
+      "shops": 20,
+      "customers": 225,
+      "stress": "all-active-balanced",
+      "virtual_ms": 300000,
+      "offered": 5175,
+      "attempts": 5175,
+      "accepted": 5133,
+      "limited": 42,
+      "dependent_skips": {
+        "priority": 0,
+        "menu": 0,
+        "menuStream": 0
+      },
+      "auth_offered_per_minute": [
+        642,
+        573,
+        570,
+        570,
+        570
+      ],
+      "menu_pairs": 22500,
+      "route_counts": {
+        "catalog": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "pair": {
+          "attempts": 2250,
+          "ok": 2221,
+          "limited": 29
+        },
+        "orders": {
+          "attempts": 400,
+          "ok": 395,
+          "limited": 5
+        },
+        "shop": {
+          "attempts": 200,
+          "ok": 198,
+          "limited": 2
+        },
+        "menuStream": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 75,
+          "ok": 69,
+          "limited": 6
+        }
+      },
+      "mutations": 0,
+      "provider_sends": 0
+    },
+    {
+      "shops": 20,
+      "customers": 275,
+      "stress": "all-active-balanced",
+      "virtual_ms": 300000,
+      "offered": 6192,
+      "attempts": 6176,
+      "accepted": 5703,
+      "limited": 473,
+      "dependent_skips": {
+        "priority": 0,
+        "menu": 0,
+        "menuStream": 16
+      },
+      "auth_offered_per_minute": [
+        757,
+        675,
+        670,
+        670,
+        670
+      ],
+      "menu_pairs": 26880,
+      "route_counts": {
+        "catalog": {
+          "attempts": 1375,
+          "ok": 1359,
+          "limited": 16
+        },
+        "pair": {
+          "attempts": 2750,
+          "ok": 2401,
+          "limited": 349
+        },
+        "orders": {
+          "attempts": 400,
+          "ok": 351,
+          "limited": 49
+        },
+        "shop": {
+          "attempts": 200,
+          "ok": 176,
+          "limited": 24
+        },
+        "menuStream": {
+          "attempts": 1359,
+          "ok": 1344,
+          "limited": 15
+        },
+        "quote": {
+          "attempts": 92,
+          "ok": 72,
+          "limited": 20
+        }
+      },
+      "mutations": 0,
+      "provider_sends": 0
+    },
+    {
+      "shops": 20,
+      "customers": 225,
+      "stress": "all-active-distributed-quote-arrivals",
+      "virtual_ms": 300000,
+      "offered": 5175,
+      "attempts": 5175,
+      "accepted": 5175,
+      "limited": 0,
+      "dependent_skips": {
+        "priority": 0,
+        "menu": 0,
+        "menuStream": 0
+      },
+      "auth_offered_per_minute": [
+        584,
+        586,
+        585,
+        585,
+        585
+      ],
+      "menu_pairs": 22500,
+      "route_counts": {
+        "catalog": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "pair": {
+          "attempts": 2250,
+          "ok": 2250,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 400,
+          "ok": 400,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 200,
+          "ok": 200,
+          "limited": 0
+        },
+        "menuStream": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 75,
+          "ok": 75,
+          "limited": 0
+        }
+      },
+      "mutations": 0,
+      "provider_sends": 0
+    }
+  ],
+  "bounds": [
+    {
+      "shops": 10,
+      "foreground": 225,
+      "auth": 510,
+      "all": 960,
+      "auth_cap": 600,
+      "all_cap": 1200,
+      "optimistic_merchant_pair_auth": 490,
+      "optimistic_merchant_pair_all": 940,
+      "quote_extra": true,
+      "merchant_pair_not_implemented": true
+    },
+    {
+      "shops": 10,
+      "foreground": 275,
+      "auth": 610,
+      "all": 1160,
+      "auth_cap": 600,
+      "all_cap": 1200,
+      "optimistic_merchant_pair_auth": 590,
+      "optimistic_merchant_pair_all": 1140,
+      "quote_extra": true,
+      "merchant_pair_not_implemented": true
+    },
+    {
+      "shops": 20,
+      "foreground": 225,
+      "auth": 570,
+      "all": 1020,
+      "auth_cap": 600,
+      "all_cap": 1200,
+      "optimistic_merchant_pair_auth": 530,
+      "optimistic_merchant_pair_all": 980,
+      "quote_extra": true,
+      "merchant_pair_not_implemented": true
+    },
+    {
+      "shops": 20,
+      "foreground": 275,
+      "auth": 670,
+      "all": 1220,
+      "auth_cap": 600,
+      "all_cap": 1200,
+      "optimistic_merchant_pair_auth": 630,
+      "optimistic_merchant_pair_all": 1180,
+      "quote_extra": true,
+      "merchant_pair_not_implemented": true
+    }
+  ],
+  "public_orders": false,
+  "hosted_requests": 0,
+  "production_changes": false,
+  "customer_guard": {
+    "pr": 206,
+    "head": "167d863e117e3a6383b3bba53311df71cfb8650d",
+    "run": 50186861927,
+    "job": 154773748648,
+    "first_run": 50186553295,
+    "first_run_regression": {
+      "pass": 250,
+      "fail": 2,
+      "reason": "static source assertions stale exact call/guard"
+    },
+    "final": {
+      "root_tests": 252,
+      "pass": 252,
+      "fail": 0,
+      "typescript": "pass",
+      "build": "pass",
+      "browser": [
+        {
+          "id": "baseline-stale-history-published"
+        },
+        {
+          "id": "guarded-history-stale-discard-fresh-wake-owned-only"
+        },
+        {
+          "id": "guarded-inbox-stale-discard-fresh-wake"
+        },
+        {
+          "id": "stale-token-acquisition-no-request-or-claim"
+        },
+        {
+          "id": "separate-second-read-rechecks-revocation"
+        },
+        {
+          "id": "original-scoped-backoff-retained"
+        },
+        {
+          "id": "signout-aborts-and-clears"
+        },
+        {
+          "id": "FINAL",
+          "fixture_only": true,
+          "separate_auth": true,
+          "public_orders": false,
+          "hosted_requests": 0,
+          "ui_layout_changed": false
+        }
+      ]
+    },
+    "stream_runtime": false
+  }
+}
