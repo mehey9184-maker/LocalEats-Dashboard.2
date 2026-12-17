@@ -13,3 +13,7 @@ See [canonical pinned source inventory](https://github.com/mehey9184-maker/Local
 
 ## L4-PG1 release gate — 2026-12-17
 Read [PG1 record](LOCALEATS_L4_PG1_STAGING_CADENCE_20261217.md) and [PG0 release gate](LOCALEATS_L4_PILOT_RELEASE_GATE_20261217.md). Staging ACTIVE_HEALTHY after owner-authorized in-place R0 resume; Production INACTIVE. Remaining blockers and exact source-cadence run 50144232635 preserved, no app/runtime/UI/schema change, no public pickup. Canonical release gate issue #73 remains open.
+
+
+## L4-PG2 — 2026-12-17
+[PG2 evidence and decisions](LOCALEATS_L4_PG2_DISPOSABLE_PARITY_20261217.md), draft #295 based on #294; final run 50147563550 (2/2) and H2B 50147563618 PASS. Full synthetic-only PG17 restoration and rollback passed, stage-shaped archived coordinate prerequisite rejected before mutation. Actual backup and staging/hosted parity not proven. Capacity model 10–20 shops, 225/275 customers: public catalog lower bound insufficient at 20/225 and 275; protected-read correction remains a release blocker. Keep issue #73 open and public orders disabled. No runtime or UI, Production, hosted staging, historical draft or paid-resource changes.

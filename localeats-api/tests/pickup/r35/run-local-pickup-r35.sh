@@ -199,3 +199,9 @@ if [[ "${H6C_QUEUE_REHEARSAL:-false}" == true ]]; then
  [[ "${H6A_LOAD_BASELINE:-false}" == true && "${H5E_RESTART_INTEGRITY:-false}" == true ]] || exit 1
  bash "$here/h6c-queue.SYNTHETIC_ONLY.sh" "$name"
 fi
+
+# PG2 extension: only after inherited recorded SQL, geography, races and recovery gates.
+if [[ "${L4_PG2_BACKUP_REHEARSAL:-false}" == true ]]; then
+ [[ "${H5E_RESTART_INTEGRITY:-false}" == true && "${R36_PICKUP_REPLAY_MODE:-}" == recorded_applied ]] || exit 1
+ bash "$here/pg2-backup.SYNTHETIC_ONLY.sh" "$name"
+fi
