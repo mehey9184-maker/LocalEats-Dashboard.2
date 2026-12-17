@@ -89,7 +89,7 @@ function schedule(shopCount,foreground,active,mode='baseline',balanced=false){
  const rows=[],add=(kind,uid,period,offset,extra={})=>{for(let t=offset;t<DURATION;t+=period)rows.push({kind,uid,t,...extra})};
  const pair=mode==='pair-only'||mode==='both',stream=mode==='menu-only'||mode==='both';
  for(let i=0;i<foreground;i++){
-  const period=i<active?30000:120000,offset=balanced?(i<active?Math.floor(i*period/Math.max(1,active)):Math.floor((i-active)*period/Math.max(1,foreground-active))):Math.floor(i*period/foreground);
+  const period=i<active?30000:120000,offset=balanced?((i<active?Math.floor(i*period/Math.max(1,active)):Math.floor((i-active)*period/Math.max(1,foreground-active)))+10000)%period:Math.floor(i*period/foreground);
   add(pair?'pair':'history','u-'+i,period,offset);
   if(!pair)add('inbox','u-'+i,period,offset+1);
   const initial=Math.floor(i*58000/foreground),shop=i%shopCount;
@@ -101,9 +101,10 @@ function schedule(shopCount,foreground,active,mode='baseline',balanced=false){
     else{rows.push({kind:'priority',shop,t:t+1000,cycle});let batch=0;for(let b=1;b<ordered.length;b+=6)if(t+1001+batch<DURATION){rows.push({kind:'menu',ids:ordered.slice(b,b+6),t:t+1001+batch,cycle});batch++}}
    }
   }
-  if(i%3===0&&initial+5000<DURATION)rows.push({kind:'quote',uid:'u-'+i,shop,t:initial+5000});
+  const quoteTime=balanced==='spread-quotes'?Math.floor(i*(DURATION-5000)/foreground)+5000:initial+5000;
+  if(i%3===0&&quoteTime<DURATION)rows.push({kind:'quote',uid:'u-'+i,shop,t:quoteTime});
  }
- for(let i=0;i<shopCount;i++){add('orders','m-'+i,15000,Math.floor(i*15000/shopCount));add('shop','m-'+i,30000,Math.floor(i*30000/shopCount));}
+ for(let i=0;i<shopCount;i++){add('orders','m-'+i,15000,(Math.floor(i*15000/shopCount)+(balanced?7000:0))%15000);add('shop','m-'+i,30000,(Math.floor(i*30000/shopCount)+(balanced?11000:0))%30000);}
  return rows.sort((a,b)=>a.t-b.t);
 }
 function summary(rows){return {attempts:rows.length,ok:rows.filter(r=>r.status===200).length,limited:rows.filter(r=>r.status===429).length,by_route:Object.fromEntries([...new Set(rows.map(r=>r.kind))].map(k=>{const a=rows.filter(r=>r.kind===k),ok=a.filter(r=>r.status===200);return [k,{attempts:a.length,ok:ok.length,limited:a.length-ok.length,p95_ok_ms:ok.length?stat(ok.map(r=>r.ms)).p95:null}]}))};}
@@ -210,6 +211,7 @@ try{
  const scenarios=[];
  for(const shops of [10,20])for(const foreground of [225,275])scenarios.push({shops,foreground,active:foreground,mode:'both',balanced:false,stress:'all-active'});
  for(const shops of [10,20])for(const foreground of [225,275])scenarios.push({shops,foreground,active:foreground,mode:'both',balanced:true,stress:'all-active-balanced'});
+ scenarios.push({shops:20,foreground:225,active:225,mode:'both',balanced:'spread-quotes',stress:'all-active-distributed-quote-arrivals'});
  for(const scenario of scenarios)await lab(scenario.shops,async(request,setNow,counts)=>{
   const offered=schedule(scenario.shops,scenario.foreground,scenario.active,scenario.mode,scenario.balanced);
   const rows=[],windows=Array.from({length:DURATION/60000},()=>[]),catalogResult=new Map(),skipped={priority:0,menu:0,menuStream:0},started=performance.now(),cpu=process.cpuUsage();let peak=process.memoryUsage().rss;

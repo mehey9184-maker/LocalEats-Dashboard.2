@@ -21,19 +21,19 @@ change('        readyInboxErrorShown = false;','        inboxOK=true;readyInboxE
 change('        if(feedRequest===controller)feedRequest=null;\n        if(active && wakePending){wakePending=false;void refresh();}\n      }','      }\n      })();\n      await Promise.all([historyTask,inboxTask]);\n      verifiedRows=current()&&historyOK&&inboxOK?completeRows:null;\n      controller.abort();\n      globalThis.finished=(globalThis.finished??0)+1;\n      if(feedRequest===controller)feedRequest=null;\n      if(active && wakePending){wakePending=false;void refresh();}');
 candidate=candidate.replaceAll('if (active)','if (current())').replace('if (active && !readyInboxErrorShown)','if (current() && !readyInboxErrorShown)');
 const entry=readFileSync('tests/pg4-client-fixture.tsx','utf8').replace('__ORIGINAL__',()=>original).replace('__CANDIDATE__',()=>candidate);
-const bundle=(await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',define:{'import.meta.env':JSON.stringify({VITE_PICKUP_ORDERING_ENABLED:'false',VITE_LOCALEATS_API_URL:'',PROD:false})},plugins:[{name:'auth-fixture',setup(b){b.onLoad({filter:/[\\/]lib[\\/]firebase\.ts$/},()=>({loader:'js',contents:'export const auth={get currentUser(){const uid=globalThis.user||"fixture-a";return {uid,getIdToken:async()=>uid}},beforeAuthStateChanged(fn){globalThis.before=fn;return ()=>{}},onAuthStateChanged(fn){globalThis.observer=fn;return ()=>{}}};'}));}}]})).outputFiles[0].text;
+const bundle=(await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',define:{'import.meta.env':JSON.stringify({VITE_PICKUP_ORDERING_ENABLED:'false',VITE_LOCALEATS_API_URL:'',PROD:false})},plugins:[{name:'auth-fixture',setup(b){b.onLoad({filter:/[\\/]lib[\\/]firebase\.ts$/},()=>({loader:'js',contents:'export const auth={get currentUser(){const uid=globalThis.user===undefined?"fixture-a":globalThis.user;return uid?{uid,getIdToken:async()=>uid}:null},beforeAuthStateChanged(fn){globalThis.before=fn;return ()=>{}},onAuthStateChanged(fn){globalThis.observer=fn;return ()=>{}}};'}));}}]})).outputFiles[0].text;
 let calls=[],streams=[],hold='history',revoked=false,frame429=null,firstOnly=false;
 const history={success:true,orders:[{id:'own',user_id:'fixture-a',status:'ready_for_pickup',delivery_type:'collection'},{id:'foreign',user_id:'fixture-b',status:'ready_for_pickup',delivery_type:'collection'}]};
 const inbox={success:true,notifications:[{id:'ready',order_id:'own',occurred_at:'2026-12-18T00:00:00Z'}]};
 const json=(res,status,body)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(body));};
-function frame(res,k,status=200){res.write(JSON.stringify({kind:k,status,body:k==='history'?history:inbox,retry:status===429?'60':null})+'\n')}
+function frame(res,k,status=200){res.write(JSON.stringify({kind:k,ids:[],status,body:status===200?(k==='history'?history:inbox):{success:false,code:'RATE_LIMITED',error:'Too many requests'},retry:status===429?'60':null})+'\n')}
 const server=createServer((req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><div id="root"></div><script src="/bundle.js"></script>');return;}
  if(path==='/bundle.js'){res.setHeader('Content-Type','application/javascript');res.end(bundle);return;}
  calls.push({path,auth:req.headers.authorization});
- if(path==='/catalog-list'){json(res,200,{shops:['one','two','three'].map(id=>({id}))});return;}
- if(path==='/catalog-stream'){res.writeHead(200,{'Content-Type':'application/x-ndjson'});res.flushHeaders();res.write(JSON.stringify({ids:['one'],status:200,body:{one:[{price:25}]}})+'\n');streams.push({release:()=>res.end(JSON.stringify({ids:['two','three'],status:503})+'\n'),res});return;}
+ if(path==='/api/v1/catalog/shops'){json(res,200,{success:true,shops:['one','two','three'].map(id=>({id}))});return;}
+ if(path==='/api/v1/catalog/pg3-menu-stream'){assert.equal(req.headers.authorization,undefined);assert.equal(new URL(req.url,'http://localhost').searchParams.get('ids'),'one,two,three');res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'});res.flushHeaders();res.write(JSON.stringify({kind:'priority',ids:['one'],status:200,body:{success:true,menu_items:[{shop_id:'one',price:25}]},retry:null})+'\n');streams.push({release:()=>res.end(JSON.stringify({kind:'menu',ids:['two','three'],status:503,body:{success:false,error:'unavailable'},retry:null})+'\n'),res});return;}
  if(req.headers.authorization!=='Bearer fb-fixture-a'||revoked){json(res,401,{error:'REVOKED'});return;}
  if(path==='/api/v1/pg3-protected-stream'){
   res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'});res.flushHeaders();
@@ -52,8 +52,8 @@ const url='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const report=(id,extra={})=>console.log('PG4_BROWSER '+JSON.stringify({id,...extra}));
 async function until(fn){for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20));}throw Error('fixture condition timeout')}
-async function page(mode){
- calls=[];streams=[];frame429=null;revoked=false;firstOnly=false;
+async function page(mode,initialRevoked=false){
+ calls=[];streams=[];frame429=null;revoked=initialRevoked;firstOnly=false;
  const p=await browser.newPage({serviceWorkers:'block'});
  await p.route('**/*',route=>route.request().url().startsWith(url+'/')?route.continue():route.abort());
  await p.goto(url);await p.evaluate(m=>globalThis.mount(m),mode);return p;
@@ -67,6 +67,7 @@ try{
  streams[0].release();await waitState(p,()=>JSON.parse(document.querySelector('#state').textContent).notifications.length===1);
  assert.deepEqual((await state(p)).orders.map(x=>x.id),['own']);
  report('original-sequential-blocks-inbox',{exact_app_effect:true,foreign_order_filtered:true});await p.close();
+ hold='history';p=await page('original');await until(()=>streams.length===1);await p.evaluate(()=>{globalThis.switchUser('fixture-b');globalThis.switchUser('fixture-a')});streams[0].release();await waitState(p,()=>JSON.parse(document.querySelector('#state').textContent).orders.length===1);report('original-same-uid-stale-read-counterexample',{synthetic_batched_identity_transition:true});await p.close();
  for(const held of ['history','inbox']){
   hold=held;p=await page('stream');await until(()=>streams.length===1);
   if(held==='history')await waitState(p,()=>JSON.parse(document.querySelector('#state').textContent).notifications.length===1);
@@ -81,6 +82,8 @@ try{
  await p.evaluate(()=>{globalThis.switchUser('fixture-b');globalThis.switchUser('fixture-a')});
  streams[0].release();await p.waitForFunction(()=>globalThis.finished===1);assert.equal((await state(p)).notifications.length,0);
  report('same-uid-generation-invalidates-late-frame');await p.close();
+ hold='inbox';p=await page('stream');await until(()=>streams.length===1);await waitState(p,()=>JSON.parse(document.querySelector('#state').textContent).orders.length===1);const signedOut=streams[0];await p.evaluate(()=>globalThis.changeUid(null));await waitState(p,()=>{const s=JSON.parse(document.querySelector('#state').textContent);return s.pickupHistory===null&&s.orders.length===0&&s.notifications.length===0});await until(()=>signedOut.res.destroyed);report('signout-clears-state-cancels-read');await p.close();
+ p=await page('stream',true);await waitState(p,()=>{const s=JSON.parse(document.querySelector('#state').textContent);return s.pickupHistory?.error&&s.error!==null});assert.deepEqual((await state(p)).orders,[]);assert.deepEqual((await state(p)).notifications,[]);assert.equal(streams.length,0);report('initial-401-fails-closed');await p.close();
  hold='history';p=await page('stream');await until(()=>streams.length===1);
  await waitState(p,()=>JSON.parse(document.querySelector('#state').textContent).notifications.length===1);
  firstOnly=true;streams[0].release();await waitState(p,()=>JSON.parse(document.querySelector('#state').textContent).pickupHistory.error===true);
