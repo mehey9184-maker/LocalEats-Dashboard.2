@@ -1,7 +1,7 @@
 name: UX-03B Merchant Orders and Kitchen audit (NO DEPLOY)
 on:
   pull_request:
-    branches: [refine/ux-03a1-merchant-home-20261129]
+    branches: [refine/ux-03a1-merchant-home-20261129, audit/ux-03b-merchant-orders-20261129]
   workflow_dispatch:
 permissions:
   contents: read
