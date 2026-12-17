@@ -15,3 +15,6 @@ Status: **PENDING CI; NO-GO**. Base: PG1 draft #294 (`72f87d81a6d136e701271394e9
 
 ## Second CI attempt (50147001167; head 8c843a88f82178c6ae6eef3ddb892f86854e6415)
 - Full dump restored successfully in independent network-none DB, and all-table fingerprints matched. Raw schema diff caught exactly one difference: PostgreSQL deparser flattened a redundant AND group of the existing NOT VALID payment-method constraint. No other schema difference. Introduce an exact two-string equivalence assertion for that constraint only, preserve complete schema comparison, and separately require both databases accept four valid method cases and reject six invalid shapes using the named CHECK constraint. Final rollback/fence tests still pending.
+
+## Third CI attempt (50147323750; head 2792d6d2238e954cbad830e4016a0d389a8ac9fb)
+- Raw schema comparison failed because Python text-mode normalization altered CRLF in archived function bodies only on the source comparison copy. Use bytes, not text normalization, for the exact one-constraint substitution. All function bodies otherwise must match byte-for-byte; no further comparison exemptions.

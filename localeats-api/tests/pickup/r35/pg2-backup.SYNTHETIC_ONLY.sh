@@ -69,9 +69,10 @@ import sys
 src, dst = map(Path, sys.argv[1:])
 old = "    ADD CONSTRAINT shops_pickup_payment_methods_valid CHECK (((pickup_payment_methods IS NULL) OR (((cardinality(pickup_payment_methods) >= 1) AND (cardinality(pickup_payment_methods) <= 2)) AND (array_ndims(pickup_payment_methods) = 1) AND (array_lower(pickup_payment_methods, 1) = 1) AND (array_position(pickup_payment_methods, NULL::text) IS NULL) AND (pickup_payment_methods <@ ARRAY['cash'::text, 'card_machine'::text]) AND ((cardinality(pickup_payment_methods) = 1) OR (pickup_payment_methods[1] <> pickup_payment_methods[2]))))) NOT VALID;"
 new = "    ADD CONSTRAINT shops_pickup_payment_methods_valid CHECK (((pickup_payment_methods IS NULL) OR ((cardinality(pickup_payment_methods) >= 1) AND (cardinality(pickup_payment_methods) <= 2) AND (array_ndims(pickup_payment_methods) = 1) AND (array_lower(pickup_payment_methods, 1) = 1) AND (array_position(pickup_payment_methods, NULL::text) IS NULL) AND (pickup_payment_methods <@ ARRAY['cash'::text, 'card_machine'::text]) AND ((cardinality(pickup_payment_methods) = 1) OR (pickup_payment_methods[1] <> pickup_payment_methods[2]))))) NOT VALID;"
-left, right = src.read_text(), dst.read_text()
+left, right = src.read_bytes(), dst.read_bytes()
+old, new = old.encode(), new.encode()
 assert left.count(old) == 1 and right.count(new) == 1, "unexpected payment constraint representation"
-src.write_text(left.replace(old, new, 1))
+src.write_bytes(left.replace(old, new, 1))
 PY
 diff -u "$tmp/source-schema" "$tmp/restored-schema"
 for target in "$source_name:pickup_r35_lab" "$name:pg2_restore"; do
