@@ -1,0 +1,2412 @@
+{
+  "tested_sha": "961e9a3297cd74875d7a18721918e99ef261fedf",
+  "verified_drafts": [
+    {
+      "number": 298,
+      "draft": true,
+      "state": "open",
+      "sha": "806ee385588835034b4f4d3ffe9328ff46a84c86"
+    },
+    {
+      "number": 206,
+      "draft": true,
+      "state": "open",
+      "sha": "d4e18297d10b03c3949007222f13b076a45cb767"
+    },
+    {
+      "number": 299,
+      "draft": true,
+      "state": "open",
+      "sha": "961e9a3297cd74875d7a18721918e99ef261fedf"
+    }
+  ],
+  "runs": [
+    {
+      "id": 50384069776,
+      "job": 155444320329,
+      "counts": [
+        "# tests 259",
+        "# pass 259",
+        "# fail 0",
+        "# tests 5",
+        "# pass 5",
+        "# fail 0",
+        "# tests 4",
+        "# pass 4",
+        "# fail 0"
+      ]
+    },
+    {
+      "id": 50384069795,
+      "job": 155444320528,
+      "counts": [
+        "# tests 259",
+        "# pass 259",
+        "# fail 0",
+        "# tests 5",
+        "# pass 5",
+        "# fail 0"
+      ]
+    }
+  ],
+  "model": [
+    {
+      "marker": "PG6_COHORT",
+      "name": "10-bounded",
+      "shops": 10,
+      "enrolled": 225,
+      "active": 35,
+      "idle": 5,
+      "menuWidth": 6,
+      "phase": "spread",
+      "wave": false,
+      "virtual_ms": 360000,
+      "foreground": 40,
+      "offline": 185,
+      "offered": 2502,
+      "attempted": 2502,
+      "ok": 2502,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 242,
+      "peakAll": 422,
+      "regularPeakAuth": 242,
+      "regularPeakAll": 422,
+      "authReserve": 358,
+      "allReserve": 778,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 5,
+      "byRoute": {
+        "history": {
+          "attempts": 435,
+          "ok": 435,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 240,
+          "ok": 240,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 240,
+          "ok": 240,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 240,
+          "ok": 240,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 435,
+          "ok": 435,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 360,
+          "ok": 360,
+          "limited": 0
+        },
+        "menu": {
+          "attempts": 480,
+          "ok": 480,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 72,
+          "ok": 72,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 412,
+          "offeredAuth": 232,
+          "attempted": 412,
+          "ok": 412,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 422,
+          "offeredAuth": 242,
+          "attempted": 422,
+          "ok": 422,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 412,
+          "offeredAuth": 232,
+          "attempted": 412,
+          "ok": 412,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 4,
+          "offered": 422,
+          "offeredAuth": 242,
+          "attempted": 422,
+          "ok": 422,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 412,
+          "offeredAuth": 232,
+          "attempted": 412,
+          "ok": 412,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 422,
+          "offeredAuth": 242,
+          "attempted": 422,
+          "ok": 422,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1422,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "10-bounded-wave",
+      "shops": 10,
+      "enrolled": 225,
+      "active": 35,
+      "idle": 5,
+      "menuWidth": 6,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 40,
+      "offline": 185,
+      "offered": 2611,
+      "attempted": 2611,
+      "ok": 2611,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 301,
+      "peakAll": 531,
+      "regularPeakAuth": 242,
+      "regularPeakAll": 422,
+      "authReserve": 299,
+      "allReserve": 669,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 445,
+          "ok": 445,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 250,
+          "ok": 250,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 250,
+          "ok": 250,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 260,
+          "ok": 260,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 445,
+          "ok": 445,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 380,
+          "ok": 380,
+          "limited": 0
+        },
+        "menu": {
+          "attempts": 500,
+          "ok": 500,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 81,
+          "ok": 81,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 422,
+          "offeredAuth": 242,
+          "attempted": 422,
+          "ok": 422,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 412,
+          "offeredAuth": 232,
+          "attempted": 412,
+          "ok": 412,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 531,
+          "offeredAuth": 301,
+          "attempted": 531,
+          "ok": 531,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 109,
+          "recoveryOK": 109
+        },
+        {
+          "minute": 4,
+          "offered": 412,
+          "offeredAuth": 232,
+          "attempted": 412,
+          "ok": 412,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 422,
+          "offeredAuth": 242,
+          "attempted": 422,
+          "ok": 422,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 412,
+          "offeredAuth": 232,
+          "attempted": 412,
+          "ok": 412,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1481,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "10-bounded-single-wave",
+      "shops": 10,
+      "enrolled": 225,
+      "active": 35,
+      "idle": 5,
+      "menuWidth": 1,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 40,
+      "offline": 185,
+      "offered": 4361,
+      "attempted": 4361,
+      "ok": 4361,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 301,
+      "peakAll": 881,
+      "regularPeakAuth": 242,
+      "regularPeakAll": 702,
+      "authReserve": 299,
+      "allReserve": 319,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 445,
+          "ok": 445,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 250,
+          "ok": 250,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 250,
+          "ok": 250,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 260,
+          "ok": 260,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 445,
+          "ok": 445,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 2630,
+          "ok": 2630,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 81,
+          "ok": 81,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 702,
+          "offeredAuth": 242,
+          "attempted": 702,
+          "ok": 702,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 692,
+          "offeredAuth": 232,
+          "attempted": 692,
+          "ok": 692,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 881,
+          "offeredAuth": 301,
+          "attempted": 881,
+          "ok": 881,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 179,
+          "recoveryOK": 179
+        },
+        {
+          "minute": 4,
+          "offered": 692,
+          "offeredAuth": 232,
+          "attempted": 692,
+          "ok": 692,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 702,
+          "offeredAuth": 242,
+          "attempted": 702,
+          "ok": 702,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 692,
+          "offeredAuth": 232,
+          "attempted": 692,
+          "ok": 692,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1481,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "10-growth-wave",
+      "shops": 10,
+      "enrolled": 275,
+      "active": 50,
+      "idle": 10,
+      "menuWidth": 6,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 60,
+      "offline": 215,
+      "offered": 3545,
+      "attempted": 3545,
+      "ok": 3545,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 390,
+      "peakAll": 720,
+      "regularPeakAuth": 317,
+      "regularPeakAll": 577,
+      "authReserve": 210,
+      "allReserve": 480,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 645,
+          "ok": 645,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 375,
+          "ok": 375,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 250,
+          "ok": 250,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 260,
+          "ok": 260,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 645,
+          "ok": 645,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 505,
+          "ok": 505,
+          "limited": 0
+        },
+        "menu": {
+          "attempts": 750,
+          "ok": 750,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 115,
+          "ok": 115,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 577,
+          "offeredAuth": 317,
+          "attempted": 577,
+          "ok": 577,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 557,
+          "offeredAuth": 297,
+          "attempted": 557,
+          "ok": 557,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 720,
+          "offeredAuth": 390,
+          "attempted": 720,
+          "ok": 720,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 143,
+          "recoveryOK": 143
+        },
+        {
+          "minute": 4,
+          "offered": 557,
+          "offeredAuth": 297,
+          "attempted": 557,
+          "ok": 557,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 577,
+          "offeredAuth": 317,
+          "attempted": 577,
+          "ok": 577,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 557,
+          "offeredAuth": 297,
+          "attempted": 557,
+          "ok": 557,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1915,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "10-growth-single-wave",
+      "shops": 10,
+      "enrolled": 275,
+      "active": 50,
+      "idle": 10,
+      "menuWidth": 1,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 60,
+      "offline": 215,
+      "offered": 6170,
+      "attempted": 6170,
+      "ok": 6125,
+      "limited": 45,
+      "skipped": 0,
+      "peakAuth": 390,
+      "peakAll": 1245,
+      "regularPeakAuth": 317,
+      "regularPeakAll": 997,
+      "authReserve": 210,
+      "allReserve": -45,
+      "normalHeadroom": false,
+      "waveHeadroom": false,
+      "modelGate": false,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 645,
+          "ok": 645,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 375,
+          "ok": 375,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 250,
+          "ok": 240,
+          "limited": 10
+        },
+        "shop": {
+          "attempts": 260,
+          "ok": 250,
+          "limited": 10
+        },
+        "inbox": {
+          "attempts": 645,
+          "ok": 630,
+          "limited": 15
+        },
+        "priority": {
+          "attempts": 3880,
+          "ok": 3870,
+          "limited": 10
+        },
+        "quote": {
+          "attempts": 115,
+          "ok": 115,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 997,
+          "offeredAuth": 317,
+          "attempted": 997,
+          "ok": 997,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 977,
+          "offeredAuth": 297,
+          "attempted": 977,
+          "ok": 977,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 1245,
+          "offeredAuth": 390,
+          "attempted": 1245,
+          "ok": 1200,
+          "limited": 45,
+          "skipped": 0,
+          "recoveryOffered": 248,
+          "recoveryOK": 248
+        },
+        {
+          "minute": 4,
+          "offered": 977,
+          "offeredAuth": 297,
+          "attempted": 977,
+          "ok": 977,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 997,
+          "offeredAuth": 317,
+          "attempted": 997,
+          "ok": 997,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 977,
+          "offeredAuth": 297,
+          "attempted": 977,
+          "ok": 977,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1880,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "20-bounded",
+      "shops": 20,
+      "enrolled": 225,
+      "active": 20,
+      "idle": 5,
+      "menuWidth": 6,
+      "phase": "spread",
+      "wave": false,
+      "virtual_ms": 360000,
+      "foreground": 25,
+      "offline": 200,
+      "offered": 2652,
+      "attempted": 2652,
+      "ok": 2652,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 257,
+      "peakAll": 447,
+      "regularPeakAuth": 257,
+      "regularPeakAll": 447,
+      "authReserve": 343,
+      "allReserve": 753,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 5,
+      "byRoute": {
+        "history": {
+          "attempts": 255,
+          "ok": 255,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 150,
+          "ok": 150,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 480,
+          "ok": 480,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 480,
+          "ok": 480,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 255,
+          "ok": 255,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 540,
+          "ok": 540,
+          "limited": 0
+        },
+        "menu": {
+          "attempts": 450,
+          "ok": 450,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 42,
+          "ok": 42,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 437,
+          "offeredAuth": 247,
+          "attempted": 437,
+          "ok": 437,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 447,
+          "offeredAuth": 257,
+          "attempted": 447,
+          "ok": 447,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 437,
+          "offeredAuth": 247,
+          "attempted": 437,
+          "ok": 437,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 4,
+          "offered": 447,
+          "offeredAuth": 257,
+          "attempted": 447,
+          "ok": 447,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 437,
+          "offeredAuth": 247,
+          "attempted": 437,
+          "ok": 437,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 447,
+          "offeredAuth": 257,
+          "attempted": 447,
+          "ok": 447,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1512,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "20-bounded-wave",
+      "shops": 20,
+      "enrolled": 225,
+      "active": 20,
+      "idle": 5,
+      "menuWidth": 6,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 25,
+      "offline": 200,
+      "offered": 2793,
+      "attempted": 2793,
+      "ok": 2793,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 336,
+      "peakAll": 588,
+      "regularPeakAuth": 257,
+      "regularPeakAll": 447,
+      "authReserve": 264,
+      "allReserve": 612,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 262,
+          "ok": 262,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 157,
+          "ok": 157,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 500,
+          "ok": 500,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 520,
+          "ok": 520,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 262,
+          "ok": 262,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 574,
+          "ok": 574,
+          "limited": 0
+        },
+        "menu": {
+          "attempts": 471,
+          "ok": 471,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 47,
+          "ok": 47,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 447,
+          "offeredAuth": 257,
+          "attempted": 447,
+          "ok": 447,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 437,
+          "offeredAuth": 247,
+          "attempted": 437,
+          "ok": 437,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 588,
+          "offeredAuth": 336,
+          "attempted": 588,
+          "ok": 588,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 141,
+          "recoveryOK": 141
+        },
+        {
+          "minute": 4,
+          "offered": 437,
+          "offeredAuth": 247,
+          "attempted": 437,
+          "ok": 437,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 447,
+          "offeredAuth": 257,
+          "attempted": 447,
+          "ok": 447,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 437,
+          "offeredAuth": 247,
+          "attempted": 437,
+          "ok": 437,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1591,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "20-bounded-small-batches-wave",
+      "shops": 20,
+      "enrolled": 225,
+      "active": 20,
+      "idle": 5,
+      "menuWidth": 3,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 25,
+      "offline": 200,
+      "offered": 3264,
+      "attempted": 3264,
+      "ok": 3264,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 336,
+      "peakAll": 684,
+      "regularPeakAuth": 257,
+      "regularPeakAll": 522,
+      "authReserve": 264,
+      "allReserve": 516,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 262,
+          "ok": 262,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 157,
+          "ok": 157,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 500,
+          "ok": 500,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 520,
+          "ok": 520,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 262,
+          "ok": 262,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 574,
+          "ok": 574,
+          "limited": 0
+        },
+        "menu": {
+          "attempts": 942,
+          "ok": 942,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 47,
+          "ok": 47,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 522,
+          "offeredAuth": 257,
+          "attempted": 522,
+          "ok": 522,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 512,
+          "offeredAuth": 247,
+          "attempted": 512,
+          "ok": 512,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 684,
+          "offeredAuth": 336,
+          "attempted": 684,
+          "ok": 684,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 162,
+          "recoveryOK": 162
+        },
+        {
+          "minute": 4,
+          "offered": 512,
+          "offeredAuth": 247,
+          "attempted": 512,
+          "ok": 512,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 522,
+          "offeredAuth": 257,
+          "attempted": 522,
+          "ok": 522,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 512,
+          "offeredAuth": 247,
+          "attempted": 512,
+          "ok": 512,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1591,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "20-bounded-single-wave",
+      "shops": 20,
+      "enrolled": 225,
+      "active": 20,
+      "idle": 5,
+      "menuWidth": 1,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 25,
+      "offline": 200,
+      "offered": 5148,
+      "attempted": 5148,
+      "ok": 5148,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 336,
+      "peakAll": 1068,
+      "regularPeakAuth": 257,
+      "regularPeakAll": 822,
+      "authReserve": 264,
+      "allReserve": 132,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 262,
+          "ok": 262,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 157,
+          "ok": 157,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 500,
+          "ok": 500,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 520,
+          "ok": 520,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 262,
+          "ok": 262,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 3400,
+          "ok": 3400,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 47,
+          "ok": 47,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 822,
+          "offeredAuth": 257,
+          "attempted": 822,
+          "ok": 822,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 812,
+          "offeredAuth": 247,
+          "attempted": 812,
+          "ok": 812,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 1068,
+          "offeredAuth": 336,
+          "attempted": 1068,
+          "ok": 1068,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 246,
+          "recoveryOK": 246
+        },
+        {
+          "minute": 4,
+          "offered": 812,
+          "offeredAuth": 247,
+          "attempted": 812,
+          "ok": 812,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 822,
+          "offeredAuth": 257,
+          "attempted": 822,
+          "ok": 822,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 812,
+          "offeredAuth": 247,
+          "attempted": 812,
+          "ok": 812,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1591,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "20-growth-wave",
+      "shops": 20,
+      "enrolled": 275,
+      "active": 30,
+      "idle": 10,
+      "menuWidth": 6,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 40,
+      "offline": 235,
+      "offered": 3648,
+      "attempted": 3648,
+      "ok": 3648,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 398,
+      "peakAll": 758,
+      "regularPeakAuth": 310,
+      "regularPeakAll": 590,
+      "authReserve": 202,
+      "allReserve": 442,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 400,
+          "ok": 400,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 250,
+          "ok": 250,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 500,
+          "ok": 500,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 520,
+          "ok": 520,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 400,
+          "ok": 400,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 760,
+          "ok": 760,
+          "limited": 0
+        },
+        "menu": {
+          "attempts": 750,
+          "ok": 750,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 68,
+          "ok": 68,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 590,
+          "offeredAuth": 310,
+          "attempted": 590,
+          "ok": 590,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 570,
+          "offeredAuth": 290,
+          "attempted": 570,
+          "ok": 570,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 758,
+          "offeredAuth": 398,
+          "attempted": 758,
+          "ok": 758,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 168,
+          "recoveryOK": 168
+        },
+        {
+          "minute": 4,
+          "offered": 570,
+          "offeredAuth": 290,
+          "attempted": 570,
+          "ok": 570,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 590,
+          "offeredAuth": 310,
+          "attempted": 590,
+          "ok": 590,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 570,
+          "offeredAuth": 290,
+          "attempted": 570,
+          "ok": 570,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1888,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "20-growth-single-wave",
+      "shops": 20,
+      "enrolled": 275,
+      "active": 30,
+      "idle": 10,
+      "menuWidth": 1,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 40,
+      "offline": 235,
+      "offered": 7398,
+      "attempted": 7398,
+      "ok": 7090,
+      "limited": 308,
+      "skipped": 0,
+      "peakAuth": 398,
+      "peakAll": 1508,
+      "regularPeakAuth": 310,
+      "regularPeakAll": 1190,
+      "authReserve": 202,
+      "allReserve": -308,
+      "normalHeadroom": false,
+      "waveHeadroom": false,
+      "modelGate": false,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 400,
+          "ok": 370,
+          "limited": 30
+        },
+        "catalog": {
+          "attempts": 250,
+          "ok": 250,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 500,
+          "ok": 440,
+          "limited": 60
+        },
+        "shop": {
+          "attempts": 520,
+          "ok": 480,
+          "limited": 40
+        },
+        "inbox": {
+          "attempts": 400,
+          "ok": 370,
+          "limited": 30
+        },
+        "priority": {
+          "attempts": 5260,
+          "ok": 5120,
+          "limited": 140
+        },
+        "quote": {
+          "attempts": 68,
+          "ok": 60,
+          "limited": 8
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 1190,
+          "offeredAuth": 310,
+          "attempted": 1190,
+          "ok": 1190,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 1170,
+          "offeredAuth": 290,
+          "attempted": 1170,
+          "ok": 1170,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 1508,
+          "offeredAuth": 398,
+          "attempted": 1508,
+          "ok": 1200,
+          "limited": 308,
+          "skipped": 0,
+          "recoveryOffered": 318,
+          "recoveryOK": 190
+        },
+        {
+          "minute": 4,
+          "offered": 1170,
+          "offeredAuth": 290,
+          "attempted": 1170,
+          "ok": 1170,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 1190,
+          "offeredAuth": 310,
+          "attempted": 1190,
+          "ok": 1190,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 1170,
+          "offeredAuth": 290,
+          "attempted": 1170,
+          "ok": 1170,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1720,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "20-expanded-wave",
+      "shops": 20,
+      "enrolled": 275,
+      "active": 45,
+      "idle": 15,
+      "menuWidth": 6,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 60,
+      "offline": 215,
+      "offered": 4832,
+      "attempted": 4832,
+      "ok": 4832,
+      "limited": 0,
+      "skipped": 0,
+      "peakAuth": 487,
+      "peakAll": 997,
+      "regularPeakAuth": 385,
+      "regularPeakAll": 785,
+      "authReserve": 113,
+      "allReserve": 203,
+      "normalHeadroom": true,
+      "waveHeadroom": true,
+      "modelGate": true,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 600,
+          "ok": 600,
+          "limited": 0
+        },
+        "catalog": {
+          "attempts": 375,
+          "ok": 375,
+          "limited": 0
+        },
+        "orders": {
+          "attempts": 500,
+          "ok": 500,
+          "limited": 0
+        },
+        "shop": {
+          "attempts": 520,
+          "ok": 520,
+          "limited": 0
+        },
+        "inbox": {
+          "attempts": 600,
+          "ok": 600,
+          "limited": 0
+        },
+        "priority": {
+          "attempts": 1010,
+          "ok": 1010,
+          "limited": 0
+        },
+        "menu": {
+          "attempts": 1125,
+          "ok": 1125,
+          "limited": 0
+        },
+        "quote": {
+          "attempts": 102,
+          "ok": 102,
+          "limited": 0
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 785,
+          "offeredAuth": 385,
+          "attempted": 785,
+          "ok": 785,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 755,
+          "offeredAuth": 355,
+          "attempted": 755,
+          "ok": 755,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 997,
+          "offeredAuth": 487,
+          "attempted": 997,
+          "ok": 997,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 212,
+          "recoveryOK": 212
+        },
+        {
+          "minute": 4,
+          "offered": 755,
+          "offeredAuth": 355,
+          "attempted": 755,
+          "ok": 755,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 785,
+          "offeredAuth": 385,
+          "attempted": 785,
+          "ok": 785,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 755,
+          "offeredAuth": 355,
+          "attempted": 755,
+          "ok": 755,
+          "limited": 0,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 2322,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_COHORT",
+      "name": "20-foreground-enrollment",
+      "shops": 20,
+      "enrolled": 225,
+      "active": 0,
+      "idle": 225,
+      "menuWidth": 6,
+      "phase": "sync",
+      "wave": true,
+      "virtual_ms": 360000,
+      "foreground": 225,
+      "offline": 0,
+      "offered": 11186,
+      "attempted": 10901,
+      "ok": 7200,
+      "limited": 3701,
+      "skipped": 285,
+      "peakAuth": 784,
+      "peakAll": 2536,
+      "regularPeakAuth": 610,
+      "regularPeakAll": 2000,
+      "authReserve": -184,
+      "allReserve": -1336,
+      "normalHeadroom": false,
+      "waveHeadroom": false,
+      "modelGate": false,
+      "peakParallel": 16,
+      "byRoute": {
+        "history": {
+          "attempts": 732,
+          "ok": 675,
+          "limited": 57
+        },
+        "catalog": {
+          "attempts": 1407,
+          "ok": 1350,
+          "limited": 57
+        },
+        "orders": {
+          "attempts": 500,
+          "ok": 120,
+          "limited": 380
+        },
+        "shop": {
+          "attempts": 520,
+          "ok": 240,
+          "limited": 280
+        },
+        "inbox": {
+          "attempts": 732,
+          "ok": 675,
+          "limited": 57
+        },
+        "priority": {
+          "attempts": 2960,
+          "ok": 1470,
+          "limited": 1490
+        },
+        "menu": {
+          "attempts": 4050,
+          "ok": 2670,
+          "limited": 1380
+        }
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "offered": 2000,
+          "offeredAuth": 610,
+          "attempted": 2000,
+          "ok": 1200,
+          "limited": 800,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 2,
+          "offered": 1550,
+          "offeredAuth": 160,
+          "attempted": 1550,
+          "ok": 1200,
+          "limited": 350,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 3,
+          "offered": 2536,
+          "offeredAuth": 784,
+          "attempted": 2251,
+          "ok": 1200,
+          "limited": 1051,
+          "skipped": 285,
+          "recoveryOffered": 536,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 4,
+          "offered": 1550,
+          "offeredAuth": 160,
+          "attempted": 1550,
+          "ok": 1200,
+          "limited": 350,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 5,
+          "offered": 2000,
+          "offeredAuth": 610,
+          "attempted": 2000,
+          "ok": 1200,
+          "limited": 800,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        },
+        {
+          "minute": 6,
+          "offered": 1550,
+          "offeredAuth": 160,
+          "attempted": 1550,
+          "ok": 1200,
+          "limited": 350,
+          "skipped": 0,
+          "recoveryOffered": 0,
+          "recoveryOK": 0
+        }
+      ],
+      "actualAuth": 1710,
+      "provider_sends": 0,
+      "hosted_requests": 0
+    },
+    {
+      "marker": "PG6_FINAL",
+      "quote_minor": 2500,
+      "can_submit": false,
+      "revocation_before_claim": true,
+      "strict_and_legacy_hard_off": true,
+      "unmodified_admission": true,
+      "hosted_requests": 0,
+      "provider_sends": 0,
+      "public_orders": false
+    }
+  ],
+  "staging": {
+    "projectState": "ACTIVE_HEALTHY",
+    "shops": 5,
+    "events": 0,
+    "orders": 0,
+    "outbox": 0,
+    "approved": 3,
+    "hard_off": [
+      {
+        "table": "orders",
+        "enabled": "O",
+        "trigger": "l3_n8o_orders_hard_off",
+        "body_md5": "1665b7b63921ce6bf956ba2bd7fd34f3",
+        "explicit_exception": true
+      },
+      {
+        "table": "pickup_order_events",
+        "enabled": "O",
+        "trigger": "l3_n8o_events_hard_off",
+        "body_md5": "1665b7b63921ce6bf956ba2bd7fd34f3",
+        "explicit_exception": true
+      },
+      {
+        "table": "pickup_push_outbox",
+        "enabled": "O",
+        "trigger": "l3_n8o_outbox_hard_off",
+        "body_md5": "1665b7b63921ce6bf956ba2bd7fd34f3",
+        "explicit_exception": true
+      }
+    ],
+    "postgres": "17.11",
+    "menu_rows": 3,
+    "missing_rpcs": [
+      "merchant_set_availability",
+      "pickup_claim_push",
+      "pickup_create_order",
+      "pickup_finish_push",
+      "pickup_order_command",
+      "pickup_push_sendable"
+    ],
+    "r25_available": 2,
+    "subscriptions": 0,
+    "public_rls_off": 0,
+    "extension_names": [
+      "pg_stat_statements",
+      "pgcrypto",
+      "plpgsql",
+      "supabase_vault",
+      "uuid-ossp"
+    ],
+    "invalid_indexes": 0,
+    "storage_buckets": 0,
+    "storage_objects": 0,
+    "missing_shop_columns": [
+      "lat",
+      "lng",
+      "phone",
+      "approval_reason"
+    ],
+    "public_roles_with_crud": 0,
+    "merchant_profiles_present": false,
+    "fence": {
+      "body_md5": "1665b7b63921ce6bf956ba2bd7fd34f3",
+      "exception": true,
+      "function_def_md5": "d27253a41bccd5b4210dac2c2a4363c1",
+      "security_definer": false,
+      "function_owner_is_service_role": false
+    },
+    "quote": {
+      "alias_mismatch": 0,
+      "quote_view_missing": [],
+      "view_security_invoker": true,
+      "privileged_public_functions": 0,
+      "invalid_approved_coordinates": 0
+    }
+  },
+  "production": {
+    "projectState": "INACTIVE",
+    "queriedSql": false,
+    "resumed": false
+  },
+  "cloudflare_metadata": [
+    {
+      "k": "subscriptions",
+      "error": "403 billing:read unavailable"
+    },
+    {
+      "k": "workers",
+      "ok": true,
+      "result": [
+        {
+          "id": "localeats-api-cf1-staging",
+          "modified_on": "2026-11-22T19:52:41.152095Z",
+          "compatibility_date": "2026-11-22",
+          "usage_model": "standard"
+        },
+        {
+          "id": "localeats-app",
+          "modified_on": "2026-11-22T19:14:12.302209Z",
+          "compatibility_date": "2026-11-22",
+          "usage_model": "standard"
+        },
+        {
+          "id": "localeats-merchant-dashboard-preview",
+          "modified_on": "2026-11-23T02:43:06.26879Z",
+          "compatibility_date": "2026-11-23",
+          "usage_model": "standard"
+        },
+        {
+          "id": "localeats-merchant-workshop-preview",
+          "modified_on": "2026-11-23T00:15:07.574446Z",
+          "compatibility_date": "2026-11-22",
+          "usage_model": "standard"
+        },
+        {
+          "id": "localeats-r1g-merchant-workshop",
+          "modified_on": "2026-11-23T19:16:36.593541Z",
+          "compatibility_date": "2026-11-23",
+          "usage_model": "standard"
+        }
+      ]
+    },
+    {
+      "k": "pages",
+      "ok": true,
+      "result": [
+        {
+          "name": "localeats-original-merchant-preview",
+          "branch": "preview/cf-merchant-original-ui-readonly-20261123",
+          "latest": {
+            "id": "4d32b2f9-925c-4392-9fec-355c32e6e0d8",
+            "environment": "preview",
+            "sha": "961e9a3297cd74875d7a18721918e99ef261fedf",
+            "stage": "idle"
+          }
+        },
+        {
+          "name": "localeats-original-customer-preview",
+          "branch": "preview/cf-customer-original-ui-readonly-20261123",
+          "latest": {
+            "id": "9492f6f9-713a-4a6e-b895-c22e5bcc978b",
+            "environment": "preview",
+            "sha": "d4e18297d10b03c3949007222f13b076a45cb767",
+            "stage": "idle"
+          }
+        }
+      ]
+    },
+    {
+      "k": "settings",
+      "ok": true,
+      "result": {
+        "compatibility_date": "2026-11-22",
+        "compatibility_flags": [],
+        "usage_model": "standard",
+        "bindings": [
+          {
+            "name": "LOCALEATS_PREVIEW_READ_ONLY",
+            "type": "plain_text",
+            "flag": "true"
+          },
+          {
+            "name": "MERCHANT_AVAILABILITY_WRITES_ENABLED",
+            "type": "plain_text",
+            "flag": "false"
+          },
+          {
+            "name": "PICKUP_PAYMENT_SETTINGS_WRITES_ENABLED",
+            "type": "plain_text",
+            "flag": "false"
+          },
+          {
+            "name": "PICKUP_WRITES_ENABLED",
+            "type": "plain_text",
+            "flag": "false"
+          },
+          {
+            "name": "PROFILE_WRITES_ENABLED",
+            "type": "plain_text",
+            "flag": "false"
+          }
+        ]
+      }
+    }
+  ],
+  "vercel_metadata": [
+    {
+      "name": "localeats-customer-staging-r52d",
+      "deployments": [
+        {
+          "state": "READY",
+          "target": null,
+          "sha": "42a1d91522bd42cd07703dce7164a5bebccbd218",
+          "ref": "review/l3-n8o-main-first-pickup-security"
+        },
+        {
+          "state": "READY",
+          "target": null,
+          "sha": "42a1d91522bd42cd07703dce7164a5bebccbd218",
+          "ref": "review/l3-n8o-main-first-pickup-security"
+        },
+        {
+          "state": "READY",
+          "target": null,
+          "sha": "c77736e7b4878965baa31ec2ada8138f554d6a7f",
+          "ref": "review/l3-my-kota-private-test-customer"
+        }
+      ],
+      "keys": [
+        {
+          "key": "VITE_FIREBASE_VAPID_KEY",
+          "type": "encrypted"
+        },
+        {
+          "key": "LOCALEATS_STAGING_ONLY",
+          "type": "plain"
+        },
+        {
+          "key": "LOCALEATS_R52F_SOURCE_MANIFEST",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_LOCALEATS_API_URL",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_API_KEY",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_APP_ID",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_CONFIG_SOURCE",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_PROJECT_ID",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_AUTH_DOMAIN",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_STORAGE_BUCKET",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_MESSAGING_SENDER_ID",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_FIRESTORE_DATABASE_ID",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_PICKUP_ORDERING_ENABLED",
+          "type": "plain",
+          "flag": "false"
+        },
+        {
+          "key": "VITE_PROFILE_WRITES_ENABLED",
+          "type": "plain",
+          "flag": "false"
+        },
+        {
+          "key": "REWARDS_ACTIVATION_ENABLED",
+          "type": "plain"
+        },
+        {
+          "key": "LOCALPAY_LIVE_WALLET_ENABLED",
+          "type": "plain"
+        }
+      ],
+      "dShape": [
+        [
+          "deployments"
+        ],
+        [
+          "pagination",
+          "deployments"
+        ]
+      ],
+      "eShape": [
+        "envs",
+        "hiddenProductionEnvCount"
+      ],
+      "error": false
+    },
+    {
+      "name": "localeats-merchant-staging-r52d",
+      "deployments": [
+        {
+          "state": "CANCELED",
+          "target": null,
+          "sha": "66901eafd064e499ba712a78b715c14ed5e47f30",
+          "ref": "review/l3-p4-merchant-confirmation-trust-20261122"
+        },
+        {
+          "state": "CANCELED",
+          "target": null,
+          "sha": "43ab75ad42f0a33efa30ce4d9ad36678e2fb4dc6",
+          "ref": "review/l3-p4-merchant-confirmation-trust-20261122"
+        },
+        {
+          "state": "CANCELED",
+          "target": null,
+          "sha": "b238114454b475956df2ff69d7e1d62e05a2ac97",
+          "ref": "review/l3-p4-merchant-confirmation-trust-20261122"
+        }
+      ],
+      "keys": [
+        {
+          "key": "VITE_FIREBASE_API_KEY",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_AUTH_DOMAIN",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_APP_ID",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_MESSAGING_SENDER_ID",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_STORAGE_BUCKET",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_PROJECT_ID",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_FIRESTORE_DATABASE_ID",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_FIREBASE_CONFIG_SOURCE",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_LOCALEATS_API_URL",
+          "type": "plain"
+        },
+        {
+          "key": "LOCALEATS_STAGING_ONLY",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_MERCHANT_STAGING_ONLY",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_MERCHANT_PREVIEW_READ_ONLY",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_PICKUP_ORDERING_ENABLED",
+          "type": "plain",
+          "flag": "false"
+        },
+        {
+          "key": "VITE_PICKUP_PAYMENT_SETTINGS_ENABLED",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_PAYMENTS_PLAN_DEMO_ENABLED",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_MERCHANT_FAKE_ORDERS_ENABLED",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_REWARDS_ENABLED",
+          "type": "plain"
+        },
+        {
+          "key": "VITE_LOCALPAY_ENABLED",
+          "type": "plain"
+        }
+      ],
+      "dShape": [
+        [
+          "deployments"
+        ],
+        [
+          "pagination",
+          "deployments"
+        ]
+      ],
+      "eShape": [
+        "envs",
+        "hiddenProductionEnvCount"
+      ],
+      "error": false
+    },
+    {
+      "name": "localeats-api-staging-r52d",
+      "deployments": [
+        {
+          "state": "READY",
+          "target": null,
+          "sha": "e3f18449abd5383180a065ab05cb2fd68bd9ec5c",
+          "ref": "review/l3-n8n-paired-preview-preflight"
+        },
+        {
+          "state": "READY",
+          "target": null,
+          "sha": "e3f18449abd5383180a065ab05cb2fd68bd9ec5c",
+          "ref": "review/l3-n8n-paired-preview-preflight"
+        },
+        {
+          "state": "READY",
+          "target": null,
+          "sha": "ac4563cbe7e293c27d27152f533a724f831af794",
+          "ref": "review/l3-n8g-merchant-staging-cutover"
+        }
+      ],
+      "keys": [
+        {
+          "key": "MERCHANT_STAGING_ORIGIN",
+          "type": "plain"
+        },
+        {
+          "key": "MERCHANT_AVAILABILITY_WRITES_ENABLED",
+          "type": "plain",
+          "flag": "false"
+        },
+        {
+          "key": "MERCHANT_ACCOUNT_WRITES_ENABLED",
+          "type": "plain",
+          "flag": "false"
+        },
+        {
+          "key": "PRIVATE_MYKOTA_TEST_UID",
+          "type": "encrypted"
+        },
+        {
+          "key": "PRIVATE_MYKOTA_TEST_ORIGIN",
+          "type": "plain"
+        },
+        {
+          "key": "PRIVATE_MYKOTA_TEST_EXPIRES_AT",
+          "type": "plain"
+        },
+        {
+          "key": "PRIVATE_MYKOTA_TEST_ENABLED",
+          "type": "plain"
+        },
+        {
+          "key": "CUSTOMER_APP_ORIGIN",
+          "type": "plain"
+        },
+        {
+          "key": "SUPABASE_SECRET_KEY",
+          "type": "sensitive"
+        },
+        {
+          "key": "FIREBASE_PRIVATE_KEY",
+          "type": "sensitive"
+        },
+        {
+          "key": "FIREBASE_CLIENT_EMAIL",
+          "type": "sensitive"
+        },
+        {
+          "key": "LOCALEATS_STAGING_ONLY",
+          "type": "plain"
+        },
+        {
+          "key": "SUPABASE_URL",
+          "type": "plain"
+        },
+        {
+          "key": "FIREBASE_PROJECT_ID",
+          "type": "plain"
+        },
+        {
+          "key": "PICKUP_WRITES_ENABLED",
+          "type": "plain",
+          "flag": "false"
+        },
+        {
+          "key": "PROFILE_WRITES_ENABLED",
+          "type": "plain",
+          "flag": "false"
+        },
+        {
+          "key": "RIDER_ACTIVATION_ENABLED",
+          "type": "plain"
+        },
+        {
+          "key": "REWARDS_ACTIVATION_ENABLED",
+          "type": "plain"
+        },
+        {
+          "key": "LOCALPAY_LIVE_WALLET_ENABLED",
+          "type": "plain"
+        }
+      ],
+      "dShape": [
+        [
+          "deployments"
+        ],
+        [
+          "pagination",
+          "deployments"
+        ]
+      ],
+      "eShape": [
+        "envs",
+        "hiddenProductionEnvCount"
+      ],
+      "error": false
+    }
+  ],
+  "provider_usage_unverified": true,
+  "real_backup_retrieved": false,
+  "real_restore_performed": false
+}
