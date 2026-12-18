@@ -10,7 +10,8 @@ wrangler="$1"
 dir=tests/cloudflare
 test -x "$wrangler"
 pid=
-cleanup(){ if [[ -n "$pid" ]]; then kill -- "-$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; }
+first_pid=
+cleanup(){ for p in "$pid" "$first_pid"; do if [[ -n "$p" ]]; then kill -- "-$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; fi; done; }
 trap cleanup EXIT
 start(){
  local config="$1" port="$2" log="$3"
@@ -55,7 +56,17 @@ assert.ok(Number(denied.headers.get('retry-after'))>0);
 assert.ok(Date.now()-started<55000);
 console.log('PG7_WORKER_CONTROL_1200_CAP_PASS');
 JS
-cleanup; pid=
+# A fresh separate workerd instance still admits a request while the first is exhausted.
+# This diagnostic proves a process-local budget is NOT account-wide enforcement.
+first_pid=$pid
+port=8799
+start pg7-control.json "$port" /tmp/pg7-control-second.log
+if ! wait_http /probe; then cat /tmp/pg7-control-second.log; exit 1; fi
+expect /probe 200
+port=8797
+expect /probe 429
+echo PG7_CONTROL_INDEPENDENT_INSTANCE_LIMIT_SCOPE_PROVEN
+cleanup; pid=; first_pid=
 port=8798
 start pg7-original.json "$port" /tmp/pg7-original.log
 if ! wait_http /health; then
@@ -72,5 +83,27 @@ expect /api/v1/notifications 503
 expect /api/v1/notifications 503 -I
 expect /api/v1/orders 503
 expect /api/v1/merchant/orders 503
+expect /api/v1/merchant/shop 401
+expect /api/v1/merchant/shop 401 -H 'Authorization: Bearer invalid'
+# Only fake tokens are sent; no Firebase credentials or provider access.
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+const started=Date.now();
+const url='http://127.0.0.1:8798/api/v1/merchant/shop';
+for(let i=0;i<600;i+=20){
+ const n=Math.min(20,600-i);
+ const responses=await Promise.all(Array.from({length:n},()=>fetch(url,{headers:{Authorization:'Bearer fb-pg7-synthetic-invalid'}})));
+ for(const r of responses){assert.equal(r.status,401);await r.text();}
+}
+const denied=await fetch(url,{headers:{Authorization:'Bearer fb-pg7-synthetic-invalid'}});
+assert.equal(denied.status,429);
+assert.equal((await denied.json()).code,'RATE_LIMITED');
+assert.ok(Number(denied.headers.get('retry-after'))>0);
+assert.ok(Date.now()-started<55000);
+const health=await fetch('http://127.0.0.1:8798/health');
+assert.equal(health.status,200);
+await health.text();
+console.log('PG7_ORIGINAL_WORKER_AUTH_FAIL_CLOSED_600_CAP_PASS');
+JS
 echo PG7_ORIGINAL_WORKER_HEALTH_CORS_WRITE_FENCE_PASS
 echo 'No Firebase credentials/provider access, distributed budget or hosted CPU claim.'

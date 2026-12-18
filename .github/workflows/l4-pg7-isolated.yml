@@ -60,7 +60,7 @@ jobs:
           cd localeats-api
           npm ci --no-audit --no-fund
           npm run build
-          npm install --prefix "$RUNNER_TEMP/pg7-tool" --no-audit --no-fund wrangler@4.56.0
+          npm install --prefix "$RUNNER_TEMP/pg7-tool" --no-audit --no-fund wrangler@4.57.0
       - name: Probe actual API, fail closed on incompatibility
         run: |
           set -eo pipefail
@@ -75,4 +75,5 @@ jobs:
           path: |
             pg7-worker.log
             /tmp/pg7-control.log
+            /tmp/pg7-control-second.log
             /tmp/pg7-original.log
