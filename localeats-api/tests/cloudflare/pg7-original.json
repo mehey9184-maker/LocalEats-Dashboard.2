@@ -1,0 +1,14 @@
+{
+  "name": "localeats-pg7-synthetic",
+  "main": "pg7-original.mjs",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "LOCALEATS_PREVIEW_READ_ONLY": "true",
+    "PICKUP_WRITES_ENABLED": "false",
+    "DELIVERY_WRITES_ENABLED": "false",
+    "VITE_PICKUP_ORDERING_ENABLED": "false"
+  }
+}
