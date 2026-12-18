@@ -1,0 +1,78 @@
+name: L4-PG7 isolated Worker and operational parity (NO DEPLOY)
+on:
+  pull_request:
+    branches: [audit/l4-pg6-bounded-operational-pilot-20261218]
+    paths:
+      - '.github/workflows/l4-pg7-isolated.yml'
+      - 'localeats-api/tests/cloudflare/pg7-*'
+      - 'localeats-api/tests/pickup/r35/pg7-*'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    name: PG17 six routine ACLs, staging shape rejection and inherited recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Verify unchanged originals
+        run: |
+          git diff --exit-code 782a24acc236892b975cf1e274f8177c4ec816ef HEAD -- src localeats-api/src supabase localeats-api/package.json localeats-api/package-lock.json localeats-api/tests/pickup/r34 localeats-api/tests/pickup/r35/run-local-pickup-r35.sh localeats-api/tests/pickup/r35/pg2-backup.SYNTHETIC_ONLY.sh
+          node --test localeats-api/tests/pickup/r35/reproducibility.test.mjs
+          docker pull postgres:17-alpine
+      - name: Six routine ACLs and shape rejection (network none)
+        run: |
+          set -o pipefail
+          env -i PATH="$PATH" HOME="$HOME" CI=true bash localeats-api/tests/pickup/r35/pg7-operational-parity.SYNTHETIC_ONLY.sh 2>&1 | tee pg7-six.log
+      - name: Inherited operational lifecycle, backup and rollback
+        if: always()
+        run: |
+          set -o pipefail
+          env -i PATH="$PATH" HOME="$HOME" CI=true R36_PICKUP_REPLAY_MODE=recorded_applied H2D1_CONCURRENCY=true H5E_RESTART_INTEGRITY=true L4_PG2_BACKUP_REHEARSAL=true bash localeats-api/tests/pickup/r35/run-local-pickup-r35.sh 2>&1 | tee pg7-recovery.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg7-db-synthetic-evidence
+          path: pg7-*.log
+  worker:
+    name: Local workerd control and exact original API (no egress)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Compile original and install disposable pinned Wrangler
+        run: |
+          git diff --exit-code 782a24acc236892b975cf1e274f8177c4ec816ef HEAD -- src localeats-api/src supabase localeats-api/package.json localeats-api/package-lock.json
+          cd localeats-api
+          npm ci --no-audit --no-fund
+          npm run build
+          npm install --prefix "$RUNNER_TEMP/pg7-tool" --no-audit --no-fund wrangler@4.56.0
+      - name: Probe actual API, fail closed on incompatibility
+        run: |
+          set -eo pipefail
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true WRANGLER_SEND_METRICS=false bash -euc "cd localeats-api; bash tests/cloudflare/pg7-local.sh \"\$1\"" _ "$5"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME" "$RUNNER_TEMP/pg7-tool/node_modules/.bin/wrangler" 2>&1 | tee pg7-worker.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg7-worker-synthetic-evidence
+          path: |
+            pg7-worker.log
+            /tmp/pg7-control.log
+            /tmp/pg7-original.log
