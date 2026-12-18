@@ -1,0 +1,87 @@
+name: L4-PG8 shared admission and operational delta (NO DEPLOY)
+on:
+  pull_request:
+    branches: [audit/l4-pg7-cloudflare-schema-parity-20261218]
+    paths:
+      - '.github/workflows/l4-pg8-isolated.yml'
+      - 'localeats-api/tests/cloudflare/pg8-*'
+      - 'localeats-api/tests/pickup/r35/pg8-*'
+permissions:
+  contents: read
+jobs:
+  shared:
+    name: Shared SQLite admission atom in two isolated local Workers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Install original and isolated pinned tool
+        run: |
+          set -euo pipefail
+          git diff --exit-code 41d2740e88e547882bda43b4c95fa6e211d562b5 HEAD -- src localeats-api/src supabase localeats-api/package.json localeats-api/package-lock.json localeats-api/tests/cloudflare/pg7-local.sh
+          cd localeats-api
+          npm ci --no-audit --no-fund
+          npm run build
+          npm install --prefix "$RUNNER_TEMP/pg8-tool" --no-audit --no-fund wrangler@4.57.0
+      - name: Real local workerd multi-instance prototype, no providers
+        run: |
+          set -eo pipefail
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true WRANGLER_SEND_METRICS=false bash -euc "cd localeats-api; node tests/cloudflare/pg8-shared.test.mjs \"\$1\"" _ "$5"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME" "$RUNNER_TEMP/pg8-tool" 2>&1 | tee pg8-worker.log
+      - name: Inherited exact original workerd fence test
+        if: always()
+        run: |
+          set -eo pipefail
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true WRANGLER_SEND_METRICS=false bash -euc "cd localeats-api; bash tests/cloudflare/pg7-local.sh \"\$1\"" _ "$5"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME" "$RUNNER_TEMP/pg8-tool/node_modules/.bin/wrangler" 2>&1 | tee pg8-original.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg8-local-worker-evidence
+          path: pg8-*.log
+  postgres:
+    name: Stage catalog shape delta, fences and synthetic service-role lifecycle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Verify original sources
+        run: |
+          set -euo pipefail
+          git diff --exit-code 41d2740e88e547882bda43b4c95fa6e211d562b5 HEAD -- src localeats-api/src supabase localeats-api/tests/pickup/r34 localeats-api/tests/pickup/r35/run-local-pickup-r35.sh localeats-api/tests/pickup/r35/pg2-backup.SYNTHETIC_ONLY.sh localeats-api/tests/pickup/r35/pg7-operational-parity.SYNTHETIC_ONLY.sh
+          node --test localeats-api/tests/pickup/r35/reproducibility.test.mjs
+          docker pull postgres:17-alpine
+      - name: Delta rehearsal on read-only-catalog-shaped fabricated DBs
+        run: |
+          set -o pipefail
+          env -i PATH="$PATH" HOME="$HOME" CI=true bash localeats-api/tests/pickup/r35/pg8-schema-delta.SYNTHETIC_ONLY.sh 2>&1 | tee pg8-delta.log
+      - name: Inherited unchanged PG17 archive/lifecycle/backup/rollback
+        if: always()
+        run: |
+          set -o pipefail
+          env -i PATH="$PATH" HOME="$HOME" CI=true R36_PICKUP_REPLAY_MODE=recorded_applied H2D1_CONCURRENCY=true H5E_RESTART_INTEGRITY=true L4_PG2_BACKUP_REHEARSAL=true bash localeats-api/tests/pickup/r35/run-local-pickup-r35.sh 2>&1 | tee pg8-inherited.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg8-db-synthetic-evidence
+          path: pg8-*.log
