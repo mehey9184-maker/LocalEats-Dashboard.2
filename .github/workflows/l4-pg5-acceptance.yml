@@ -1,0 +1,52 @@
+name: L4-PG5 secure protected-read accounting and hosted blocker gate (NO DEPLOY)
+on:
+  pull_request:
+    branches: [audit/l4-pg4-original-customer-peak-20261218]
+    paths:
+      - '.github/workflows/l4-pg5-acceptance.yml'
+      - 'localeats-api/tests/performance/l4-pg5-capacity.mjs'
+permissions:
+  contents: read
+jobs:
+  capacity:
+    name: Actual routes, fresh revocation, strict caps and lunch-rush workload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: mehey9184-maker/LocalEats-app
+          ref: d4e18297d10b03c3949007222f13b076a45cb767
+          path: customer-candidate
+          persist-credentials: false
+      - name: Verify exact pins and unchanged runtime, prior tests, dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          test "$(git -C customer-candidate rev-parse HEAD)" = "d4e18297d10b03c3949007222f13b076a45cb767"
+          git diff --exit-code 2fba870dba3727a0de0a21ee135f42a7194186e5 HEAD -- src localeats-api/src supabase package.json package-lock.json localeats-api/package.json localeats-api/package-lock.json localeats-api/tests/performance/l4-pg3-capacity.mjs localeats-api/tests/performance/l4-pg3-prototype.mjs localeats-api/tests/performance/l4-pg4-capacity.mjs localeats-api/tests/performance/l4-pg4-browser.mjs
+          cd localeats-api
+          npm ci --no-audit --no-fund
+      - name: Actual compiled routes, test-only envelope and inherited regressions (no egress)
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true PICKUP_WRITES_ENABLED=false DELIVERY_WRITES_ENABLED=false VITE_PICKUP_ORDERING_ENABLED=false PILOT_LOOPBACK_ONLY=true L4_R1_CUSTOMER_CHECKOUT="$5" bash -euc "cd localeats-api; npm run build; node tests/performance/l4-pg5-capacity.mjs; npm test; node --test tests/l3-n8u-z-preview-readonly-smoke.test.mjs; node --experimental-strip-types --test tests/l4-r1-crossrepo-catalog-contract.test.mjs"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME" "$PWD/customer-candidate" | tee pg5-capacity.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg5-secure-capacity-evidence
+          path: pg5-capacity.log
+          if-no-files-found: warn
