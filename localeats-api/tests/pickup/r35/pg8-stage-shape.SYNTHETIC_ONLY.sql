@@ -218,21 +218,6 @@ BEGIN
 END;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.shop_effective_open(p_shop shops, p_at timestamp with time zone)
- RETURNS boolean
- LANGUAGE sql
- STABLE
- SET search_path TO 'pg_catalog'
-AS $function$
-  SELECT coalesce(p_shop.is_active,false)
-    AND p_shop.approval_status = 'approved'
-    AND p_shop.archived_at IS NULL
-    AND (
-      coalesce(public.shop_schedule_open(p_shop.opening_time,p_shop.closing_time,p_at),false)
-      OR coalesce(p_shop.availability_override_until > p_at,false)
-    );
-$function$
-;
 CREATE OR REPLACE FUNCTION public.shop_schedule_open(p_open text, p_close text, p_at timestamp with time zone)
  RETURNS boolean
  LANGUAGE sql
@@ -250,6 +235,21 @@ AS $function$
       to_char(p_at AT TIME ZONE 'Africa/Johannesburg', 'HH24:MI') >= p_open
       OR to_char(p_at AT TIME ZONE 'Africa/Johannesburg', 'HH24:MI') < p_close
   END;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.shop_effective_open(p_shop shops, p_at timestamp with time zone)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+  SELECT coalesce(p_shop.is_active,false)
+    AND p_shop.approval_status = 'approved'
+    AND p_shop.archived_at IS NULL
+    AND (
+      coalesce(public.shop_schedule_open(p_shop.opening_time,p_shop.closing_time,p_at),false)
+      OR coalesce(p_shop.availability_override_until > p_at,false)
+    );
 $function$
 ;
 REVOKE ALL ON FUNCTION public.l3_n8o_staging_pickup_writes_disabled(),public.shop_schedule_open(text,text,timestamptz),public.shop_effective_open(public.shops,timestamptz),public.shop_availability_revision_guard() FROM PUBLIC,anon,authenticated,service_role;

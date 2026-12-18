@@ -4,6 +4,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {createRequire} from "node:module";
+import {createHash} from "node:crypto";
+import {schedule,DURATION} from "./pg8-pg6-schedule.SYNTHETIC_ONLY.mjs";
 import {pathToFileURL} from "node:url";
 import {DEFAULT_LIMITS,createWindowBudget} from "../../dist/middleware/apiAdmission.js";
 assert.deepEqual(DEFAULT_LIMITS,{all:1200,auth:600,read:240,write:60,quote:60,notifications:30,pushTest:5,maxKeys:4096,windowMs:60000});
@@ -83,5 +85,38 @@ try{
  assert.equal(expired.allowed,true);
  console.log("PG8_FIXED_WINDOW_BOUNDED_KEYS_ORACLE_PASS slots=4096 expiry=60000");
  console.log("PG8_LOCAL_LOGICAL_COST "+JSON.stringify(stats));
+ // Byte-check copied immutable PG6 schedule; no claim of actual mounted or provider workload.
+ const source=await fs.readFile(new URL("../performance/l4-pg6-cohort.mjs",import.meta.url),"utf8");
+ const exact=source.slice(source.indexOf("const DURATION=360000"),source.indexOf("const scenarios="));
+ const copied=await fs.readFile(new URL("./pg8-pg6-schedule.SYNTHETIC_ONLY.mjs",import.meta.url),"utf8");
+ assert.ok(copied.includes(exact));assert.equal(DURATION,360000);
+ for(const sc of [{shops:10,active:35,idle:5,expected:4361,authExpected:1481},{shops:20,active:20,idle:5,expected:5148,authExpected:1591}]){
+   const events=schedule({...sc,menuWidth:1,phase:"spread",wave:true});
+   assert.equal(events.length,sc.expected);assert.equal(events.filter(e=>e.uid).length,sc.authExpected);
+   const shared=ns.get(ns.idFromName("pg6-cost-"+sc.shops));let time=0;
+   const sharedOracle=createWindowBudget(2,60000,()=>time),actorOracle=createWindowBudget(4096,60000,()=>time);
+   let calls=0,rowsRead=0,rowsWritten=0,accepted=0,recovery=0,auth=0;
+   const t0=performance.now();
+   async function debit(kind,actor=""){
+     const expected=actor?actorOracle.take(kind+":"+actor,DEFAULT_LIMITS[kind]):sharedOracle.take(kind,DEFAULT_LIMITS[kind]);
+     const d=await shared.takeAt(kind,actor,time);calls++;rowsRead+=d.rowsRead;rowsWritten+=d.rowsWritten;
+     assert.deepEqual({allowed:d.allowed,retryAfter:d.retryAfter},expected);
+     assert.equal(d.allowed,true); // identical to PG6 bounded model, no bypass
+   }
+   for(let i=0;i<events.length;){
+     const timeOffset=events[i].t;time=1700000000000+timeOffset;
+     let j=i;while(j<events.length&&events[j].t===timeOffset)j++;
+     for(let k=i;k<j;k+=16){
+       await Promise.all(events.slice(k,Math.min(k+16,j)).map(async e=>{
+         await debit("all");
+         if(e.uid){auth++;await debit("auth");const id=createHash("sha256").update(e.uid).digest("hex");
+           await debit(e.kind==="quote"?"quote":e.kind==="inbox"?"notifications":"read",id);}
+         accepted++;if(e.tag==="recovery")recovery++;
+       }));
+     }i=j;
+   }
+   assert.equal(accepted,sc.expected);assert.equal(auth,sc.authExpected);
+   console.log("PG8_PG6_COORDINATOR_COST "+JSON.stringify({shops:sc.shops,requests:accepted,auth,recovery,coordinatorCalls:calls,rowsRead,rowsWritten,localWallMs:Math.round(performance.now()-t0),virtualMs:DURATION}));
+ }
  console.log("PG8_SCOPE synthetic fake authentication/ownership, not hosted CPU, genuine Firebase, FCM or mounted API");
 }finally{await mf.dispose();await fs.rm(store,{recursive:true,force:true});}
