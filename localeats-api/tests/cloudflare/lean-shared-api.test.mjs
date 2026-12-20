@@ -28,7 +28,7 @@ test("independent original apps await one shared admission backend before Fireba
    reads++;
    if(table==="shops")return {data:filters.some(([k,v])=>k==="owner_id"&&v==="merchant")?[{id:"shop-A",owner_id:"merchant",archived_at:null,approval_status:"approved",availability_revision:1,is_active:false}]:[],error:null};
    assert.equal(table,"shops_with_availability");
-   return {data:{id:"shop-A",name:"Shop A",archived_at:null,approval_status:"approved",effective_is_active:false,availability_revision:1},error:null};
+   return {data:{id:"shop-A",name:"Shop A",archived_at:null,approval_status:"approved",is_active:false,effective_is_active:false,availability_revision:1},error:null};
   };
   const q={select:()=>q,eq:(k,v)=>{filters.push([k,v]);return q;},is:(k,v)=>{filters.push([k,v]);return q;},limit:()=>q,maybeSingle:async()=>result(),then:(resolve)=>Promise.resolve(result()).then(resolve)};
   return q;
@@ -46,7 +46,7 @@ test("independent original apps await one shared admission backend before Fireba
  const b=createApiApp(createSharedApiAdmission(take)).listen(0,"127.0.0.1");
  await Promise.all([once(a,"listening"),once(b,"listening")]);
  const request=(srv,route="/api/v1/merchant/shop",token="merchant",extra={})=>fetch("http://127.0.0.1:"+srv.address().port+route,{headers:{Authorization:"Bearer fb-"+token,...extra}});
- const check=async(res,status,code)=>{assert.equal(res.status,status);if(code)assert.equal((await res.json()).code,code);else await res.text();};
+ const check=async(res,status,code)=>{assert.equal(res.status,status,`Unexpected ${res.status}: ${await res.clone().text()}`);if(code)assert.equal((await res.json()).code,code);else await res.text();};
  try{
   await check(await request(a),200);
   assert.deepEqual(debits,[["all",""],["auth",""],["read","merchant"]]);

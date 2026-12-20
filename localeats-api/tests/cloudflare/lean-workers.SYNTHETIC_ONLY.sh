@@ -7,7 +7,7 @@ test -z "${CLOUDFLARE_API_TOKEN:-}${SUPABASE_SERVICE_ROLE_KEY:-}${FIREBASE_PRIVA
 wrangler="$1"
 test -x "$wrangler"
 tmp="$(mktemp -d)"; pid=
-cleanup(){ if [[ -n "$pid" ]]; then kill -- "-$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$tmp"; }
+cleanup(){ local status=$?; if [[ "$status" != 0 ]]; then tail -n 100 "$tmp/wrangler.log" || true; fi; if [[ -n "$pid" ]]; then kill -- "-$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$tmp"; }
 trap cleanup EXIT
 start(){
  setsid "$wrangler" dev --local --ip 127.0.0.1 --port 8796 --persist-to "$tmp/store" -c tests/cloudflare/lean-mux.SYNTHETIC_ONLY.json -c tests/cloudflare/lean-a.SYNTHETIC_ONLY.json -c tests/cloudflare/lean-b.SYNTHETIC_ONLY.json >"$tmp/wrangler.log" 2>&1 &

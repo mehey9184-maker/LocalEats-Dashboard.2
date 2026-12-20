@@ -15,7 +15,7 @@ supabaseAdmin.from=(table)=>{
  const result=()=>{
   if(table==="shops")return {data:filters.some(([k,v])=>k==="owner_id"&&v==="merchant")?[{id:"shop-A",owner_id:"merchant",archived_at:null,approval_status:"approved",availability_revision:1,is_active:false}]:[],error:null};
   if(table!=="shops_with_availability")throw Error("unexpected fixture table");
-  return {data:{id:"shop-A",name:"Shop A",archived_at:null,approval_status:"approved",effective_is_active:false,availability_revision:1},error:null};
+  return {data:{id:"shop-A",name:"Shop A",archived_at:null,approval_status:"approved",is_active:false,effective_is_active:false,availability_revision:1},error:null};
  };
  const q={select:()=>q,eq:(k,v)=>{filters.push([k,v]);return q;},is:(k,v)=>{filters.push([k,v]);return q;},limit:()=>q,maybeSingle:async()=>result(),then:resolve=>Promise.resolve(result()).then(resolve)};
  return q;
