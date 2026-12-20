@@ -17,22 +17,23 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
   const originalFrom=supabaseAdmin.from,originalRpc=supabaseAdmin.rpc,originalVerify=authAdmin.verifyIdToken;
   const reads:Array<{table:string;filters:Array<[string,unknown]>}>=[],rpcCalls:Array<[string,Record<string,unknown>]> = [];
   let persisted=false,unavailable=false,orderShop="shop-my-kota-ivory-park",orderCustomer="customer",subscription:Record<string,unknown>|undefined;
+  let catalogShop="shop-my-kota-ivory-park";
   const checkedTokens:Array<{token:string;checkRevoked:boolean|undefined}>=[];
   Object.assign(authAdmin,{verifyIdToken:async(token:string,checkRevoked?:boolean)=>{
     checkedTokens.push({token,checkRevoked});
     if(token==="expired" || (checkRevoked===true && ["revoked","disabled"].includes(token))) throw Error("synthetic provider denial");
-    return {uid:token};
+    return {uid:token,firebase:{sign_in_provider:token==="anonymous"?"anonymous":"password"}};
   }});
   Object.assign(supabaseAdmin,{rpc:async(name:string,args:Record<string,unknown>)=>{
     rpcCalls.push([name,args]);
     if(unavailable) return {data:null,error:{message:"offline"}};
     if(args.p_uid==="other") return {data:null,error:{message:"FORBIDDEN"}};
-    return {data:{order:{id,user_id:"customer",shop_id:"shop-my-kota-ivory-park",status:"pending",payment_status:"unpaid",create_intent_hash:"a".repeat(64)},replayed:false},error:null};
+    return {data:{order:{id,user_id:orderCustomer,shop_id:orderShop,status:"pending",payment_status:"unpaid",create_intent_hash:"a".repeat(64)},replayed:false},error:null};
   }});
   Object.assign(supabaseAdmin,{from:(table:string)=>{
     const filters:Array<[string,unknown]>=[];reads.push({table,filters});
-    const result=()=>({data:["shops","shops_with_availability"].includes(table) ? {id:"shop-my-kota-ivory-park",owner_id:"merchant",name:"Shop",location:"Tembisa",is_active:true,effective_is_active:true,availability_revision:0,approval_status:"approved",archived_at:null,lat:-26,lng:28} :
-      table==="menu_items" ? [{id:"item",shop_id:"shop-my-kota-ivory-park",name:"Meal",price:25,is_available:true}] :
+    const result=()=>({data:["shops","shops_with_availability"].includes(table) ? {id:catalogShop,owner_id:"merchant",name:"Shop",location:"Tembisa",is_active:true,effective_is_active:true,availability_revision:0,approval_status:"approved",archived_at:null,lat:-26,lng:28} :
+      table==="menu_items" ? [{id:"item",shop_id:catalogShop,name:"Meal",price:25,is_available:true}] :
       table==="pickup_order_events" ? [] : persisted ? {id,shop_id:orderShop,user_id:orderCustomer,delivery_type:"collection",create_intent_hash:"a".repeat(64)} : null,error:null});
     type FixtureResult=ReturnType<typeof result>;
     type FixtureQuery={
@@ -147,7 +148,39 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
     assert.equal((await call(`/api/v1/push-subscriptions/${id}`,"customer",{fcm_token:"synthetic-device-token-123",permission_granted:true,user_id:"other"},"PUT")).status,400);
     assert.equal((await call(`/api/v1/push-subscriptions/${id}`,"customer",{fcm_token:"synthetic-device-token-123",permission_granted:true},"PUT")).status,200);
     assert.equal(subscription?.user_id,"customer");
+
+    // The real launch path accepts registered customers at listed real shops,
+    // without changing the original controlled test or allowing a guest order.
+    process.env.PICKUP_PUBLIC_ORDERING_ENABLED="true";
+    process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS="real-vendor,shop-my-kota-ivory-park";
+    catalogShop="real-vendor";orderShop=catalogShop;orderCustomer="new-customer";persisted=false;
+    const publicInput={...input,shop_id:catalogShop};
+    const publicQuote=await call("/api/v1/orders/quote","new-customer",publicInput);
+    assert.equal(publicQuote.status,200);assert.equal(publicQuote.body.quote.can_submit,true);
+    assert.equal((await call("/api/v1/orders/quote","another-customer",publicInput)).body.quote.can_submit,true);
+    assert.equal((await call("/api/v1/orders/quote","anonymous",publicInput)).body.quote.can_submit,false);
+    const publicConsent={currency:"ZAR",total_minor:publicQuote.body.quote.total_minor,pricing_fingerprint:publicQuote.body.quote.pricing_fingerprint};
+    const writesBeforePublic=rpcCalls.length;
+    assert.equal((await call("/api/v1/orders","anonymous",{...publicInput,consent:publicConsent})).status,403);
+    assert.equal((await call("/api/v1/orders","new-customer",{...input,consent:publicConsent})).status,403);
+    assert.equal((await call("/api/v1/orders","new-customer",{...publicInput,shop_id:"unpublished",consent:publicConsent})).status,403);
+    assert.equal(rpcCalls.length,writesBeforePublic);
+    const publicCreated=await call("/api/v1/orders","new-customer",{...publicInput,consent:publicConsent});
+    assert.equal(publicCreated.status,201);
+    assert.equal(rpcCalls.at(-1)?.[1].p_uid,"new-customer");
+    persisted=true;
+    // Unpublishing a vendor stops new orders without stranding existing ones.
+    delete process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS;
+    assert.equal((await call("/api/v1/orders/quote","new-customer",publicInput)).body.quote.can_submit,false);
+    persisted=false;
+    assert.equal((await call("/api/v1/orders","new-customer",{...publicInput,consent:publicConsent})).status,403);
+    persisted=true;
+    const cancel={command_id:id,expected_revision:0,reason:"Fixture cancellation"};
+    assert.equal((await call(`/api/v1/orders/${id}/cancel`,"new-customer",cancel)).status,200);
+    assert.equal((await call(`/api/v1/orders/${id}/cancel`,"other",cancel)).status,403);
   } finally {
+    delete process.env.PICKUP_PUBLIC_ORDERING_ENABLED;
+    delete process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS;
     supabaseAdmin.from=originalFrom;supabaseAdmin.rpc=originalRpc;authAdmin.verifyIdToken=originalVerify;
     server.close();await once(server,"close");
   }

@@ -23,3 +23,12 @@ test("fully configured backend reports only candidate, not a successful real-wor
  assert.equal("fcm_token" in result,false);
  assert.equal("private_key" in result,false);
 });
+test("public mode needs both the write switch and at least one configured real vendor",()=>{
+ assert.equal(launchReadiness(true,false,false,true).status,"blocked");
+ assert.equal(launchReadiness(true,true,false,false).status,"blocked");
+ assert.equal(launchReadiness(false,true,false,true).status,"blocked");
+ const report=launchReadiness(true,true,false,true);
+ assert.equal(report.status,"candidate");
+ assert.equal(report.public_pickup_configured,true);
+ assert.equal(report.controlled_pickup_configured,false);
+});

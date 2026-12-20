@@ -1,5 +1,9 @@
 # LocalEats Vendor App - Functionality & Architecture Documentation
 
+## First public pickup local preparation — 2026-12-20
+
+The existing API previously admitted only one configured customer and the fictional My-Kota shop. The local release candidate now supports public pickup when `PICKUP_PUBLIC_ORDERING_ENABLED=true` and `PICKUP_WRITES_ENABLED=true`, using `PUBLIC_CATALOG_PILOT_SHOP_IDS` for discovery and new-order admission. The fictional shop is excluded in public mode; an empty public list avoids database catalog reads and publishes no vendors. Existing authorized public orders may be replayed and completed after unpublication; original controlled mode, authenticated ownership, pricing, 4 km boundary, idempotency, independent payment and collection, and delivery restrictions are preserved. Configure each real vendor's actual pay-at-shop methods during onboarding using the existing authorized database routine before publication. The dashboard's original UI is unchanged. Local API, frontend, cross-repo, browser onboarding and synthetic PostgreSQL journeys passed; hosted schema, approved account access and external notification delivery still require confirmation before activation. No hosted changes, merges, deployed flags or charges occurred.
+
 ## L4-H3A / H3B — 2026-11-25
 H3A verified 252/252 API/Preview tests (45504206209). H3B [ADR-018](docs/LOCALEATS_L4_H3B_CATALOG_ACL.md) records raw Supabase catalog exposure, legacy anon diagnostic and Firestore compatibility bridge distinction. Review-only SQL revokes direct browser catalog privileges and policies, preserves API service role; disposable PG17 real-role and policy-drift rollback tests pending. No hosted grants, UI or runtime changes. Complete consumer and release review required before any apply.
 

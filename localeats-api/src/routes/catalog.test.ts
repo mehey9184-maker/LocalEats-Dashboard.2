@@ -47,6 +47,30 @@ function createTestApp() {
   return { app, fakeDb };
 }
 
+test("public launch catalog excludes the fictional test shop and defaults to zero published shops",async()=>{
+ const priorMode=process.env.PICKUP_PUBLIC_ORDERING_ENABLED, priorIds=process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS;
+ const records=[{id:"real-shop",name:"Real vendor fixture",is_active:true},{id:"shop-my-kota-ivory-park",name:"My-Kota",is_active:true}];
+ try {
+  process.env.PICKUP_PUBLIC_ORDERING_ENABLED="true";
+  process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS="real-shop,shop-my-kota-ivory-park";
+  const published=createTestApp();published.fakeDb.mockShopData=records;
+  await runWithServer(published.app,async base=>{
+   const body=await (await fetch(base+"/api/v1/catalog/shops")).json();
+   assert.deepEqual(body.shops.map((shop:{id:string})=>shop.id),["real-shop"]);
+  });
+  delete process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS;
+  const empty=createTestApp();empty.fakeDb.mockShopData=records;
+  await runWithServer(empty.app,async base=>{
+   const body=await (await fetch(base+"/api/v1/catalog/shops")).json();
+   assert.deepEqual(body.shops,[]);
+  });
+  assert.equal(empty.fakeDb.calls.length,0,"Empty public launch catalog needs no database read");
+ } finally {
+  if(priorMode===undefined)delete process.env.PICKUP_PUBLIC_ORDERING_ENABLED;else process.env.PICKUP_PUBLIC_ORDERING_ENABLED=priorMode;
+  if(priorIds===undefined)delete process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS;else process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS=priorIds;
+ }
+});
+
 test("Pickup catalog enforces real coordinates, active pilot metadata and maximum 4 km",async()=>{
  const {app,fakeDb}=createTestApp();
  const valid={id:"eligible",name:"Pickup",is_active:true,location:"Ivory Park",lat:-25.98,lng:28.2};

@@ -97,7 +97,7 @@ export function merchantCommandReceipt(result:{order:StoredOrder;event?:unknown}
     Number(result.order.revision)<Number(event.revision))return fail(503,"PICKUP_COMMAND_UNCONFIRMED");
   return {command_id:event.command_id,order_id:event.order_id,actor_uid:event.actor_uid,kind:event.kind,revision:event.revision};
 }
-export async function createPickup(client: RpcClient, repository: OrderRepository, uid:string, request:PickupInput) {
+export async function createPickup(client: RpcClient, repository: OrderRepository, uid:string, request:PickupInput, authorizeNewOrder?:()=>void) {
   if (!uid) return fail(401,"UNAUTHORIZED");
   const hash=creationHash(uid,request);
   // Replay precedes all catalog/price/availability checks. The immutable hash survives actual method changes.
@@ -107,6 +107,9 @@ export async function createPickup(client: RpcClient, repository: OrderRepositor
       typeof existing.create_intent_hash==="string" ? existing.create_intent_hash : null} : null,uid,hash);
     if (replay && existing) return {order:existing,replayed:true};
   } catch (e) { if (e instanceof DraftContractError) return fail(409,e.code); throw e; }
+  // A previously committed intent can be recovered after its shop is unpublished.
+  // New orders must pass current admission before pricing or persistence.
+  authorizeNewOrder?.();
   const price=await pickupPricing(repository,uid,request), quote=pickupQuote(price);
   if (!request.consent) return fail(400,"INVALID_PRICE_CONSENT");
   try { draftAssertConsent(request.consent,{currency:"ZAR",totalMinor:quote.total_minor,pricingFingerprint:quote.pricing_fingerprint}); }

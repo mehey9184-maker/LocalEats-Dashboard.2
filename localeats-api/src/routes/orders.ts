@@ -1,4 +1,4 @@
-import {assertControlledPickup, canSubmitControlledPickup} from "../middleware/controlledPickup.js";
+import {assertPickupAdmission, canSubmitPickup} from "../middleware/controlledPickup.js";
 import {assertPickupWritesDisabled} from "../middleware/pickupWriteGate.js";
 import {assertDeliveryWritesEnabled} from "../middleware/launchCapabilityGate.js";
 import { Router, type Response } from "express";
@@ -80,7 +80,7 @@ router.post("/quote", authenticateFirebase, async (req: AuthenticatedRequest, re
 
     const request = parsePickupInput(req.body,false);
     const quote = pickupQuote(await pickupPricing(repository,userId,request));
-    const canSubmit = !req.authUser?.isAnonymous && canSubmitControlledPickup({
+    const canSubmit = !req.authUser?.isAnonymous && canSubmitPickup({
       shop_id: request.input.shop_id,
       user_id: userId,
     });
@@ -98,8 +98,9 @@ router.post("/", authenticateFirebase, async (req: AuthenticatedRequest, res: Re
     assertPickupWritesDisabled({delivery_type:"collection"});
     if(req.authUser?.isAnonymous)throw new OrderContractError(403,"REGISTERED_ACCOUNT_REQUIRED","Sign in with a registered account to order.");
     const request=parsePickupInput(req.body,true);
-    assertControlledPickup({shop_id:request.input.shop_id,user_id:userId});
-    const result = await createPickup(supabaseAdmin, repository, userId, request);
+    const admission = {shop_id:request.input.shop_id,user_id:userId};
+    assertPickupAdmission(admission, process.env, true);
+    const result = await createPickup(supabaseAdmin, repository, userId, request, () => assertPickupAdmission(admission));
     // Creation is already committed. Never notify for an idempotent replay,
     // and never let provider outages turn a persisted order into checkout fail.
     if (!result.replayed) {
@@ -209,7 +210,7 @@ router.post("/:id/cancel", authenticateFirebase, async (req: AuthenticatedReques
     if (loadError) throw new OrderContractError(503, "DATABASE_UNAVAILABLE", "Order could not be loaded.");
     if (!existing) throw new OrderContractError(404, "ORDER_NOT_FOUND", "Order not found.");
     if (existing.create_intent_hash != null || existing.delivery_type === "collection") {
-      assertControlledPickup(existing);
+      assertPickupAdmission(existing, process.env, true);
       assertPickupWritesDisabled({delivery_type:"collection"});
       const result=await commandPickup(supabaseAdmin,userId,orderId,"cancel",req.body);
       res.status(200).json({success:true,replayed:result.replayed,order:customerOrderResponse(result.order)});
@@ -327,7 +328,7 @@ const updateMerchantOrder = async (
 ): Promise<{order:StoredOrder;replayed?:boolean;command_receipt?:ReturnType<typeof merchantCommandReceipt>}> => {
   const order = await loadMerchantOrder(uid, orderId);
   if (order.create_intent_hash != null || order.delivery_type === "collection") {
-    assertControlledPickup(order);
+    assertPickupAdmission(order, process.env, true);
     assertPickupWritesDisabled({delivery_type:"collection"});
     const result=await commandPickup(supabaseAdmin,uid,orderId,action,body);
     if (action === "ready") await drainPickupPush(supabaseAdmin,uid);
@@ -403,7 +404,7 @@ for (const [path,action] of [["reject","reject"],["payment-confirmation","confir
       if (!uid) throw new OrderContractError(401,"UNAUTHORIZED","Authentication required.");
       assertPickupWritesDisabled({delivery_type:"collection"});
       const order=await loadMerchantOrder(uid,routeParam(req.params.id));
-      assertControlledPickup(order);
+      assertPickupAdmission(order, process.env, true);
       const result=await commandPickup(supabaseAdmin,uid,routeParam(req.params.id),action,req.body);
       res.status(200).json({success:true,replayed:result.replayed,command_receipt:merchantCommandReceipt(result),order:withoutDeliveryProofState(result.order)});
     } catch(error) { sendOrderError(res,error); }

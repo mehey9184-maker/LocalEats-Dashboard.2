@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { getApps } from "firebase-admin/app";
+import { publicPickupShopIds } from "../middleware/controlledPickup.js";
 
 const router = Router();
 
@@ -12,11 +13,12 @@ router.get("/", (_req, res) => {
  * protected orders, authenticated devices and push delivery cannot operate.
  * Keep this public diagnostic free from customer IDs, tokens and secrets.
  */
-export function launchReadiness(firebaseReady:boolean,pickupEnabled:boolean,allowlisted:boolean) {
+export function launchReadiness(firebaseReady:boolean,pickupEnabled:boolean,allowlisted:boolean,publicConfigured=false) {
   return {
-    status:firebaseReady && pickupEnabled && allowlisted ? "candidate" : "blocked",
+    status:firebaseReady && pickupEnabled && (allowlisted || publicConfigured) ? "candidate" : "blocked",
     firebase_admin_ready:firebaseReady,
     controlled_pickup_configured:pickupEnabled && allowlisted,
+    public_pickup_configured:pickupEnabled && publicConfigured,
     // A valid config is not proof of FCM delivery, payment or owner acceptance.
     human_acceptance_required:true
   } as const;
@@ -24,9 +26,10 @@ export function launchReadiness(firebaseReady:boolean,pickupEnabled:boolean,allo
 router.get("/launch-readiness",(_req,res)=>{
   const firebaseReady=getApps().length>0;
   const enabled=process.env.PICKUP_WRITES_ENABLED==="true";
-  const allowed=typeof process.env.PICKUP_TEST_CUSTOMER_UID==="string" &&
+  const publicMode=process.env.PICKUP_PUBLIC_ORDERING_ENABLED==="true";
+  const allowed=!publicMode && typeof process.env.PICKUP_TEST_CUSTOMER_UID==="string" &&
     process.env.PICKUP_TEST_CUSTOMER_UID.length>0;
-  const report=launchReadiness(firebaseReady,enabled,allowed);
+  const report=launchReadiness(firebaseReady,enabled,allowed,publicMode && publicPickupShopIds().size>0);
   // Always return a non-cached, honest readiness result; not a misleading
   // healthy response when Firebase Admin is missing.
   res.set("Cache-Control","no-store");

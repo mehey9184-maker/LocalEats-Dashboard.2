@@ -1,6 +1,8 @@
 import {effectiveShop} from "../orders/shopAvailability.js";
 import { Router, Request, Response } from "express";
 import {calculateDistanceKm} from "../orders/orderContract.js";
+import {parsePublicCatalogPilotIds, publicPickupShopIds} from "../middleware/controlledPickup.js";
+export {parsePublicCatalogPilotIds} from "../middleware/controlledPickup.js";
 
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
 
@@ -89,19 +91,17 @@ export class SupabaseCatalogRepository implements CatalogRepository {
  * Optional PUBLIC_CATALOG_PILOT_SHOP_IDS (comma separated IDs).
  * Absent: existing approved/nonarchived catalog behavior.
  * Present but empty/invalid: publish no shops (fail closed, never all shops).
- * This controls public discovery only; it is NOT an order-admission gate.
+ * Public pickup mode uses the same explicit vendor list for discovery and new orders.
+ * Controlled test mode retains its original catalog behavior.
  */
-export function parsePublicCatalogPilotIds(value:string|undefined):ReadonlySet<string>|null {
-  if(value===undefined)return null;
-  return new Set(value.split(",").map(id=>id.trim())
-    .filter(id=>/^[A-Za-z0-9_-]{1,128}$/.test(id)));
-}
-
 export const makeCatalogRouter = (
   repository: CatalogRepository,
-  pilotIds:ReadonlySet<string>|null=parsePublicCatalogPilotIds(process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS)
+  pilotIds:ReadonlySet<string>|null=process.env.PICKUP_PUBLIC_ORDERING_ENABLED==="true"
+    ? publicPickupShopIds()
+    : parsePublicCatalogPilotIds(process.env.PUBLIC_CATALOG_PILOT_SHOP_IDS)
 ): Router => {
   const router = Router();
+  const publicMode = process.env.PICKUP_PUBLIC_ORDERING_ENABLED === "true";
   const isPublished = (id:unknown):boolean =>
     typeof id==="string" && (pilotIds===null || pilotIds.has(id));
 
@@ -111,6 +111,7 @@ export const makeCatalogRouter = (
   // filter below, and retain the original path for absent/empty/large sets
   // or repositories without a batch-read capability. Do not retry on error.
   const getPublishedListing = ():Promise<CatalogRow[]> => {
+    if (publicMode && pilotIds?.size === 0) return Promise.resolve([]);
     if(pilotIds!==null && pilotIds.size>0 && pilotIds.size<=PILOT_LIST_PREFILTER_MAX &&
        repository.getApprovedShopsByIds && [...pilotIds].every(id=>/^[A-Za-z0-9_-]{1,128}$/.test(id))) {
       return repository.getApprovedShopsByIds([...pilotIds]);
