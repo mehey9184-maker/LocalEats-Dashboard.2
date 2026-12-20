@@ -34,7 +34,7 @@ jobs:
             ip link set lo up
             test "$(ip -o link show | wc -l)" -eq 1
             test -z "$(ip route show default)"
-            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true LOCALEATS_PREVIEW_READ_ONLY=true PICKUP_WRITES_ENABLED=false DELIVERY_WRITES_ENABLED=false VITE_PICKUP_ORDERING_ENABLED=false bash -euc "cd localeats-api; node --test tests/cloudflare/lean-shared-api.test.mjs"
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true CUSTOMER_APP_ORIGIN=https://lean-preview.invalid LOCALEATS_PREVIEW_READ_ONLY=true PICKUP_WRITES_ENABLED=false DELIVERY_WRITES_ENABLED=false VITE_PICKUP_ORDERING_ENABLED=false bash -euc "cd localeats-api; node --test tests/cloudflare/lean-shared-api.test.mjs"
           ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME"
       - name: Original Cloudflare API pair and persistent coordinator (loopback only)
         run: |

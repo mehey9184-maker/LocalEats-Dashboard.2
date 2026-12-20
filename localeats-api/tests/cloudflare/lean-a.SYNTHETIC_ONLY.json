@@ -15,7 +15,8 @@
     "ADMIN_RIDER_VERIFICATION_WRITES_ENABLED": "false",
     "VITE_PICKUP_ORDERING_ENABLED": "false",
     "CI_FIXTURE_ONLY": "true",
-    "ADMISSION_KEY_HEX": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    "ADMISSION_KEY_HEX": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "CUSTOMER_APP_ORIGIN": "https://lean-preview.invalid"
   },
   "durable_objects": {
     "bindings": [

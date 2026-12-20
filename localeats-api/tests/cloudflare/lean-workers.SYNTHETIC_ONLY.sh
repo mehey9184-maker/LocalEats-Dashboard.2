@@ -34,7 +34,8 @@ const batch=async(n,fn)=>{const out=[];for(let i=0;i<n;i+=16)out.push(...await P
 function expect(x,status,code){assert.equal(x.status,status,JSON.stringify(x.body));if(code)assert.equal(x.body.code,code);if(status===429){assert.ok(Number(x.retry)>0);assert.equal(x.cache,"no-store");}}
 expect(await hit(0,"/health"),200);expect(await hit(1,"/health"),200);
 expect(await hit(0,"/health",null,"GET",{Origin:"https://untrusted.invalid"},false),403);
-expect(await hit(1,"/api/v1/orders",null,"OPTIONS",{Origin:"https://www.localeatssa.co.za","Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization,content-type"},false),204);
+expect(await hit(0,"/health",null,"GET",{Origin:"https://www.localeatssa.co.za"},false),403);
+expect(await hit(1,"/api/v1/orders",null,"OPTIONS",{Origin:"https://lean-preview.invalid","Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization,content-type"},false),204);
 for(const [p,m] of [["/api/v1/orders","POST"],["/api/v1/orders/quote","POST"],["/api/v1/notifications","GET"]])expect(await hit(0,p,"merchant",m),503,"PREVIEW_READ_ONLY");
 const owner=await batch(240,i=>hit(i,"/api/v1/merchant/shop",i%2?"alias":"merchant"));
 owner.forEach(x=>{expect(x,200);assert.equal(x.body.shop.owner_id,"merchant");});

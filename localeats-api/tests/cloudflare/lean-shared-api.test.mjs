@@ -69,7 +69,8 @@ test("independent original apps await one shared admission backend before Fireba
   }
   denyKind=null;mode="ok";debits=[];
   await check(await request(a,"/health","merchant",{Origin:"https://untrusted.invalid"}),403);assert.equal(debits.length,0);
-  await check(await fetch("http://127.0.0.1:"+b.address().port+"/api/v1/orders",{method:"OPTIONS",headers:{Origin:"https://www.localeatssa.co.za","Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization,content-type"}}),204);assert.equal(debits.length,0);
+  await check(await request(a,"/health","merchant",{Origin:"https://www.localeatssa.co.za"}),403);assert.equal(debits.length,0);
+  await check(await fetch("http://127.0.0.1:"+b.address().port+"/api/v1/orders",{method:"OPTIONS",headers:{Origin:"https://lean-preview.invalid","Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization,content-type"}}),204);assert.equal(debits.length,0);
   const before=[verifications,reads];await check(await fetch("http://127.0.0.1:"+a.address().port+"/api/v1/orders",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer fb-merchant"},body:"{}"}),503,"PREVIEW_READ_ONLY");
   assert.deepEqual([verifications,reads],before);
  }finally{
