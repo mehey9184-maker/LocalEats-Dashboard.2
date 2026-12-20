@@ -18,9 +18,9 @@ export const authenticateAdminFirebase = async (
       return;
     }
 
-    if (!beforeFirebaseVerification(res)) return;
+    if (!(await beforeFirebaseVerification(res))) return;
     const decoded = await authAdmin.verifyIdToken(token, true);
-    if (!afterFirebaseVerification(res,decoded.uid)) return;
+    if (!(await afterFirebaseVerification(res,decoded.uid))) return;
 
     req.authUser = {
       uid: decoded.uid,

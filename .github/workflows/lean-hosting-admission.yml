@@ -1,0 +1,46 @@
+name: Lean original API shared admission gate (NO DEPLOY)
+on:
+  pull_request:
+    branches: [audit/lean-pickup-4-5-shops-20261220]
+    paths:
+      - '.github/workflows/lean-hosting-admission.yml'
+      - 'localeats-api/src/**'
+      - 'localeats-api/cloudflare/**'
+      - 'localeats-api/tests/cloudflare/lean-*'
+permissions:
+  contents: read
+jobs:
+  original-api:
+    name: Original server integration and security regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: |
+          cd localeats-api
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install pinned local Worker tool (outside fixture runtime)
+        run: npm install --prefix "$RUNNER_TEMP/lean-tool" --no-audit --no-fund wrangler@4.57.0
+      - name: Targeted original API integration (loopback only)
+        run: |
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true CUSTOMER_APP_ORIGIN=https://lean-preview.invalid LOCALEATS_PREVIEW_READ_ONLY=true PICKUP_WRITES_ENABLED=false DELIVERY_WRITES_ENABLED=false VITE_PICKUP_ORDERING_ENABLED=false bash -euc "cd localeats-api; node --test tests/cloudflare/lean-shared-api.test.mjs"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME"
+      - name: Original Cloudflare API pair and persistent coordinator (loopback only)
+        run: |
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true WRANGLER_SEND_METRICS=false bash -euc "cd localeats-api; bash tests/cloudflare/lean-workers.SYNTHETIC_ONLY.sh \"\$1\"" _ "$5"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME" "$RUNNER_TEMP/lean-tool/node_modules/.bin/wrangler"
