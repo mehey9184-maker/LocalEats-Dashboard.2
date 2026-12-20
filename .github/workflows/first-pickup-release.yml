@@ -1,0 +1,35 @@
+name: First pickup release — original branding and build
+on:
+  push:
+    branches: ['release/first-pickup-20261220']
+    paths:
+      - 'src/components/LocalEatsLogo.tsx'
+      - '.github/workflows/first-pickup-release.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VITE_PICKUP_ORDERING_ENABLED: 'false'
+      PICKUP_WRITES_ENABLED: 'false'
+      DELIVERY_WRITES_ENABLED: 'false'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Original artwork integrity
+        run: |
+          test "$(git hash-object public/logo.png)" = "45e9e4883600d2ac751867ba5371d225630d0efe"
+          grep -F 'src="/logo.png"' src/components/LocalEatsLogo.tsx
+      - name: Pickup regression and build, no deployment
+        run: |
+          npm run test:merchant-pickup
+          npx tsc --noEmit
+          npm run build
