@@ -1,0 +1,31 @@
+{
+  "name": "lean-mux",
+  "main": "lean-mux.SYNTHETIC_ONLY.mjs",
+  "compatibility_date": "2025-12-01",
+  "services": [
+    {
+      "binding": "API_A",
+      "service": "lean-api-a"
+    },
+    {
+      "binding": "API_B",
+      "service": "lean-api-b"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BUDGET",
+        "class_name": "SharedPickupAdmission"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "SharedPickupAdmission"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "lean-api-a",
+  "main": "lean-api-fixture.SYNTHETIC_ONLY.mjs",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "LOCALEATS_PREVIEW_READ_ONLY": "true",
+    "PICKUP_WRITES_ENABLED": "false",
+    "DELIVERY_WRITES_ENABLED": "false",
+    "MERCHANT_AVAILABILITY_WRITES_ENABLED": "false",
+    "PICKUP_PAYMENT_SETTINGS_WRITES_ENABLED": "false",
+    "PROFILE_WRITES_ENABLED": "false",
+    "ADMIN_RIDER_VERIFICATION_WRITES_ENABLED": "false",
+    "VITE_PICKUP_ORDERING_ENABLED": "false",
+    "CI_FIXTURE_ONLY": "true",
+    "ADMISSION_KEY_HEX": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ADMISSION_BUDGET",
+        "class_name": "SharedPickupAdmission",
+        "script_name": "lean-mux"
+      }
+    ]
+  }
+}

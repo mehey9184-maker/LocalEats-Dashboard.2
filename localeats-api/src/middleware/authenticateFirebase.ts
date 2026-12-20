@@ -35,11 +35,11 @@ export const authenticateFirebase = async (
       return;
     }
 
-    if (!beforeFirebaseVerification(res)) return;
+    if (!(await beforeFirebaseVerification(res))) return;
     budget=createProviderBudget(5000);
     const decoded = await budget.run(()=>authAdmin.verifyIdToken(token, true));
     budget.close();
-    if (!afterFirebaseVerification(res,decoded.uid)) return;
+    if (!(await afterFirebaseVerification(res,decoded.uid))) return;
 
     req.authUser = {
       uid: decoded.uid,

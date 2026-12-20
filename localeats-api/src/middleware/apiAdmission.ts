@@ -21,7 +21,8 @@ export function createWindowBudget(maxKeys:number,windowMs:number,now=Date.now){
   b.count++;return {allowed:true,retryAfter:0};
  },size:()=>buckets.size};
 }
-type Admission={beforeVerify:()=>boolean;afterVerify:(uid:string)=>boolean};
+type AdmissionResult=boolean|Promise<boolean>;
+type Admission={beforeVerify:()=>AdmissionResult;afterVerify:(uid:string)=>AdmissionResult};
 const deny=(res:Response,d:Decision):boolean=>{
  if(d.allowed)return true;
  res.set("Cache-Control","no-store").set("Retry-After",String(d.retryAfter)).status(429).json({success:false,code:"RATE_LIMITED",error:"Too many requests. Please try again later."});return false;
@@ -48,10 +49,47 @@ export function createApiAdmission(limits:AdmissionLimits={...DEFAULT_LIMITS},no
   res.locals.apiAdmission=admission;next();
  };
 }
-export function beforeFirebaseVerification(res:Response):boolean{
+// Distributed adapters must fail closed. The coordinator is injected by server code,
+// never by HTTP headers; the original local implementation and its limits stay intact.
+type AdmissionKind=keyof Omit<AdmissionLimits,"maxKeys"|"windowMs">;
+export type SharedAdmissionTake=(kind:AdmissionKind,verifiedUid:string)=>Promise<unknown>;
+const unavailable=(res:Response):false=>{
+ if(!res.headersSent&&!res.writableEnded&&!res.destroyed)res.set("Cache-Control","no-store").set("Retry-After","30").status(503).json({success:false,code:"ADMISSION_UNAVAILABLE",error:"Admission temporarily unavailable. Please try again later."});
+ return false;
+};
+export function createSharedApiAdmission(take:SharedAdmissionTake):RequestHandler{
+ return async(req,res,next)=>{
+  if(req.method==="OPTIONS"){next();return;}
+  const debit=async(kind:AdmissionKind,verifiedUid=""):Promise<boolean>=>{
+   if(res.destroyed||res.writableEnded)return false;
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   try{
+    const raw=await Promise.race([Promise.resolve().then(()=>take(kind,verifiedUid)),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error("ADMISSION_DEADLINE")),3000);})]);
+    if(res.destroyed||res.writableEnded)return false;
+    if(typeof raw!=="object"||raw===null)return unavailable(res);
+    const d=raw as Partial<Decision>;
+    if(typeof d.allowed!=="boolean"||!Number.isInteger(d.retryAfter)||
+       (d.allowed?d.retryAfter!==0:!(d.retryAfter!>=1&&d.retryAfter!<=60)))return unavailable(res);
+    return deny(res,{allowed:d.allowed,retryAfter:d.retryAfter!});
+   }catch{return unavailable(res);}
+   finally{if(timer!==undefined)clearTimeout(timer);}
+  };
+  if(!await debit("all"))return;
+  const admission:Admission={
+   beforeVerify:()=>debit("auth"),
+   afterVerify:uid=>{
+    if(typeof uid!=="string"||uid.length===0||uid.length>128){res.status(401).json({success:false,error:"Unauthorized"});return false;}
+    return debit(category(req),uid);
+   }
+  };
+  res.locals.apiAdmission=admission;
+  next();
+ };
+}
+export function beforeFirebaseVerification(res:Response):AdmissionResult{
  return (res.locals.apiAdmission as Admission|undefined)?.beforeVerify()??true;
 }
-export function afterFirebaseVerification(res:Response,uid:string):boolean{
+export function afterFirebaseVerification(res:Response,uid:string):AdmissionResult{
  return (res.locals.apiAdmission as Admission|undefined)?.afterVerify(uid)??true;
 }
 // Never echo body-parser errors, request contents, stack traces or provider payloads.

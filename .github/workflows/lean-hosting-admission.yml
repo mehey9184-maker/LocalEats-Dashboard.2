@@ -26,6 +26,8 @@ jobs:
           cd localeats-api
           npm ci --no-audit --no-fund
           npm run build
+      - name: Install pinned local Worker tool (outside fixture runtime)
+        run: npm install --prefix "$RUNNER_TEMP/lean-tool" --no-audit --no-fund wrangler@4.57.0
       - name: Targeted original API integration (loopback only)
         run: |
           sudo unshare --net -- bash -euc '
@@ -34,3 +36,11 @@ jobs:
             test -z "$(ip route show default)"
             exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true LOCALEATS_PREVIEW_READ_ONLY=true PICKUP_WRITES_ENABLED=false DELIVERY_WRITES_ENABLED=false VITE_PICKUP_ORDERING_ENABLED=false bash -euc "cd localeats-api; node --test tests/cloudflare/lean-shared-api.test.mjs"
           ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME"
+      - name: Original Cloudflare API pair and persistent coordinator (loopback only)
+        run: |
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            exec setpriv --reuid="$1" --regid="$2" --init-groups env -i PATH="$3" HOME="$4" CI=true WRANGLER_SEND_METRICS=false bash -euc "cd localeats-api; bash tests/cloudflare/lean-workers.SYNTHETIC_ONLY.sh \"\$1\"" _ "$5"
+          ' _ "$(id -u)" "$(id -g)" "$PATH" "$HOME" "$RUNNER_TEMP/lean-tool/node_modules/.bin/wrangler"
