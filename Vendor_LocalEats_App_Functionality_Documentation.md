@@ -679,3 +679,12 @@ This is local guidance only: expanding it or calling records no follow-up, sends
 ## Marketing merge deployment boundary — 2026-11-22
 
 The reviewed Marketing/QR branch explicitly disables Git previews in both root and API Vercel configurations. Merchant main remains enabled; API main remains disabled. The existing Merchant release workflow also runs the focused Marketing regression suite. These publication guards do not change environment settings, write flags, API behavior, Customer, Rider or business data.
+
+
+## Merchant order authorization and fulfillment hardening — 2026-12-22
+
+Merchant order mutations now revalidate the persisted shop against the authenticated merchant at the API boundary. The shop must match the order's shop ID, belong to the authenticated UID, have `approval_status = approved`, and have `archived_at = null`. Missing approval/archive facts fail closed; ownership alone is not sufficient.
+
+The legacy delivery workflow is restricted to orders whose persisted `delivery_type` is exactly `delivery`. Pickup remains exactly `collection` and uses the dedicated pickup command flow. Missing, null or unknown fulfillment type is displayed as unavailable and cannot enter Accept, Ready or Rider dispatch. Addresses, delivery fees and historical `order_type` labels do not substitute for the persisted fulfillment field.
+
+Regression coverage is in `localeats-api/src/orders/orderService.test.ts` and `tests/merchant-pickup.test.mjs`. These are source/test changes only; no database migration, environment flag change, real order/payment/handover, deployment or Production data mutation is authorised by this change.
