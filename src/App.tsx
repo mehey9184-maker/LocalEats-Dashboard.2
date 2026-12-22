@@ -2181,7 +2181,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => topNavScrollRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
-                className="absolute left-0 z-10 w-7 h-7 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
+                className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Left"
               >
                 <ChevronLeft size={14} className="stroke-[2.5px]" />
@@ -2189,7 +2189,7 @@ function App() {
 
               <nav
                 ref={topNavScrollRef}
-                className="flex-1 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-7 whitespace-nowrap scroll-smooth"
+                className="flex-1 min-w-0 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-1 whitespace-nowrap scroll-smooth"
               >
                 {navItems.map((item) => {
                   const isActive = activeTab === item.id;
@@ -2234,7 +2234,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => topNavScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
-                className="absolute right-0 z-10 w-7 h-7 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
+                className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Right"
               >
                 <ChevronRight size={14} className="stroke-[2.5px]" />

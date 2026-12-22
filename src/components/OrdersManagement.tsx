@@ -417,7 +417,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   };
 
   const renderRiderStatusBadge = (order: Order) => {
-    if (isPickupOrder(order)) return <PickupOrderActions order={order}/>;
+    if (isPickupOrder(order)) return null;
     if (!isOrderDelivery(order)) {
       return (
         <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 text-[8px] font-extrabold uppercase">
@@ -2835,7 +2835,7 @@ Notes: "${order.notes || "None"}"
                 <button
                   onClick={() => setViewMode("active")}
                   className={cn(
-                    "flex-1 py-2 text-center rounded-full text-xs font-black transition-all",
+                    "flex-1 min-h-11 py-2 text-center rounded-full text-xs font-black transition-all",
                     viewMode === "active"
                       ? "bg-white dark:bg-zinc-800 shadow-sm text-primary"
                       : "text-on-surface-variant/70 hover:text-on-surface",
@@ -2846,7 +2846,7 @@ Notes: "${order.notes || "None"}"
                 <button
                   onClick={() => setViewMode("history")}
                   className={cn(
-                    "flex-1 py-2 text-center rounded-full text-xs font-black transition-all",
+                    "flex-1 min-h-11 py-2 text-center rounded-full text-xs font-black transition-all",
                     viewMode === "history"
                       ? "bg-white dark:bg-zinc-800 shadow-sm text-primary"
                       : "text-on-surface-variant/70 hover:text-on-surface",
@@ -2862,7 +2862,7 @@ Notes: "${order.notes || "None"}"
                   console.log("Refreshing orders...");
                   onRefresh();
                 }}
-                className="w-10 h-10 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform"
+                className="w-11 h-11 shrink-0 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform"
                 title="Refresh Queue"
               >
                 <Clock size={16} />
@@ -2974,7 +2974,7 @@ Notes: "${order.notes || "None"}"
       >
         <div
           className={cn(
-            kitchenMode ? "col-span-full" : "lg:col-span-8",
+            kitchenMode ? "col-span-full" : "col-span-full min-[1900px]:col-span-9",
             "space-y-3",
           )}
         >
@@ -2988,8 +2988,9 @@ Notes: "${order.notes || "None"}"
                   <button
                     key={status}
                     onClick={() => setFilterStatus(status)}
+                    aria-pressed={filterStatus === status}
                     className={cn(
-                      "px-3 py-1.5 rounded-full text-xs font-bold transition-all border",
+                      "min-h-11 px-3 rounded-full text-xs font-bold transition-all border",
                       filterStatus === status
                         ? "bg-primary/10 text-primary border-primary"
                         : "bg-surface-container-low text-on-surface-variant border-transparent hover:border-primary/20",
@@ -3243,9 +3244,9 @@ Notes: "${order.notes || "None"}"
               )}
             </div>
           ) : viewMode === "active" && true ? (
-            <div className="flex overflow-x-auto hide-scrollbar xl:grid xl:grid-cols-4 gap-6 items-start snap-x snap-mandatory pb-4 xl:pb-0">
+            <div className="grid grid-cols-1 md:grid-cols-2 min-[1600px]:grid-cols-4 gap-4 items-start pb-4 xl:pb-0">
               {/* Column 1: New Orders */}
-              <div className="bg-surface-container-low/60 rounded-[2.5rem] p-5 border border-outline-variant/10 flex flex-col gap-4 min-h-[500px] w-[85vw] md:w-[360px] xl:w-[400px] shrink-0 snap-center">
+              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -3286,7 +3287,7 @@ Notes: "${order.notes || "None"}"
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh] xl:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
                   {canFakeOrders && fakeOrders.filter(order=>order.pickup_status==="pending").map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
@@ -3362,9 +3363,7 @@ Notes: "${order.notes || "None"}"
                         )}
 
                         {/* Rider / Delivery Live Status Indicator */}
-                        <div className="mb-2">
-                          {renderRiderStatusBadge(order)}
-                        </div>
+                        {!isPickupOrder(order) && <div className="mb-2">{renderRiderStatusBadge(order)}</div>}
                         {/* Top info */}
                         <div className="flex justify-between items-start gap-2">
                           <div className="flex items-start gap-2">
@@ -3450,7 +3449,7 @@ Notes: "${order.notes || "None"}"
                           )}>
                             {!isOrderDelivery(order) ? "collection" : "delivery"}
                           </span>
-                          <AddressDisplay address={order.address} city={order.city} className="text-[10px] max-sm:text-[9px] font-medium max-w-[170px]" maxParts={2} />
+                          {!isPickupOrder(order) && <AddressDisplay address={order.address} city={order.city} className="text-[10px] max-sm:text-[9px] font-medium max-w-[170px]" maxParts={2} />}
                         </div>
 
                         {/* Action buttons with inline input forms */}
@@ -3563,7 +3562,7 @@ Notes: "${order.notes || "None"}"
               </div>
 
               {/* Column 2: Preparing */}
-              <div className="bg-surface-container-low/60 rounded-[2.5rem] p-5 border border-outline-variant/10 flex flex-col gap-4 min-h-[500px] w-[85vw] md:w-[360px] xl:w-[400px] shrink-0 snap-center">
+              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" />
@@ -3574,7 +3573,7 @@ Notes: "${order.notes || "None"}"
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh] xl:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
                   {canFakeOrders && fakeOrders.filter(order=>order.pickup_status==="preparing").map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
@@ -3600,9 +3599,7 @@ Notes: "${order.notes || "None"}"
                         whileHover={{ y: -2 }}
                       >
                         {/* Rider / Delivery Live Status Indicator */}
-                        <div className="mb-2">
-                          {renderRiderStatusBadge(order)}
-                        </div>
+                        {!isPickupOrder(order) && <div className="mb-2">{renderRiderStatusBadge(order)}</div>}
                         {/* Top info */}
                         <div className="flex justify-between items-start gap-2">
                           <div>
@@ -3828,7 +3825,7 @@ Notes: "${order.notes || "None"}"
               </div>
 
               {/* Column 3: Ready for Pickup */}
-              <div className="bg-surface-container-low/60 rounded-[2.5rem] p-5 border border-outline-variant/10 flex flex-col gap-4 min-h-[500px] w-[85vw] md:w-[360px] xl:w-[400px] shrink-0 snap-center">
+              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
@@ -3839,7 +3836,7 @@ Notes: "${order.notes || "None"}"
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh] xl:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
                   {canFakeOrders && fakeOrders.filter(order=>order.pickup_status==="ready_for_pickup").map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
@@ -3865,9 +3862,7 @@ Notes: "${order.notes || "None"}"
                         whileHover={{ y: -2 }}
                       >
                         {/* Rider / Delivery Live Status Indicator */}
-                        <div className="mb-2">
-                          {renderRiderStatusBadge(order)}
-                        </div>
+                        {!isPickupOrder(order) && <div className="mb-2">{renderRiderStatusBadge(order)}</div>}
                         {/* Top info */}
                         <div className="flex justify-between items-start gap-2">
                           <div>
@@ -3997,7 +3992,7 @@ Notes: "${order.notes || "None"}"
               </div>
 
               {/* Column 4: Picked Up / Completed */}
-              <div className="bg-surface-container-low/60 rounded-[2.5rem] p-5 border border-outline-variant/10 flex flex-col gap-4 min-h-[500px] w-[85vw] md:w-[360px] xl:w-[400px] shrink-0 snap-center">
+              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-zinc-400" />
@@ -4008,7 +4003,7 @@ Notes: "${order.notes || "None"}"
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh] xl:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
                   {canFakeOrders && fakeOrders.filter(order=>["collected","cancelled"].includes(order.pickup_status)).map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
@@ -4162,7 +4157,7 @@ Notes: "${order.notes || "None"}"
         </div>
 
         {!kitchenMode && (
-          <div className="lg:col-span-4 space-y-8">
+          <div className="col-span-full min-[1900px]:col-span-3 space-y-8">
             <details className="bg-surface-container-lowest border border-outline-variant/10 rounded-3xl px-4 py-3 shadow-sm">
               <summary className="font-headline text-sm font-bold text-on-surface cursor-pointer flex items-center gap-2">
                 <Bell size={16} className="text-primary" aria-hidden="true" />
