@@ -5,6 +5,10 @@ import { registerRoute } from 'workbox-routing';
 import { freshAppShell } from './utils/appUpdate';
 
 declare const self: ServiceWorkerGlobalScope;
+declare const __MERCHANT_APP_BUILD_ID__: string;
+self.addEventListener("message", event=>{
+  if(event.data?.type==="merchant-app-build"&&event.ports[0])event.ports[0].postMessage({type:"merchant-app-build",build:__MERCHANT_APP_BUILD_ID__});
+});
 
 // A reload/open must revalidate the application document. Keep the existing
 // offline shell and hashed static assets; never intercept API requests.

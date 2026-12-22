@@ -24,6 +24,11 @@ function fingerprint(source,path){
    classes[index]=classes[index].replace('relative shrink-0 z-10 w-8 h-8',previous);
   }
   assert.equal(classes[103],'className="flex-1 min-w-0 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-1 whitespace-nowrap scroll-smooth"');
+  // Approved Step 3: only the two perpetual update animations were removed.
+  assert.equal(classes[539],'className="text-white"');
+  classes[539]='className="animate-spin text-white"';
+  assert.equal(classes[541],'className="absolute inline-flex h-full w-full rounded-full bg-white opacity-75"');
+  classes[541]='className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"';
   classes[103]='className="flex-1 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-7 whitespace-nowrap scroll-smooth"';
  }
  const text=classes.join('\n');

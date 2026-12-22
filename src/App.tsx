@@ -1,3 +1,4 @@
+import {createMerchantAlertAudio,merchantAlertStyle} from "./services/merchantAlertAudio";
 import {verifiedMenuRevision} from "./services/menuReadCache";
 import {pickupOrderingEnabled} from "./services/merchantPickupPolicy";
 import {isPickupOrder} from "./services/merchantPickupPolicy";
@@ -76,7 +77,8 @@ import { useKitchenAlerter } from "./hooks/useKitchenAlerter";
 import { useOrderWorkflow } from "./hooks/useOrderWorkflow";
 import { useShopLocation } from "./hooks/useShopLocation";
 import { useAppNavigation } from "./hooks/useAppNavigation";
-import { isRootAppWorker, observeRootUpdate } from "./utils/appUpdate";
+import { isRootAppWorker, observeRootUpdate, newerMerchantBuild, readMerchantWorkerBuild } from "./utils/appUpdate";
+declare const __MERCHANT_APP_BUILD_ID__: string;
 import { usePageNotificationAttention } from "./hooks/usePageNotificationAttention";
 import { isMerchantPreviewSimulatorEnabled } from "./services/merchantPreviewSimulator";
 import { useAppInitializer } from "./hooks/useAppInitializer";
@@ -258,7 +260,7 @@ function App() {
 
   const [showAutoAcceptModal, setShowAutoAcceptModal] = useState<boolean>(false);
   const [soundAlerts, setSoundAlerts] = useState<boolean>(() => localStorage.getItem("soundAlerts") !== "false");
-  const [soundStyle, setSoundStyle] = useState<string>(() => localStorage.getItem("soundStyle") || "modern");
+  const [soundStyle, setSoundStyle] = useState<string>(() => merchantAlertStyle(localStorage.getItem("soundStyle")));
   const [soundVolume, setSoundVolume] = useState<number>(() => Number(localStorage.getItem("soundVolume") || "70"));
   // Client-side automatic acceptance remains safety-locked. It must not accept
   // old orders after reconnection or based solely on a browser-stored toggle.
@@ -281,22 +283,28 @@ function App() {
 
 
   // Root app updates (Firebase registration is independent)
-  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [updateBuild, setUpdateBuild] = useState<string|null>(null);
+  const dismissedBuild=useRef<string|null>(null);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
-  const [lastCheckTime, setLastCheckTime] = useState<string>("");
   const topNavScrollRef = useRef<HTMLDivElement>(null);
   const shopsRef = useRef<Shop[]>([]);
   const notifiedPendingOrders = useRef<{scope:string|null;ids:Set<string>}>({scope:null,ids:new Set()});
   const activeSoundRef = useRef<{ pause: () => void } | null>(null);
+  const merchantAlertAudio = useRef(createMerchantAlertAudio());
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const container = navigator.serviceWorker;
-    const stop = observeRootUpdate(container, window.location.origin, () => {
-      setLastCheckTime(new Date().toLocaleTimeString());
-      setUpdateDismissed(false);
-      setUpdateAvailable(true);
-    });
+    let active=true,sequence=0;
+    const inspect=async()=>{
+      const generation=++sequence;
+      const workerBuild=await readMerchantWorkerBuild(container.controller,window.location.origin);
+      if(!active||generation!==sequence)return;
+      let dismissed=dismissedBuild.current;
+      try{dismissed=localStorage.getItem("localeats-merchant-dismissed-build")??dismissed;}catch{/* Optional. */}
+      setUpdateBuild(newerMerchantBuild(__MERCHANT_APP_BUILD_ID__,workerBuild,dismissed));
+    };
+    const stop = observeRootUpdate(container, window.location.origin, () => {void inspect();});
     let lastAttempt = 0;
     const check = async () => {
       if (document.visibilityState !== "visible" || !navigator.onLine) return;
@@ -306,15 +314,16 @@ function App() {
         if (!registration || !isRootAppWorker(registration.active, window.location.origin)) return;
         lastAttempt = Date.now();
         await registration.update();
+        void inspect();
       } catch { /* Offline or a transient worker update is safe to retry later. */ }
     };
-    void check();
+    void inspect();void check();
     window.addEventListener("load", check);
     window.addEventListener("online", check);
     document.addEventListener("visibilitychange", check);
     const timer = dataSaverMode ? undefined : window.setInterval(check, 5 * 60_000);
     return () => {
-      stop();
+      active=false;sequence++;stop();
       window.removeEventListener("load", check);
       window.removeEventListener("online", check);
       document.removeEventListener("visibilitychange", check);
@@ -328,7 +337,7 @@ function App() {
   const {
     isAudioEnabled,
     enableAudio,
-  } = useKitchenAlerter(orders);
+  } = useKitchenAlerter(orders, false);
   const [shops, setShops] = useState<Shop[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [user, setUser] = useState<User | null>(null);
@@ -520,7 +529,10 @@ function App() {
     if(!purgeLegacyBillingDraft())setLegacyBillingCleanupFailed(true);
   },[]);
 
-  const [updateDismissed, setUpdateDismissed] = useState<boolean>(false);
+  const dismissMerchantUpdate=()=>{
+    if(updateBuild){dismissedBuild.current=updateBuild;try{localStorage.setItem("localeats-merchant-dismissed-build",updateBuild);}catch{/* Optional. */}}
+    setUpdateBuild(null);
+  };
 
   useEffect(() => {
     if (user?.user_metadata?.weekly_operating_hours) {
@@ -868,16 +880,16 @@ function App() {
       navigator.vibrate([200, 100, 200, 100, 200]);
     }
 
-    const style = styleOverride || soundStyle;
-    const vol = soundVolume / 100; // 0.0 to 1.0
+    const style = merchantAlertStyle(styleOverride || soundStyle);
+    const vol = Number.isFinite(soundVolume) ? Math.min(1, Math.max(0, soundVolume / 100)) : 0.7; // 0.0 to 1.0
 
     let audioControl: { pause: () => void } = { pause: () => {} };
 
     try {
       const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioContextClass) {
-        // Fallback to Mixkit URL if Web Audio API not supported
-        const audio = new Audio("https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3");
+        // Local calm chime fallback; no outside audio request.
+        const audio = new Audio("/pickup-chime.wav");
         audio.volume = vol;
         if (isRepeating) {
           audio.loop = true;
@@ -1067,7 +1079,7 @@ function App() {
           }
           try {
             if (ctx.state !== "closed") {
-              ctx.suspend().catch(() => {});
+              ctx.close().catch(() => {});
             }
           } catch (err) {
             console.warn("Error stopping synth:", err);
@@ -1075,6 +1087,7 @@ function App() {
         }
       };
 
+      if(!isRepeating)setTimeout(()=>audioControl.pause(),1200);
       activeSoundRef.current = audioControl;
       return audioControl;
     } catch (e) {
@@ -1090,6 +1103,7 @@ function App() {
     const scope = user && currentShop && merchantShopGate.status === "ready"
       ? String(user.id) + ":" + String(currentShop.id) : null;
     if (!scope) {
+      merchantAlertAudio.current.reconcile(null,new Set(),false);
       notifiedPendingOrders.current={scope:null,ids:new Set()};
       return;
     }
@@ -1099,18 +1113,23 @@ function App() {
     const known=prev.scope===scope ? prev.ids : new Set<string>();
     const newIds=[...pendingIds].filter(id=>!known.has(id));
     notifiedPendingOrders.current={scope,ids:pendingIds};
+    merchantAlertAudio.current.reconcile(scope,pendingIds,soundAlerts);
     if (!newIds.length) return;
-    const audio=soundAlerts ? playNotificationSound(true) : null;
-    const stop=()=>{audio?.pause();activeSoundRef.current?.pause();activeSoundRef.current=null;};
+    const stop=merchantAlertAudio.current.start(scope,new Set(newIds),()=>soundAlerts ? playNotificationSound(activeTab !== "orders") : null);
     toast.success("NEW PICKUP ORDER RECEIVED",{
       description:newIds.length + " new order" + (newIds.length===1?"":"s") +
         ". Open Orders to accept and start preparation.",
       duration:15000,
       icon:<Bell className="text-primary animate-bounce"/>,
-      action:{label:"VIEW ORDERS",onClick:()=>{stop();setActiveTab("orders");}},
+      action:{label:"VIEW ORDERS",onClick:()=>{merchantAlertAudio.current.acknowledge();setActiveTab("orders");}},
       onDismiss:stop,onAutoClose:stop,
     });
-  }, [orders,soundAlerts,user,currentShop,merchantShopGate.status,playNotificationSound,setActiveTab]);
+  }, [orders,soundAlerts,user,currentShop,merchantShopGate.status,playNotificationSound,setActiveTab,activeTab]);
+
+  useEffect(()=>{
+    if(activeTab==="orders"||!soundAlerts){merchantAlertAudio.current.acknowledge();}
+  },[activeTab,soundAlerts]);
+  useEffect(()=>()=>{merchantAlertAudio.current.acknowledge();activeSoundRef.current?.pause();},[]);
 
   const processAndSetOrders = useCallback((firestoreOrdersList: Order[], supabaseOrdersList: Order[] = []) => {
     // Merge Orders by unique string ID, prioritizing latest updated_at or created_at
@@ -4265,7 +4284,7 @@ function App() {
 
       {/* Update Notifier Floating Button */}
       <AnimatePresence>
-        {updateAvailable && !updateDismissed && (
+        {updateBuild && (
           <motion.div
             initial={{ opacity: 0, y: 50, scale: 0.8 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -4275,11 +4294,11 @@ function App() {
             dragElastic={0.15}
             onDragEnd={(event, info) => {
               if (Math.abs(info.offset.x) > 50) {
-                setUpdateDismissed(true);
+                dismissMerchantUpdate();
 
               }
             }}
-            title="Swipe left/right or click to dismiss update notice"
+            title="A new LocalEats version is available"
             className={cn(
               "fixed z-[60] cursor-grab active:cursor-grabbing select-none flex items-center gap-1.5 bg-[#FF5400] text-white pl-5 pr-3 py-3 rounded-full shadow-2xl shadow-orange-500/60 border-2 border-white/20 transition-all font-body active:scale-95 hover:scale-102",
               kitchenMode ? "bottom-8 left-6" : "bottom-24 md:bottom-8 left-6"
@@ -4290,18 +4309,18 @@ function App() {
               className="flex items-center gap-3 text-left cursor-pointer"
             >
               <div className="relative shrink-0">
-                <RefreshCw size={18} className="animate-spin text-white" />
+                <RefreshCw size={18} className="text-white" />
                 <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
                 </span>
               </div>
               <div>
                 <p className="text-[10px] font-black uppercase tracking-widest opacity-80 leading-none mb-0.5">
-                  New update ({lastCheckTime})
+                  Update available
                 </p>
                 <p className="text-xs font-black leading-none">
-                  Refresh to See Changes
+                  Update when ready
                 </p>
               </div>
             </button>
@@ -4310,11 +4329,11 @@ function App() {
 
             <button
               onClick={() => {
-                setUpdateDismissed(true);
+                dismissMerchantUpdate();
 
               }}
               className="p-1 hover:bg-white/10 rounded-full transition-colors shrink-0 cursor-pointer"
-              title="Dismiss list"
+              title="Dismiss update notice"
             >
               <Check size={14} className="text-white" />
             </button>
