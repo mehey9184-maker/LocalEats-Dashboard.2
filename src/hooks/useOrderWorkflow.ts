@@ -1,4 +1,4 @@
-import {isPickupOrder} from "../services/merchantPickupPolicy";
+import {hasKnownOrderFulfillment,isOrderCollection,isOrderDelivery} from "../services/merchantFulfillmentPolicy";
 import React from "react";
 import { toast } from "sonner";
 import { MerchantApi, MerchantApiError } from "../services/MerchantApi";
@@ -51,7 +51,8 @@ export const useOrderWorkflow = ({
     try {
       const current=orders.find(order=>String(order.id)===String(id));
       if(!current)throw new MerchantApiError("Refresh the API orders before changing this order.",409);
-      if(isPickupOrder(current)){
+      if(!hasKnownOrderFulfillment(current))throw new MerchantApiError("Fulfillment type is unavailable. Refresh this order; no action was saved.",409);
+      if(isOrderCollection(current)){
         const action=status==="preparing" ? "accept" : status==="ready" ? "ready" : status==="cancelled" ? "reject" : status==="completed" ? "collect" : null;
         if(!action)throw new MerchantApiError("Unsupported pickup action.",409);
         const order=await MerchantApi.transitionPickupOrder(current as unknown as Record<string,unknown>,action, action==="reject" ? {reason:_message || ""} : {});
@@ -90,7 +91,7 @@ export const useOrderWorkflow = ({
   ) => {
     void _targetRiderPhone;
     try {
-      if(orders.find(order=>String(order.id)===String(id))?.delivery_type!=="delivery")throw new MerchantApiError("Pickup orders cannot enter Rider dispatch. Only explicit delivery orders are eligible.",409);
+      if(!isOrderDelivery(orders.find(order=>String(order.id)===String(id))))throw new MerchantApiError("Rider dispatch is available only for orders with persisted delivery_type=delivery. Refresh this order; no dispatch was attempted.",409);
       if (targetRiderId || targetRiderName) {
         throw new MerchantApiError(
           "Direct rider assignment is disabled until the server can verify the rider and shop pairing.",
