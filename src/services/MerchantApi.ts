@@ -238,6 +238,34 @@ export class MerchantApi {
     } finally { if(!confirmed){menuCache.invalidate(scope);menuProof=null;} }
   }
 
+  static async writeMenuPhoto(shopId:string|number,itemId:string|number,expectedImage:string|null,photo:Blob|null):Promise<Record<string,unknown>> {
+    const uid=auth.currentUser?.uid;
+    const shop=await this.getMerchantShop();
+    if(!uid||auth.currentUser?.uid!==uid||!shop||String(shop.id)!==String(shopId)||shop.approval_status!=="approved"||shop.menu_photos_enabled!==true)throw new MerchantApiError("Secure menu photos are unavailable for this shop.");
+    const headers=await getApiAuthHeaders();
+    if(auth.currentUser?.uid!==uid)throw new MerchantApiError("Your account changed. Refresh the menu.");
+    let encoded:string|null=null;
+    if(photo){
+      if(photo.type!=="image/jpeg"||photo.size===0||photo.size>65536)throw new MerchantApiError("Photo must be a compressed JPEG up to 64 KB.");
+      const bytes=new Uint8Array(await photo.arrayBuffer());let binary="";
+      for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      encoded=btoa(binary);
+    }
+    if(auth.currentUser?.uid!==uid)throw new MerchantApiError("Your account changed. Refresh the menu.");
+    const scope=JSON.stringify([uid,String(shopId)]);
+    menuCache.invalidate(scope);menuProof=null;
+    try{
+      const response=await fetch(`${getApiUrl()}/api/v1/merchant/menu/photo`,{method:"POST",headers,body:JSON.stringify({shop_id:String(shopId),item_id:String(itemId),expected_image_url:expectedImage,photo_base64:encoded})});
+      const data=await readJsonResponse(response);
+      if(auth.currentUser?.uid!==uid)throw new MerchantApiError("Your account changed. Refresh the menu.");
+      if(!response.ok||data.success!==true||!data.item||typeof data.item!=="object")throw new MerchantApiError(typeof data.error==="string"?data.error:"Photo save was not confirmed.",response.status);
+      const [item]=validateMerchantMenu([data.item as Record<string,unknown>],shopId);
+      if(String(item.id)!==String(itemId)||(photo?typeof item.image_url!=="string"||!item.image_url.startsWith("https://"):item.image_url!==null))throw new MerchantApiError("Photo save was not confirmed. Refresh before retrying.");
+      window.dispatchEvent(new Event("merchant-menu-confirmed"));
+      return item;
+    }finally{menuCache.invalidate(scope);menuProof=null;}
+  }
+
   static async getOrders(): Promise<Record<string, unknown>[]> {
     checkReadBackoff("orders");
     const apiUrl = getApiUrl();

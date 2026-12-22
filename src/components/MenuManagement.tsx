@@ -1,4 +1,5 @@
 import {MerchantApi} from "../services/MerchantApi";
+import {prepareMenuPhoto} from "../services/menuPhotoCompression";
 import {menuWritesUnavailable} from "../services/merchantMenuPolicy";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Fuse from "fuse.js";
@@ -221,7 +222,9 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const isUploadingImage=false;
+  const [isUploadingImage,setIsUploadingImage]=useState(false);
+  const [removePhoto,setRemovePhoto]=useState(false);
+  const photoGeneration=React.useRef(0);
 
   // Clean up object URL when component unmounts or image changes
   useEffect(() => {
@@ -232,34 +235,25 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     };
   }, [imagePreview]);
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const validation = validateImageFile(file);
-    if (!validation.isValid) {
-      toast.error(validation.error || "Please select a valid image file.");
-      e.target.value = "";
-      return;
-    }
-
-    if (imagePreview && imagePreview.startsWith("blob:")) {
-      URL.revokeObjectURL(imagePreview);
-    }
-
-    const previewUrl = URL.createObjectURL(file);
-    setImageFile(file);
-    setImagePreview(previewUrl);
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file=e.currentTarget.files?.[0];e.currentTarget.value="";
+    if(!file||!editingItem||isSaving)return;
+    if(findVerifiedShop(editingItem.shop_id)?.menu_photos_enabled!==true)return;
+    const generation=++photoGeneration.current;setIsUploadingImage(true);
+    try{
+      const compressed=await prepareMenuPhoto(file);
+      if(generation!==photoGeneration.current)return;
+      const image=new File([compressed],"menu-photo.jpg",{type:"image/jpeg"});
+      setImageFile(image);setImagePreview(URL.createObjectURL(image));setRemovePhoto(false);
+    }catch(error){if(generation===photoGeneration.current)toast.error(error instanceof Error?error.message:"Photo could not be compressed.");}
+    finally{if(generation===photoGeneration.current)setIsUploadingImage(false);}
   };
 
   const handleRemoveImage = () => {
-    if (imagePreview && imagePreview.startsWith("blob:")) {
-      URL.revokeObjectURL(imagePreview);
-    }
-    setImageFile(null);
-    setImagePreview(null);
+    if(!editingItem||findVerifiedShop(editingItem.shop_id)?.menu_photos_enabled!==true||isSaving)return;
+    ++photoGeneration.current;setIsUploadingImage(false);
+    setImageFile(null);setImagePreview(null);setRemovePhoto(true);
   };
-
 
   // 1. FUSE.JS CLIENT-SIDE SEARCH INDEXING
   const fuseIndex = useMemo(() => {
@@ -324,7 +318,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       if (request === menuRequest.current) { setIsMenuLoading(false); setIsBackgroundSyncing(false); }
     }
   }, [selectedMenuScope,selectedMenuShopId]);
-  React.useLayoutEffect(()=>{menuRequest.current++;setItems([]);},[selectedMenuScope]);
+  React.useLayoutEffect(()=>{menuRequest.current++;setItems([]);++photoGeneration.current;setImageFile(null);setImagePreview(null);setRemovePhoto(false);setIsUploadingImage(false);setEditingItem(null);setActiveMenuSection("list");},[selectedMenuScope]);
   useEffect(() => {
     void fetchMenu();
     const refresh=()=>{if(document.visibilityState==="visible"&&navigator.onLine)void fetchMenu(false);};
@@ -335,6 +329,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   }, [fetchMenu]);
 
   const handleAdd = () => {
+    ++photoGeneration.current;setIsUploadingImage(false);setRemovePhoto(false);
     if(!editableShop){toast.error("Menu editing is unavailable for this shop.");return;}
     newMenuId.current=crypto.randomUUID();
     if (imagePreview && imagePreview.startsWith("blob:")) {
@@ -361,6 +356,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   };
 
   const handleEdit = (item: MenuItem) => {
+    ++photoGeneration.current;setIsUploadingImage(false);setRemovePhoto(false);
     if(menuWritesUnavailable(findVerifiedShop(item.shop_id))){toast.error("Menu editing is unavailable for this shop.");return;}
     if (imagePreview && imagePreview.startsWith("blob:")) {
       URL.revokeObjectURL(imagePreview);
@@ -396,7 +392,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if(menuWriteInFlight.current)return;
+    if(menuWriteInFlight.current||isUploadingImage)return;
     const shop=findVerifiedShop(formData.shop_id || editingItem?.shop_id || editableShop?.id);
     if(!shop||menuWritesUnavailable(shop)||(editingItem&&String(editingItem.shop_id)!==String(shop.id))){toast.error("Menu editing is unavailable for this shop.");return;}
     const price=Number(formData.price);
@@ -409,8 +405,13 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     try{
       const changes={name:formData.name.trim(),price:Math.round(price*100)/100,category:formData.category.trim(),description,is_available:editingItem?editingItem.is_available:true};
       const expected=editingItem?{name:editingItem.name,price:editingItem.price,category:editingItem.category??null,description:editingItem.description??null,is_available:editingItem.is_available}:undefined;
-      await MerchantApi.writeMenuItem(shop.id,itemId,editingItem?"update":"create",changes,expected);
-      toast.success(editingItem?"Item updated":"Item added");setImageFile(null);setImagePreview(null);newMenuId.current=null;setActiveMenuSection("list");void fetchMenu(false);
+      const textChanged=!editingItem||Object.entries(changes).some(([key,value])=>(expected as Record<string,unknown>)?.[key]!==value);
+      const saved=textChanged?await MerchantApi.writeMenuItem(shop.id,itemId,editingItem?"update":"create",changes,expected):editingItem;
+      if(editingItem&&(imageFile||removePhoto)){
+        try{await MerchantApi.writeMenuPhoto(shop.id,itemId,editingItem.image_url??null,removePhoto?null:imageFile);}
+        catch(error){setEditingItem(saved as unknown as MenuItem);toast.error(textChanged?"Menu details saved, but photo was not confirmed. Refresh the menu before retrying.":"Photo was not confirmed. Refresh the menu before retrying.");void fetchMenu(false);return;}
+      }
+      toast.success(editingItem?"Item updated":"Item added");setImageFile(null);setImagePreview(null);setRemovePhoto(false);newMenuId.current=null;setActiveMenuSection("list");void fetchMenu(false);
     }catch(error){toast.error(error instanceof Error?error.message:"Menu save was not confirmed. Refresh before retrying.");}
     finally{menuWriteInFlight.current=false;setIsSaving(false);}
   };
@@ -903,7 +904,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
             {/* Photo Upload with Cloudinary direct integration */}
             <div>
               <label className="block text-sm font-bold text-on-surface mb-1.5">
-                Item Photo (Cloudinary)
+                Item Photo
               </label>
               <div className="flex flex-col sm:flex-row items-start gap-4">
                 <div className="relative w-32 h-32 rounded-2xl bg-surface-container-high border-2 border-dashed border-outline-variant/30 flex items-center justify-center overflow-hidden shrink-0">
@@ -917,7 +918,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                       <button
                         type="button"
                         onClick={handleRemoveImage}
-                        disabled
+                        disabled={!editingItem||findVerifiedShop(editingItem.shop_id)?.menu_photos_enabled!==true||isSaving||isUploadingImage}
                         className="absolute top-1.5 right-1.5 p-1 bg-black/60 hover:bg-black/80 text-white rounded-full transition-all cursor-pointer shadow-md"
                         title="Remove photo"
                       >
@@ -938,14 +939,14 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                     <span>{imagePreview ? "Change Photo" : "Upload Photo"}</span>
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      accept="image/jpeg,image/png,image/webp"
                       onChange={handleImageChange}
-                      disabled
+                      disabled={!editingItem||findVerifiedShop(editingItem.shop_id)?.menu_photos_enabled!==true||isSaving||isUploadingImage}
                       className="hidden"
                     />
                   </label>
                   <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                    Photo changes are unavailable until secure compressed uploads are supported.
+                    {!editingItem ? "Save the new item first, then add a photo." : findVerifiedShop(editingItem.shop_id)?.menu_photos_enabled!==true ? "Photo changes are unavailable until secure compressed uploads are activated." : isUploadingImage ? "Compressing photo…" : "JPEG, PNG or WebP. Photos are compressed to 64 KB before saving."}
                   </p>
                   {imageFile && (
                     <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
@@ -1016,14 +1017,14 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
              <button
                 type="button"
                 onClick={() => setActiveMenuSection("list")}
-                disabled={isSaving}
+                disabled={isSaving||isUploadingImage}
                 className="px-6 py-2.5 bg-surface-container-high text-on-surface font-bold text-sm rounded-xl hover:bg-surface-container-highest cursor-pointer disabled:opacity-50"
              >
                 Cancel
              </button>
              <button
                 type="submit"
-                disabled={isSaving}
+                disabled={isSaving||isUploadingImage}
                 className="px-6 py-2.5 bg-primary text-on-primary font-bold text-sm rounded-xl hover:bg-primary/90 cursor-pointer disabled:opacity-70 flex items-center gap-2"
              >
                 {isSaving ? (
