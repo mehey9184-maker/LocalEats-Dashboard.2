@@ -4762,7 +4762,7 @@ Notes: "${order.notes || "None"}"
                       <div className="border-b border-dashed border-stone-400 my-2"></div>
                       <p className="m-1">Order #LE-{printingOrder.id}</p>
                       <p className="m-1 text-[10px] text-stone-500 m-1 font-medium">{new Date(printingOrder.created_at).toLocaleString()}</p>
-                      <p className="m-1 uppercase font-extrabold text-[10px] bg-stone-200 rounded px-1.5 py-0.5 inline-block mt-1">Fulfillment: {!isOrderDelivery(printingOrder) ? "Collection" : "Delivery"}</p>
+                      <p className="m-1 uppercase font-extrabold text-[10px] bg-stone-200 rounded px-1.5 py-0.5 inline-block mt-1">Fulfillment: {orderFulfillmentLabel(printingOrder)}</p>
                     </div>
 
                     <div className="space-y-2 my-4">
