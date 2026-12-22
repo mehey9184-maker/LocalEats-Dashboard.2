@@ -39,6 +39,7 @@ export async function tryMerchantPickupPush(
     const results=await Promise.allSettled(tokens.map(t=>budget.run(()=>sender(t,order.id))));
     const accepted=results.filter(r=>r.status==="fulfilled").length;
     // No order IDs, tokens or customer PII in provider diagnostics.
+    console.info(`[pickup-push] Merchant provider result attempted=${tokens.length} accepted=${accepted}`);
     if(accepted<tokens.length) console.warn("[pickup-push] Some merchant FCM attempts were not accepted.");
     return {attempted:tokens.length,accepted};
   }catch{
