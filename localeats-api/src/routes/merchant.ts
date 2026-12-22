@@ -36,7 +36,7 @@ const writePhoto=createMenuPhotoWriter({
 });
 router.post("/menu/photo",authenticateFirebase,async(req:AuthenticatedRequest,res:Response):Promise<void>=>{
  if(process.env.MERCHANT_MENU_WRITES_ENABLED!=="true"||!process.env.MERCHANT_MENU_PHOTO_SHOP_ID||req.body?.shop_id!==process.env.MERCHANT_MENU_PHOTO_SHOP_ID){res.status(503).json({success:false,code:"MENU_PHOTOS_DISABLED",error:"Secure menu photos are not activated yet."});return;}
- const result=await writePhoto(req.authUser,req.body);res.status(result.status).json(result.body);
+ const result=await writePhoto(req.authUser,req.body);console.info("[menu-photo] result",result.status,result.body.code??"saved");res.status(result.status).json(result.body);
 });
 
 router.post("/menu/item",authenticateFirebase,async(req:AuthenticatedRequest,res:Response):Promise<void>=>{

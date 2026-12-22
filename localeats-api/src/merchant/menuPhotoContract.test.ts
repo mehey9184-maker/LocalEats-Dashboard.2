@@ -28,3 +28,10 @@ test('oversize dimensions and malformed entropy cannot store a fake JPEG',async(
  assert.equal((await f.save({uid:'owner'},{...input,photo_base64:wide})).status,400);
  assert.deepEqual(f.calls,[]);
 });
+test('browser canvas JPEGs with a bounded ICC APP2 segment are safely re-encoded',async()=>{
+ const raw=Buffer.from(photo,'base64');const icc=Buffer.from('ICC_PROFILE\0\x01\x01','binary');
+ const segment=Buffer.concat([Buffer.from([0xff,0xe2,0,icc.length+2]),icc]);
+ const tagged=Buffer.concat([raw.subarray(0,2),segment,raw.subarray(2)]).toString('base64');
+ const f=fixture();const result=await f.save({uid:'owner'},{...input,photo_base64:tagged});
+ assert.equal(result.status,200);assert.deepEqual(f.calls,['lookup','upload','commit']);
+});

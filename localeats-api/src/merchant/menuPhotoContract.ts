@@ -21,7 +21,7 @@ const knownPath=(url:string|null,shop:string,item:string)=>{
  }catch{return null}
 };
 // Bounded JPEG marker parsing; client strips metadata by re-encoding. Reject
-// metadata-bearing APP1–APP15 and comments, non-JPEG, malformed dimensions,
+// metadata-bearing APP1 and APP3–APP15 and comments; admit only bounded ICC APP2, non-JPEG, malformed dimensions,
 // oversized payload, SVG and arbitrary URLs before storage is contacted.
 export function parseMenuPhoto(input:unknown):Buffer|null{
  if(typeof input!=='string'||!input.length||input.length>4*Math.ceil(MENU_PHOTO_MAX_BYTES/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(input))return null;
@@ -32,10 +32,11 @@ export function parseMenuPhoto(input:unknown):Buffer|null{
   if(data[offset++]!==255)return null;
   while(data[offset]===255)offset++;
   const marker=data[offset++];
-  if(marker===0xfe||(marker>=0xe1&&marker<=0xef))return null;
+  if(marker===0xfe||(marker>=0xe1&&marker<=0xef&&marker!==0xe2))return null;
   if(marker===0xda)return frame?data:null;
   if(marker===0xd8||marker===0xd9||marker===0x00||(marker>=0xd0&&marker<=0xd7))return null;
   const length=data.readUInt16BE(offset); if(length<2||offset+length>data.length-2)return null;
+  if(marker===0xe2&&(length<16||data.subarray(offset+2,offset+14).toString("latin1")!=="ICC_PROFILE\0"))return null;
   if(marker===0xc0||marker===0xc2){
    if(frame||length<11||data[offset+2]!==8)return null;
    const h=data.readUInt16BE(offset+3),w=data.readUInt16BE(offset+5);
