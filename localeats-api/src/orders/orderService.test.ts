@@ -319,6 +319,10 @@ test("merchant order mutations require verified ownership, approval and non-arch
     (error:unknown) => error instanceof OrderContractError && error.status===403 && error.code==="FORBIDDEN");
   assert.throws(() => assertMerchantShopCanMutateOrders({...approved,archived_at:undefined},"merchant-1","shop-1"),
     (error:unknown) => error instanceof OrderContractError && error.status===503 && error.code==="SHOP_AUTHORITY_UNAVAILABLE");
+  assert.throws(() => assertMerchantShopCanMutateOrders({...approved,approval_status:undefined},"merchant-1","shop-1"),
+    (error:unknown) => error instanceof OrderContractError && error.status===503 && error.code==="SHOP_AUTHORITY_UNAVAILABLE");
+  assert.throws(() => assertMerchantShopCanMutateOrders({...approved,id:"other-shop"},"merchant-1","shop-1"),
+    (error:unknown) => error instanceof OrderContractError && error.status===403 && error.code==="FORBIDDEN");
 });
 
 test("legacy order lifecycle requires an explicit persisted delivery type", () => {
