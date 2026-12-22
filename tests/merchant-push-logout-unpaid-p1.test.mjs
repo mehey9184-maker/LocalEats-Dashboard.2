@@ -31,7 +31,7 @@ test("Ready but unpaid is not presented as a paid sale or completed handover",()
 
 test("pickup chat is not misrepresented as working while secure order chat is unavailable",()=>{
  const orders=readFileSync(new URL("../src/components/OrdersManagement.tsx",import.meta.url),"utf8");
- assert.match(orders,/disabled=\{isPickupOrder\(order\)\}/);
+ assert.match(orders,/disabled=\{!isOrderDelivery\(order\)\}/);
  assert.match(orders,/Pickup chat is not yet connected/);
  assert.match(orders,/chatOrderId === order.id && !isPickupOrder\(order\)/);
 });
