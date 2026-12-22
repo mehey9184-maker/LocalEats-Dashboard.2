@@ -4,7 +4,7 @@ import {calculateDistanceKm} from "../orders/orderContract.js";
 
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
 
-const PUBLIC_SHOP_FIELDS = "effective_is_active,availability_revision,availability_override_until,id,name,description,location,category,logo_url,rating,opening_time,closing_time,is_active,latitude,longitude,lat,lng,story";
+const PUBLIC_SHOP_FIELDS = "effective_is_active,availability_revision,availability_override_until,id,name,description,location,category,logo_url,rating,opening_time,closing_time,is_active,latitude,longitude,lat,lng,story,menu_revision";
 const PUBLIC_MENU_FIELDS = "id,shop_id,name,price,description,image_url,category,is_available,popularity_score,customizations,created_at";
 
 type CatalogRow = Record<string, unknown>;

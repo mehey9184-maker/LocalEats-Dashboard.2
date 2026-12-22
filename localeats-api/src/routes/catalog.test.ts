@@ -85,7 +85,7 @@ async function runWithServer(app: express.Express, fn: (baseUrl: string) => Prom
 
 test("Catalog Router - List query requirements (behaviors 1, 2, 3, 4, 5, 6, 7, 15, 16, 17, 19, 20)", async () => {
   const { app, fakeDb } = createTestApp();
-  fakeDb.mockShopData = [{ id: "1", name: "Shop 1", is_active: false }];
+  fakeDb.mockShopData = [{ id: "1", name: "Shop 1", is_active: false, menu_revision: 3 }];
 
   await runWithServer(app, async (baseUrl) => {
     const res = await fetch(`${baseUrl}/api/v1/catalog/shops`);
@@ -108,6 +108,8 @@ test("Catalog Router - List query requirements (behaviors 1, 2, 3, 4, 5, 6, 7, 1
     assert.ok(selectCall, "Must use select()");
     const fields = selectCall.args[0] as string;
     assert.ok(fields !== "*", "Must not use *");
+    assert.ok(fields.split(",").includes("menu_revision"),"Public listing includes only the shop menu revision, without a separate version request");
+    assert.equal(body.shops[0].menu_revision,3);
     assert.ok(!fields.includes("owner_id"), "Must exclude owner_id");
     assert.ok(!fields.includes("approval_reason"), "Must exclude approval_reason");
 
