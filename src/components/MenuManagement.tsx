@@ -409,7 +409,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       const saved=textChanged?await MerchantApi.writeMenuItem(shop.id,itemId,editingItem?"update":"create",changes,expected):editingItem;
       if(editingItem&&(imageFile||removePhoto)){
         try{await MerchantApi.writeMenuPhoto(shop.id,itemId,editingItem.image_url??null,removePhoto?null:imageFile);}
-        catch(error){setEditingItem(saved as unknown as MenuItem);toast.error(textChanged?"Menu details saved, but photo was not confirmed. Refresh the menu before retrying.":"Photo was not confirmed. Refresh the menu before retrying.");void fetchMenu(false);return;}
+        catch(error){setEditingItem(saved as unknown as MenuItem);toast.error((textChanged?"Menu details saved. ":"")+(error instanceof Error?error.message:"Photo was not confirmed. Refresh the menu before retrying."));void fetchMenu(false);return;}
       }
       toast.success(editingItem?"Item updated":"Item added");setImageFile(null);setImagePreview(null);setRemovePhoto(false);newMenuId.current=null;setActiveMenuSection("list");void fetchMenu(false);
     }catch(error){toast.error(error instanceof Error?error.message:"Menu save was not confirmed. Refresh before retrying.");}
@@ -607,7 +607,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
   return (
     <div className="w-full space-y-6">
-      <p className="text-xs text-on-surface-variant" role="status">{editableShop?"Edit names, prices, descriptions, categories and availability. Photo, stock and dietary editing are not yet available.":"Menu is read-only until secure menu editing is enabled for your shop."}</p>
+      <p className="text-xs text-on-surface-variant" role="status">{editableShop?(editableShop.menu_photos_enabled===true?"Edit names, prices, descriptions, categories, availability and compressed photos. Stock and dietary editing are not yet available.":"Edit names, prices, descriptions, categories and availability. Photo, stock and dietary editing are not yet available."):"Menu is read-only until secure menu editing is enabled for your shop."}</p>
       {menuError && <p role="alert" className="text-sm text-red-600">{menuError}</p>}
       {/* Background Revalidating Indicator */}
       {isBackgroundSyncing && (
