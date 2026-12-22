@@ -1,6 +1,7 @@
 import {createMerchantPickupRecovery} from "./merchantPickupRecovery";
 import {validateMerchantMenu} from "./merchantMenuPolicy";
 import {createMenuReadCache} from "./menuReadCache";
+import {createReadBackoff} from "./readBackoff";
 import {auth} from "../lib/firebase";
 import {isPickupOrder,mapApiOrder,requireOwnedShop,pickupCommand,pickupMutationsDisabled,pickupOrderingEnabled,type PickupAction} from "./merchantPickupPolicy";
 import { getApiAuthHeaders } from "../lib/apiAuth";
@@ -98,6 +99,10 @@ const pickupRecovery=createMerchantPickupRecovery({
   return {status:response.status,data:await readJsonResponse(response)};
  },
 });
+
+const merchantReadBackoff=createReadBackoff();
+function checkReadBackoff(scope:string){if(merchantReadBackoff.remaining(scope)>0)throw new MerchantApiError("Too many requests. Please try again later.",429);}
+function observeReadBackoff(scope:string,response:Response){merchantReadBackoff.observe(scope,response.status,response.headers?.get("Retry-After")??null);}
 
 export class MerchantApi {
   /** Revoke only this authenticated merchant's device. Never delete another shop's token. */
@@ -198,7 +203,9 @@ export class MerchantApi {
     const scope=JSON.stringify([uid,String(shopId)]);
     if(force)menuCache.invalidate(scope);
     const rows=await menuCache.read(scope,async()=>{
+      checkReadBackoff("catalog");
       const response=await fetch(`${getApiUrl()}/api/v1/catalog/shops/${encodeURIComponent(String(shop.id))}/menu`,{headers:await getApiAuthHeaders()});
+      observeReadBackoff("catalog",response);
       const data=await readJsonResponse(response);
       if(!response.ok||data.success!==true||!Array.isArray(data.menu_items))throw new MerchantApiError("Unable to load the authoritative shop menu.",response.status);
       if(auth.currentUser?.uid!==uid||generation!==proofGeneration)throw new MerchantApiError("Your session changed. Refresh the menu.");
@@ -232,6 +239,7 @@ export class MerchantApi {
   }
 
   static async getOrders(): Promise<Record<string, unknown>[]> {
+    checkReadBackoff("orders");
     const apiUrl = getApiUrl();
     const headers = await getApiAuthHeaders();
     let response: Response;
@@ -240,6 +248,7 @@ export class MerchantApi {
     } catch {
       throw new MerchantApiError("Unable to reach the LocalEats order service.");
     }
+    observeReadBackoff("orders",response);
     const data = await readJsonResponse(response);
     if (!response.ok) {
       throw new MerchantApiError(
@@ -318,6 +327,7 @@ export class MerchantApi {
   }
 
   private static async fetchMerchantShop():Promise<VerifiedMerchantShop|null>{
+    checkReadBackoff("shop");
     const apiUrl = getApiUrl();
 
     const headers = await getApiAuthHeaders();
@@ -332,6 +342,7 @@ export class MerchantApi {
       throw new MerchantApiError("Unable to reach the LocalEats merchant service.");
     }
 
+    observeReadBackoff("shop",response);
     const data = await readJsonResponse(response);
     if (response.status === 404) {
       if (data.error === "Merchant shop not mapped") {
