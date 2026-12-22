@@ -3,7 +3,14 @@ import { Router, Response } from "express";
 import { AuthenticatedRequest, authenticateFirebase } from "../middleware/authenticateFirebase.js";
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
 
+import {createMenuWriter} from "../merchant/menuContract.js";
 const router = Router();
+const writeMenu=createMenuWriter(args=>supabaseAdmin.rpc("merchant_write_menu_item",args));
+router.post("/menu/item",authenticateFirebase,async(req:AuthenticatedRequest,res:Response):Promise<void>=>{
+ if(process.env.MERCHANT_MENU_WRITES_ENABLED!=="true"){res.status(503).json({success:false,code:"MENU_WRITES_DISABLED",error:"Menu editing is not activated yet."});return;}
+ const result=await writeMenu(req.authUser,req.body);res.status(result.status).json(result.body);
+});
+
 router.patch("/shop/availability", authenticateFirebase, async (req:AuthenticatedRequest,res:Response):Promise<void>=>{
  if(process.env.MERCHANT_AVAILABILITY_WRITES_ENABLED!=="true") {res.status(503).json({success:false,code:"AVAILABILITY_WRITES_DISABLED",error:"Availability updates are not activated yet."});return;}
  const body=req.body;
@@ -79,7 +86,7 @@ router.get("/shop", authenticateFirebase, async (req: AuthenticatedRequest, res:
 
     res.status(200).json({
       success: true,
-      shop: effectiveShop(shops[0]),
+      shop: {...effectiveShop(shops[0]),menu_editing_enabled:process.env.MERCHANT_MENU_WRITES_ENABLED==="true"&&shops[0].approval_status==="approved"},
     });
   } catch (err) {
     console.error("Error fetching merchant shop:", err);
