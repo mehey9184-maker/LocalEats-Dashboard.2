@@ -342,9 +342,31 @@ export interface MutableOrderRecord extends StoredOrder {
   owner_id?: string;
 }
 
+export const assertMerchantShopCanMutateOrders = (
+  shop: unknown,
+  uid: string,
+  expectedShopId: string | number,
+): void => {
+  if (!shop || typeof shop !== "object" || Array.isArray(shop)) {
+    throw new OrderContractError(503, "SHOP_AUTHORITY_UNAVAILABLE", "Shop authority could not be verified.");
+  }
+  const candidate = shop as Record<string, unknown>;
+  if (!uid || candidate.id == null || String(candidate.id) !== String(expectedShopId) || candidate.owner_id !== uid) {
+    throw new OrderContractError(403, "FORBIDDEN", "This order does not belong to your verified shop.");
+  }
+  if (typeof candidate.approval_status !== "string" || !Object.hasOwn(candidate, "archived_at")) {
+    throw new OrderContractError(503, "SHOP_AUTHORITY_UNAVAILABLE", "Shop approval and archive status could not be verified.");
+  }
+  if (candidate.approval_status !== "approved" || candidate.archived_at !== null) {
+    throw new OrderContractError(403, "SHOP_NOT_APPROVED", "This shop is not approved and active for merchant order actions.");
+  }
+};
+
 export const lifecycleStateFromOrder = (order: StoredOrder): OrderLifecycleState => {
   const invalid = (): never => { throw new OrderContractError(409, "INVALID_ORDER_TRANSITION", "Invalid or terminal order state."); };
-  if (order.delivery_type != null && order.delivery_type !== "delivery" && order.delivery_type !== "collection") return invalid();
+  // The legacy order lifecycle is delivery-only. Pickup has its own command contract;
+  // missing or unknown fulfillment must never fall through to Rider/delivery actions.
+  if (order.delivery_type !== "delivery") return invalid();
   const status = order.status;
   const delivery = order.delivery_status;
   if (typeof status === "string" && ["pending", "preparing", "ready_for_pickup"].includes(status) && delivery === "none" && order.rider_id === null) {
