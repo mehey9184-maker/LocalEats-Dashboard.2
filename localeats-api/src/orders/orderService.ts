@@ -354,7 +354,8 @@ export const assertMerchantShopCanMutateOrders = (
   if (!uid || candidate.id == null || String(candidate.id) !== String(expectedShopId) || candidate.owner_id !== uid) {
     throw new OrderContractError(403, "FORBIDDEN", "This order does not belong to your verified shop.");
   }
-  if (typeof candidate.approval_status !== "string" || !Object.hasOwn(candidate, "archived_at")) {
+  if (typeof candidate.approval_status !== "string" || !Object.hasOwn(candidate, "archived_at") ||
+      (candidate.archived_at !== null && typeof candidate.archived_at !== "string")) {
     throw new OrderContractError(503, "SHOP_AUTHORITY_UNAVAILABLE", "Shop approval and archive status could not be verified.");
   }
   if (candidate.approval_status !== "approved" || candidate.archived_at !== null) {
