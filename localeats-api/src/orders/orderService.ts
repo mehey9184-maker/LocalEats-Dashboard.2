@@ -373,12 +373,12 @@ export const lifecycleStateFromOrder = (order: StoredOrder): OrderLifecycleState
   if (typeof status === "string" && ["pending", "preparing", "ready_for_pickup"].includes(status) && delivery === "none" && order.rider_id === null) {
     return status as OrderLifecycleState;
   }
-  if (status === "ready_for_pickup" && order.delivery_type !== "collection") {
+  if (status === "ready_for_pickup") {
     if (delivery === "finding_rider" && order.rider_id === null) return "finding_rider";
     if (typeof delivery === "string" && ["rider_assigned", "picked_up", "delivering"].includes(delivery) &&
         typeof order.rider_id === "string" && order.rider_id.trim().length > 0) return delivery as OrderLifecycleState;
   }
-  if (status === "delivered" && delivery === "delivered" && order.delivery_type !== "collection" &&
+  if (status === "delivered" && delivery === "delivered" &&
       typeof order.rider_id === "string" && order.rider_id.trim().length > 0) return "delivered";
   return invalid();
 };
