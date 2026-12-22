@@ -1214,7 +1214,7 @@ function App() {
       else unsubscribe=fn;
     });
     const fromWorker=(event:MessageEvent)=>{
-      if(event.data?.type==="merchant-pickup-order-push")void fetchOrders();
+      if(event.data?.type==="merchant-pickup-order-push"){setActiveTab("orders");void fetchOrders();}
     };
     navigator.serviceWorker?.addEventListener("message",fromWorker);
     return()=>{

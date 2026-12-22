@@ -3,7 +3,8 @@
  */
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const destination = new URL('/',self.location.origin).href;
+  const destination = new URL('/',self.location.origin);
+  if(event.notification.data?.type==='pickup_new_order')destination.searchParams.set('tab','orders');
   event.waitUntil((async()=>{
     const tabs=await clients.matchAll({type:'window',includeUncontrolled:true});
     const existing=tabs.find(tab=>new URL(tab.url).origin===self.location.origin);
@@ -12,7 +13,7 @@ self.addEventListener('notificationclick', event => {
       if(event.notification.data?.type==='pickup_new_order') existing.postMessage({type:'merchant-pickup-order-push'});
       return;
     }
-    await clients.openWindow(destination);
+    await clients.openWindow(destination.href);
   })());
 });
 
@@ -51,7 +52,8 @@ async function showMerchantNotification(payload){
   }
   if(payload.data?.type!=='pickup_new_order')return;
   return self.registration.showNotification('New pickup order received',{
-    body:'Open your LocalEats dashboard to check and accept the order.',
+    body:'A customer is waiting for your pickup confirmation. Tap to open Orders.',
+    timestamp:Date.now(),
     icon:'/logo.png',badge:'/logo.png',
     tag:'localeats-new-order-'+String(payload.data.event_id||payload.data.order_id).slice(0,80),renotify:false,
     data:{type:'pickup_new_order'},

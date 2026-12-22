@@ -182,6 +182,21 @@ export class MerchantApi {
     return validateMerchantMenu(data.menu_items, shop.id);
   }
 
+  static async writeMenuItem(shopId:string|number,itemId:string|number,operation:"create"|"update",changes:Record<string,unknown>,expected?:Record<string,unknown>):Promise<Record<string,unknown>> {
+    const uid=auth.currentUser?.uid;
+    const shop=await this.getMerchantShop();
+    if(!uid||auth.currentUser?.uid!==uid||!shop||String(shop.id)!==String(shopId)||shop.approval_status!=="approved"||shop.menu_editing_enabled!==true)throw new MerchantApiError("Menu editing is unavailable for this shop.");
+    const headers=await getApiAuthHeaders();
+    if(auth.currentUser?.uid!==uid)throw new MerchantApiError("Your account changed. Refresh the menu.");
+    const response=await fetch(`${getApiUrl()}/api/v1/merchant/menu/item`,{method:"POST",headers,body:JSON.stringify({shop_id:String(shopId),item_id:String(itemId),operation,changes,expected})});
+    const data=await readJsonResponse(response);
+    if(auth.currentUser?.uid!==uid)throw new MerchantApiError("Your account changed. Refresh the menu.");
+    if(!response.ok||data.success!==true||!data.item||typeof data.item!=="object")throw new MerchantApiError(typeof data.error==="string"?data.error:"Menu save was not confirmed.",response.status);
+    const [item]=validateMerchantMenu([data.item as Record<string,unknown>],shopId);
+    if(String(item.id)!==String(itemId)||Object.entries(changes).some(([key,value])=>item[key]!==value))throw new MerchantApiError("Menu save was not confirmed. Refresh before retrying.");
+    return item;
+  }
+
   static async getOrders(): Promise<Record<string, unknown>[]> {
     const apiUrl = getApiUrl();
     const headers = await getApiAuthHeaders();
