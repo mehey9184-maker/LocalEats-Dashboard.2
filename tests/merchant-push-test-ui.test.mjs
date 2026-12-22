@@ -62,12 +62,12 @@ test("browser-only Windows check is separate from Firebase transport",()=>{
  assert.match(local,/No order or payment was created/);
 });
 
-test("background FCM message returns display promises and references an available logo",()=>{
- const bg=sw.slice(sw.indexOf("messaging.onBackgroundMessage"));
+test("push event returns display promises and references an available logo",()=>{
+ const bg=sw.slice(sw.indexOf("self.addEventListener('push'"));
  const displays=bg.match(/return self\.registration\.showNotification\(/g)||[];
  assert.equal(displays.length,2);
  assert.match(bg,/icon:'\/logo\.png',badge:'\/logo\.png'/);
  assert.doesNotMatch(bg,/\/icon-192\.png/);
- assert.match(bg,/if\(payload\.notification\)return/);
+ assert.match(bg,/payload\.notification\)return/);
  assert.match(bg,/payload\.data\?\.type!=='pickup_new_order'/);
 });
