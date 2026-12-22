@@ -3733,6 +3733,7 @@ Notes: "${order.notes || "None"}"
                             <div className="mt-4 pt-4 border-t-2 border-dashed border-outline-variant/20 flex flex-col items-stretch gap-4">
                               <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
                               <button
+                                disabled={!isOrderDelivery(order)}
                                 onClick={(e) => {
                                   setPreparingOrderId(order.id);
                                   const card = e.currentTarget.closest(".order-card");
@@ -3961,6 +3962,7 @@ Notes: "${order.notes || "None"}"
                         <div className="mt-4 pt-4 border-t-2 border-dashed border-outline-variant/20 flex flex-col items-stretch gap-4">
                           <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
                           {isPickupOrder(order) ? <PickupOrderActions order={order}/> : <button
+                            disabled={!isOrderDelivery(order)}
                             onClick={() => onUpdateStatus(order.id, "completed")}
                             className="w-full mt-4 py-5 bg-blue-600 text-white text-lg md:text-xl font-black uppercase tracking-widest rounded-2xl shadow-xl hover:bg-blue-500 active:scale-95 transition-all cursor-pointer text-center block"
                           >
@@ -4936,6 +4938,7 @@ Notes: "${order.notes || "None"}"
                       Cancel
                     </button>
                     <button
+                      disabled={!isOrderDelivery(orderToAccept)}
                       onClick={() => {
                         // Save kitchen notes locally
                         if (orderNotes.trim()) {
