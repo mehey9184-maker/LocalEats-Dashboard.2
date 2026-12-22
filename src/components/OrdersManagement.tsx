@@ -54,6 +54,7 @@ import {
   Timer,
   Edit2,
   Settings,
+  HelpCircle,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -109,6 +110,7 @@ export interface OrdersManagementProps {
   onDeleteAllOrders: () => void;
   loading: boolean;
   onRefresh: () => void;
+  onOpenHelp?: () => void;
   kitchenMode: boolean;
   setKitchenMode: (val: boolean) => void;
   soundAlerts: boolean;
@@ -304,6 +306,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   onDeleteAllOrders,
   loading,
   onRefresh,
+  onOpenHelp,
   kitchenMode,
   setKitchenMode,
   soundAlerts,
@@ -419,7 +422,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   };
 
   const renderRiderStatusBadge = (order: Order) => {
-    if (isPickupOrder(order)) return <PickupOrderActions order={order}/>;
+    if (isPickupOrder(order)) return null;
     if (!isOrderDelivery(order)) {
       return (
         <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 text-[8px] font-extrabold uppercase">
@@ -526,7 +529,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
     }
 
     // Auto rush order tag
-    const notesLower = (order.notes || "").toLowerCase();
+    const notesLower = (order.notes || "").toLowerCase().replace(/\bno rush\b|\bnot urgent\b/g, "");
     if (notesLower.includes("urgent") || notesLower.includes("fast") || notesLower.includes("asap") || notesLower.includes("rush") || notesLower.includes("quick")) {
       autoTags.push("Rush");
     }
@@ -2730,6 +2733,7 @@ Notes: "${order.notes || "None"}"
         onViewModeChange={setViewMode}
         renderRealOrder={renderOrderCard}
         onRefresh={onRefresh}
+        onOpenHelp={onOpenHelp}
         onExportCSV={exportToCSV}
         onExportJSON={exportToJSON}
         soundAlerts={soundAlerts}
@@ -2751,21 +2755,24 @@ Notes: "${order.notes || "None"}"
       <p role="status" className="text-xs text-on-surface-variant rounded-lg bg-surface-container-low/50 px-3 py-2">{pickupOrderingEnabled() ? "Pickup actions are API-authorized. Confirm actual payment before food handover and Collected. Historical delivery records remain available." : "Pickup order, payment and collection changes are disabled pending separately approved database activation. Existing management and historical delivery records remain available."}</p>
       <section className="flex flex-col gap-2 md:gap-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="max-w-2xl space-y-0.5">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="max-w-2xl space-y-0.5 flex-1 min-w-0">
             <h2 className="font-headline text-xl md:text-2xl font-bold text-on-surface tracking-tight">
               Orders Management
             </h2>
             <p className="text-xs text-on-surface-variant font-medium">Current orders first. Extra tools are tucked away.</p>
+            </div>
+            {onOpenHelp && <button type="button" onClick={onOpenHelp} aria-label="Help & Tips" title="Help & Tips" className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full bg-surface-container-low text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><HelpCircle size={20} aria-hidden="true"/></button>}
           </div>
           
           <div className="hidden md:flex items-center gap-2 shrink-0 relative">
             <button type="button" onClick={onRefresh}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-full text-xs font-bold shadow-sm">
+              className="inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-full text-xs font-bold shadow-sm">
               <RefreshCw size={15} aria-hidden="true"/> Refresh
             </button>
             <button type="button" onClick={() => setShowDesktopActions(value => !value)}
               aria-expanded={showDesktopActions} aria-controls="merchant-orders-more-tools"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-surface-container-low text-on-surface rounded-full text-xs font-bold">
+              className="inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-surface-container-low text-on-surface rounded-full text-xs font-bold">
               <SlidersHorizontal size={15} aria-hidden="true"/> More tools
             </button>
             {showDesktopActions && (
@@ -2792,7 +2799,7 @@ Notes: "${order.notes || "None"}"
             <button
               onClick={() => setViewMode("active")}
               className={cn(
-                "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
+                "min-h-11 px-4 py-1.5 rounded-full text-xs font-bold transition-all",
                 viewMode === "active"
                   ? "bg-surface-container-lowest shadow-sm text-primary"
                   : "text-on-secondary-container hover:bg-surface-container-high",
@@ -2803,7 +2810,7 @@ Notes: "${order.notes || "None"}"
             <button
               onClick={() => setViewMode("history")}
               className={cn(
-                "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
+                "min-h-11 px-4 py-1.5 rounded-full text-xs font-bold transition-all",
                 viewMode === "history"
                   ? "bg-surface-container-lowest shadow-sm text-primary"
                   : "text-on-secondary-container hover:bg-surface-container-high",
@@ -2818,7 +2825,7 @@ Notes: "${order.notes || "None"}"
           <button
             onClick={() => setKitchenMode(!kitchenMode)}
             className={cn(
-              "hidden md:flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all border-2 ml-auto",
+              "hidden md:flex min-h-11 items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all border-2 ml-auto",
               kitchenMode
                 ? "bg-primary text-on-primary border-primary"
                 : "bg-surface-container-low text-on-surface-variant border-transparent hover:border-primary/20",
@@ -2837,7 +2844,7 @@ Notes: "${order.notes || "None"}"
                 <button
                   onClick={() => setViewMode("active")}
                   className={cn(
-                    "flex-1 py-2 text-center rounded-full text-xs font-black transition-all",
+                    "flex-1 min-h-11 py-2 text-center rounded-full text-xs font-black transition-all",
                     viewMode === "active"
                       ? "bg-white dark:bg-zinc-800 shadow-sm text-primary"
                       : "text-on-surface-variant/70 hover:text-on-surface",
@@ -2848,7 +2855,7 @@ Notes: "${order.notes || "None"}"
                 <button
                   onClick={() => setViewMode("history")}
                   className={cn(
-                    "flex-1 py-2 text-center rounded-full text-xs font-black transition-all",
+                    "flex-1 min-h-11 py-2 text-center rounded-full text-xs font-black transition-all",
                     viewMode === "history"
                       ? "bg-white dark:bg-zinc-800 shadow-sm text-primary"
                       : "text-on-surface-variant/70 hover:text-on-surface",
@@ -2864,7 +2871,7 @@ Notes: "${order.notes || "None"}"
                   console.log("Refreshing orders...");
                   onRefresh();
                 }}
-                className="w-10 h-10 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform"
+                className="w-11 h-11 shrink-0 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform"
                 title="Refresh Queue"
               >
                 <Clock size={16} />
@@ -2874,7 +2881,7 @@ Notes: "${order.notes || "None"}"
               <button
                 onClick={() => setShowMobileActions(!showMobileActions)}
                 className={cn(
-                  "w-10 h-10 rounded-full flex items-center justify-center transition-all border",
+                  "w-11 h-11 shrink-0 rounded-full flex items-center justify-center transition-all border",
                   showMobileActions
                     ? "bg-primary text-white border-primary shadow-md shadow-primary/20"
                     : "bg-surface-container-high text-on-surface border-transparent"
@@ -2904,7 +2911,7 @@ Notes: "${order.notes || "None"}"
                     <button
                       onClick={() => setKitchenMode(!kitchenMode)}
                       className={cn(
-                        "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors",
+                        "min-h-11 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-colors",
                         kitchenMode
                           ? "bg-primary text-on-primary"
                           : "bg-surface-container-high text-on-surface"
@@ -2976,7 +2983,7 @@ Notes: "${order.notes || "None"}"
       >
         <div
           className={cn(
-            kitchenMode ? "col-span-full" : "lg:col-span-8",
+            kitchenMode ? "col-span-full" : "col-span-full min-[1900px]:col-span-9",
             "space-y-3",
           )}
         >
@@ -2990,8 +2997,9 @@ Notes: "${order.notes || "None"}"
                   <button
                     key={status}
                     onClick={() => setFilterStatus(status)}
+                    aria-pressed={filterStatus === status}
                     className={cn(
-                      "px-3 py-1.5 rounded-full text-xs font-bold transition-all border",
+                      "min-h-11 px-3 rounded-full text-xs sm:text-sm font-bold transition-all border",
                       filterStatus === status
                         ? "bg-primary/10 text-primary border-primary"
                         : "bg-surface-container-low text-on-surface-variant border-transparent hover:border-primary/20",
@@ -3245,9 +3253,9 @@ Notes: "${order.notes || "None"}"
               )}
             </div>
           ) : viewMode === "active" && layoutMode === "kanban" ? (
-            <div className="flex overflow-x-auto hide-scrollbar xl:grid xl:grid-cols-4 gap-6 items-start snap-x snap-mandatory pb-4 xl:pb-0">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start pb-4 xl:pb-0">
               {/* Column 1: New Orders */}
-              <div className="bg-surface-container-low/60 rounded-[2.5rem] p-5 border border-outline-variant/10 flex flex-col gap-4 min-h-[500px] w-[85vw] md:w-[360px] xl:w-[400px] shrink-0 snap-center">
+              <div className={cn("bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0", (prioritizedPendingOrders.length>0 || fakeOrders.some(order=>order.pickup_status==="pending"))?"flex":"hidden lg:flex")}>
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -3288,7 +3296,7 @@ Notes: "${order.notes || "None"}"
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh] xl:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="grid grid-cols-1 auto-rows-max gap-3 min-w-0">
                   {canFakeOrders && fakeOrders.filter(order=>order.pickup_status==="pending").map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
@@ -3344,7 +3352,7 @@ Notes: "${order.notes || "None"}"
                           setDragOverPendingId(null);
                         }}
                         className={cn(
-                          "order-card bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2 cursor-grab active:cursor-grabbing",
+                          "order-card bg-white dark:bg-zinc-900 border rounded-[20px] p-4 shadow-[0_6px_18px_rgba(40,30,20,0.09)] relative overflow-hidden group transition-all duration-300 space-y-2 cursor-grab active:cursor-grabbing",
                           isSelected ? "border-primary ring-2 ring-primary/30" : "",
                           isDragging ? "opacity-40 scale-[0.98] border-dashed border-primary ring-2 ring-primary/20" : "",
                           isDragOver ? "border-primary bg-primary/[0.04] ring-2 ring-primary shadow-md -translate-y-1" : "",
@@ -3364,9 +3372,7 @@ Notes: "${order.notes || "None"}"
                         )}
 
                         {/* Rider / Delivery Live Status Indicator */}
-                        <div className="mb-2">
-                          {renderRiderStatusBadge(order)}
-                        </div>
+                        {!isPickupOrder(order) && <div className="mb-2">{renderRiderStatusBadge(order)}</div>}
                         {/* Top info */}
                         <div className="flex justify-between items-start gap-2">
                           <div className="flex items-start gap-2">
@@ -3408,7 +3414,7 @@ Notes: "${order.notes || "None"}"
                         </div>
 
                         {/* Items list */}
-                        <div className="mt-4 text-base text-on-surface space-y-3 font-bold bg-surface-container-lowest p-4 rounded-xl border-2 border-outline-variant/10 shadow-inner">
+                        <div className="mt-2 text-sm text-on-surface space-y-2 font-bold bg-surface-container-low p-3 rounded-xl border border-outline-variant/15">
                           {items.map((item, idx) => {
                             const isObj = typeof item === "object" && item !== null;
                             const name = isObj ? ((item as unknown) as Record<string, unknown>).name as string : String(item);
@@ -3416,9 +3422,10 @@ Notes: "${order.notes || "None"}"
                             const price = isObj ? ((item as unknown) as Record<string, unknown>).price as number : 0;
                             const notes = typeof item === "object" && item !== null ? item.notes : "";
                             return (
-                              <div key={idx} className="flex justify-between">
-                                <span className="whitespace-pre-wrap break-words pr-2">{qty}x {name}{typeof notes === "string" && notes && <span className="block mt-1 text-sm font-medium text-on-surface-variant">Instructions: {notes}</span>}</span>
-                                <span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>
+                              <div key={idx} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                                <span className="min-w-0 whitespace-pre-wrap break-words">{qty}x {name}</span>
+                                <span className="opacity-90 font-mono text-primary font-black whitespace-nowrap">R {Number((price || 0) * qty).toFixed(2)}</span>
+                                {typeof notes === "string" && notes && <span className="col-span-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm font-medium leading-relaxed whitespace-pre-wrap break-words text-amber-900 dark:text-amber-200"><strong className="block text-xs mb-1">Kitchen instructions</strong>{notes}</span>}
                               </div>
                             );
                           })}
@@ -3432,7 +3439,7 @@ Notes: "${order.notes || "None"}"
                           )}>
                             {!isOrderDelivery(order) ? "collection" : "delivery"}
                           </span>
-                          <AddressDisplay address={order.address} city={order.city} className="text-[10px] max-sm:text-[9px] font-medium max-w-[170px]" maxParts={2} />
+                          {!isPickupOrder(order) && <AddressDisplay address={order.address} city={order.city} className="text-[10px] max-sm:text-[9px] font-medium max-w-[170px]" maxParts={2} />}
                         </div>
 
                         {/* Action buttons with inline input forms */}
@@ -3479,7 +3486,7 @@ Notes: "${order.notes || "None"}"
                           </div>
                         ) : (
                           <div className="mt-4 pt-4 border-t-2 border-dashed border-outline-variant/20 flex flex-col items-stretch gap-4">
-                            <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
+                            <div className="flex items-center justify-between gap-2 font-bold text-base text-on-surface bg-surface-container-low px-3 py-2.5 rounded-xl"><span className="text-xs font-semibold text-on-surface-variant">Total</span><strong className="tabular-nums whitespace-nowrap">R {Number(order.total_price || 0).toFixed(2)}</strong></div>
                             <div className="flex flex-col items-stretch w-full gap-2">
                               {isLimitReached && (
                                 <span className="text-[8px] font-bold text-error leading-none mb-0.5">LIMIT REACHED</span>
@@ -3515,7 +3522,7 @@ Notes: "${order.notes || "None"}"
               </div>
 
               {/* Column 2: Preparing */}
-              <div className="bg-surface-container-low/60 rounded-[2.5rem] p-5 border border-outline-variant/10 flex flex-col gap-4 min-h-[500px] w-[85vw] md:w-[360px] xl:w-[400px] shrink-0 snap-center">
+              <div className={cn("bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0", (displayedOrders.some(order=>order.status==="accepted" || order.status==="preparing") || fakeOrders.some(order=>order.pickup_status==="preparing"))?"flex":"hidden lg:flex")}>
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" />
@@ -3526,7 +3533,7 @@ Notes: "${order.notes || "None"}"
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh] xl:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="grid grid-cols-1 auto-rows-max gap-3 min-w-0">
                   {canFakeOrders && fakeOrders.filter(order=>order.pickup_status==="preparing").map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
@@ -3542,7 +3549,7 @@ Notes: "${order.notes || "None"}"
                         layoutId={order.id}
                         key={order.id}
                         className={cn(
-                          "order-card bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2",
+                          "order-card bg-white dark:bg-zinc-900 border rounded-[20px] p-4 shadow-[0_6px_18px_rgba(40,30,20,0.09)] relative overflow-hidden group transition-all duration-300 space-y-2",
                           isFindingRider
                             ? "border-2 border-amber-500 ring-2 ring-amber-500/30 animate-pulse bg-gradient-to-b from-amber-500/5 via-transparent to-transparent dark:from-amber-500/10"
                             : isDispatched
@@ -3552,9 +3559,7 @@ Notes: "${order.notes || "None"}"
                         whileHover={{ y: -2 }}
                       >
                         {/* Rider / Delivery Live Status Indicator */}
-                        <div className="mb-2">
-                          {renderRiderStatusBadge(order)}
-                        </div>
+                        {!isPickupOrder(order) && <div className="mb-2">{renderRiderStatusBadge(order)}</div>}
                         {/* Top info */}
                         <div className="flex justify-between items-start gap-2">
                           <div>
@@ -3571,7 +3576,7 @@ Notes: "${order.notes || "None"}"
                         </div>
 
                         {/* Items list */}
-                        <div className="mt-4 text-base text-on-surface space-y-3 font-bold bg-surface-container-lowest p-4 rounded-xl border-2 border-outline-variant/10 shadow-inner">
+                        <div className="mt-2 text-sm text-on-surface space-y-2 font-bold bg-surface-container-low p-3 rounded-xl border border-outline-variant/15">
                           {items.map((item, idx) => {
                             const isObj = typeof item === "object" && item !== null;
                             const name = isObj ? ((item as unknown) as Record<string, unknown>).name as string : String(item);
@@ -3579,9 +3584,10 @@ Notes: "${order.notes || "None"}"
                             const price = isObj ? ((item as unknown) as Record<string, unknown>).price as number : 0;
                             const notes = typeof item === "object" && item !== null ? item.notes : "";
                             return (
-                              <div key={idx} className="flex justify-between">
-                                <span className="whitespace-pre-wrap break-words pr-2">{qty}x {name}{typeof notes === "string" && notes && <span className="block mt-1 text-sm font-medium text-on-surface-variant">Instructions: {notes}</span>}</span>
-                                <span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>
+                              <div key={idx} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                                <span className="min-w-0 whitespace-pre-wrap break-words">{qty}x {name}</span>
+                                <span className="opacity-90 font-mono text-primary font-black whitespace-nowrap">R {Number((price || 0) * qty).toFixed(2)}</span>
+                                {typeof notes === "string" && notes && <span className="col-span-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm font-medium leading-relaxed whitespace-pre-wrap break-words text-amber-900 dark:text-amber-200"><strong className="block text-xs mb-1">Kitchen instructions</strong>{notes}</span>}
                               </div>
                             );
                           })}
@@ -3649,7 +3655,7 @@ Notes: "${order.notes || "None"}"
                             </div>
                           ) : (
                             <div className="mt-4 pt-4 border-t-2 border-dashed border-outline-variant/20 flex flex-col items-stretch gap-4">
-                              <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
+                              <div className="flex items-center justify-between gap-2 font-bold text-base text-on-surface bg-surface-container-low px-3 py-2.5 rounded-xl"><span className="text-xs font-semibold text-on-surface-variant">Total</span><strong className="tabular-nums whitespace-nowrap">R {Number(order.total_price || 0).toFixed(2)}</strong></div>
                               <button
                                 onClick={(e) => {
                                   setPreparingOrderId(order.id);
@@ -3698,7 +3704,7 @@ Notes: "${order.notes || "None"}"
                             </div>
                           ) : (
                             <div className="mt-4 pt-4 border-t-2 border-dashed border-outline-variant/20 flex flex-col items-stretch gap-4">
-                              <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
+                              <div className="flex items-center justify-between gap-2 font-bold text-base text-on-surface bg-surface-container-low px-3 py-2.5 rounded-xl"><span className="text-xs font-semibold text-on-surface-variant">Total</span><strong className="tabular-nums whitespace-nowrap">R {Number(order.total_price || 0).toFixed(2)}</strong></div>
                               <button disabled={isPickupOrder(order)}
                                 onClick={(e) => {
                                   setReadyOrderId(order.id);
@@ -3730,7 +3736,7 @@ Notes: "${order.notes || "None"}"
               </div>
 
               {/* Column 3: Ready for Pickup */}
-              <div className="bg-surface-container-low/60 rounded-[2.5rem] p-5 border border-outline-variant/10 flex flex-col gap-4 min-h-[500px] w-[85vw] md:w-[360px] xl:w-[400px] shrink-0 snap-center">
+              <div className={cn("bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0", (displayedOrders.some(order=>order.status==="ready") || fakeOrders.some(order=>order.pickup_status==="ready_for_pickup"))?"flex":"hidden lg:flex")}>
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
@@ -3741,7 +3747,7 @@ Notes: "${order.notes || "None"}"
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh] xl:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="grid grid-cols-1 auto-rows-max gap-3 min-w-0">
                   {canFakeOrders && fakeOrders.filter(order=>order.pickup_status==="ready_for_pickup").map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
@@ -3757,7 +3763,7 @@ Notes: "${order.notes || "None"}"
                         layoutId={order.id}
                         key={order.id}
                         className={cn(
-                          "order-card bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2",
+                          "order-card bg-white dark:bg-zinc-900 border rounded-[20px] p-4 shadow-[0_6px_18px_rgba(40,30,20,0.09)] relative overflow-hidden group transition-all duration-300 space-y-2",
                           isFindingRider
                             ? "border-2 border-amber-500 ring-2 ring-amber-500/30 animate-pulse bg-gradient-to-b from-amber-500/5 via-transparent to-transparent dark:from-amber-500/10"
                             : isDispatched
@@ -3767,9 +3773,7 @@ Notes: "${order.notes || "None"}"
                         whileHover={{ y: -2 }}
                       >
                         {/* Rider / Delivery Live Status Indicator */}
-                        <div className="mb-2">
-                          {renderRiderStatusBadge(order)}
-                        </div>
+                        {!isPickupOrder(order) && <div className="mb-2">{renderRiderStatusBadge(order)}</div>}
                         {/* Top info */}
                         <div className="flex justify-between items-start gap-2">
                           <div>
@@ -3786,7 +3790,7 @@ Notes: "${order.notes || "None"}"
                         </div>
 
                         {/* Items list */}
-                        <div className="mt-4 text-base text-on-surface space-y-3 font-bold bg-surface-container-lowest p-4 rounded-xl border-2 border-outline-variant/10 shadow-inner">
+                        <div className="mt-2 text-sm text-on-surface space-y-2 font-bold bg-surface-container-low p-3 rounded-xl border border-outline-variant/15">
                           {items.map((item, idx) => {
                             const isObj = typeof item === "object" && item !== null;
                             const name = isObj ? ((item as unknown) as Record<string, unknown>).name as string : String(item);
@@ -3794,9 +3798,10 @@ Notes: "${order.notes || "None"}"
                             const price = isObj ? ((item as unknown) as Record<string, unknown>).price as number : 0;
                             const notes = typeof item === "object" && item !== null ? item.notes : "";
                             return (
-                              <div key={idx} className="flex justify-between">
-                                <span className="whitespace-pre-wrap break-words pr-2">{qty}x {name}{typeof notes === "string" && notes && <span className="block mt-1 text-sm font-medium text-on-surface-variant">Instructions: {notes}</span>}</span>
-                                <span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>
+                              <div key={idx} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                                <span className="min-w-0 whitespace-pre-wrap break-words">{qty}x {name}</span>
+                                <span className="opacity-90 font-mono text-primary font-black whitespace-nowrap">R {Number((price || 0) * qty).toFixed(2)}</span>
+                                {typeof notes === "string" && notes && <span className="col-span-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm font-medium leading-relaxed whitespace-pre-wrap break-words text-amber-900 dark:text-amber-200"><strong className="block text-xs mb-1">Kitchen instructions</strong>{notes}</span>}
                               </div>
                             );
                           })}
@@ -3827,7 +3832,7 @@ Notes: "${order.notes || "None"}"
 
                         {/* Action buttons */}
                         <div className="mt-4 pt-4 border-t-2 border-dashed border-outline-variant/20 flex flex-col items-stretch gap-4">
-                          <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
+                          <div className="flex items-center justify-between gap-2 font-bold text-base text-on-surface bg-surface-container-low px-3 py-2.5 rounded-xl"><span className="text-xs font-semibold text-on-surface-variant">Total</span><strong className="tabular-nums whitespace-nowrap">R {Number(order.total_price || 0).toFixed(2)}</strong></div>
                           {isPickupOrder(order) ? <PickupOrderActions order={order}/> : <button
                             onClick={() => onUpdateStatus(order.id, "completed")}
                             className="w-full mt-4 py-5 bg-blue-600 text-white text-lg md:text-xl font-black uppercase tracking-widest rounded-2xl shadow-xl hover:bg-blue-500 active:scale-95 transition-all cursor-pointer text-center block"
@@ -3849,7 +3854,7 @@ Notes: "${order.notes || "None"}"
               </div>
 
               {/* Column 4: Picked Up / Completed */}
-              <div className="bg-surface-container-low/60 rounded-[2.5rem] p-5 border border-outline-variant/10 flex flex-col gap-4 min-h-[500px] w-[85vw] md:w-[360px] xl:w-[400px] shrink-0 snap-center">
+              <div className={cn("bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0", (fulfilledOrdersToday.length>0 || fakeOrders.some(order=>["collected","cancelled"].includes(order.pickup_status)))?"flex":"hidden lg:flex")}>
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-zinc-400" />
@@ -3860,7 +3865,7 @@ Notes: "${order.notes || "None"}"
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh] xl:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="grid grid-cols-1 auto-rows-max gap-3 min-w-0">
                   {canFakeOrders && fakeOrders.filter(order=>["collected","cancelled"].includes(order.pickup_status)).map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
@@ -3871,7 +3876,7 @@ Notes: "${order.notes || "None"}"
                       <motion.div
                         layoutId={order.id}
                         key={order.id}
-                        className="order-card bg-white dark:bg-zinc-900 border border-outline-variant/10 rounded-2xl p-4 shadow-xs relative overflow-hidden group opacity-75"
+                        className="order-card bg-white dark:bg-zinc-900 border border-outline-variant/10 rounded-[20px] p-4 shadow-[0_4px_12px_rgba(40,30,20,0.07)] relative overflow-hidden group"
                       >
                         <div className="flex justify-between items-start gap-2">
                           <div>
@@ -3883,7 +3888,7 @@ Notes: "${order.notes || "None"}"
                             <OrderTagBadges tags={getOrderTags(order)} />
                           </div>
                           <span className={cn(
-                            "text-[8px] font-bold uppercase px-1.5 py-0.5 rounded-md",
+                            "text-[10px] font-bold uppercase px-2 py-1 rounded-full",
                             order.status === "completed" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400" : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"
                           )}>
                             {order.status}
@@ -3891,7 +3896,7 @@ Notes: "${order.notes || "None"}"
                         </div>
 
                         {/* Items list */}
-                        <div className="mt-4 text-base text-on-surface space-y-3 font-bold bg-surface-container-lowest p-4 rounded-xl border-2 border-outline-variant/10 shadow-inner">
+                        <div className="mt-2 text-sm text-on-surface space-y-2 font-bold bg-surface-container-low p-3 rounded-xl border border-outline-variant/15">
                           {items.map((item, idx) => {
                             const isObj = typeof item === "object" && item !== null;
                             const name = isObj ? ((item as unknown) as Record<string, unknown>).name as string : String(item);
@@ -3899,16 +3904,17 @@ Notes: "${order.notes || "None"}"
                             const price = isObj ? ((item as unknown) as Record<string, unknown>).price as number : 0;
                             const notes = typeof item === "object" && item !== null ? item.notes : "";
                             return (
-                              <div key={idx} className="flex justify-between">
-                                <span className="whitespace-pre-wrap break-words pr-2">{qty}x {name}{typeof notes === "string" && notes && <span className="block mt-1 text-sm font-medium text-on-surface-variant">Instructions: {notes}</span>}</span>
-                                <span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>
+                              <div key={idx} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                                <span className="min-w-0 whitespace-pre-wrap break-words">{qty}x {name}</span>
+                                <span className="opacity-90 font-mono text-primary font-black whitespace-nowrap">R {Number((price || 0) * qty).toFixed(2)}</span>
+                                {typeof notes === "string" && notes && <span className="col-span-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm font-medium leading-relaxed whitespace-pre-wrap break-words text-amber-900 dark:text-amber-200"><strong className="block text-xs mb-1">Kitchen instructions</strong>{notes}</span>}
                               </div>
                             );
                           })}
                         </div>
 
                         <div className="mt-3 pt-3 border-t border-outline-variant/5 flex items-center justify-between">
-                          <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
+                          <div className="flex items-center justify-between gap-2 font-bold text-base text-on-surface bg-surface-container-low px-3 py-2.5 rounded-xl"><span className="text-xs font-semibold text-on-surface-variant">Total</span><strong className="tabular-nums whitespace-nowrap">R {Number(order.total_price || 0).toFixed(2)}</strong></div>
                           <span className="text-[9px] font-bold text-zinc-500 font-mono uppercase">Done</span>
                         </div>
                         {isPickupOrder(order) && <PickupOrderActions order={order} compact recoveryOnly/>}
@@ -3966,7 +3972,7 @@ Notes: "${order.notes || "None"}"
         </div>
 
         {!kitchenMode && (
-          <div className="lg:col-span-4 space-y-8">
+          <div className="col-span-full min-[1900px]:col-span-3 space-y-8">
             <details className="bg-surface-container-lowest border border-outline-variant/10 rounded-3xl px-4 py-3 shadow-sm">
               <summary className="font-headline text-sm font-bold text-on-surface cursor-pointer flex items-center gap-2">
                 <Bell size={16} className="text-primary" aria-hidden="true" />

@@ -20,6 +20,7 @@ function customerCallHref(order:{delivery_type?:unknown;id?:unknown;phone?:unkno
 
 export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=false}:{order:Order|PreviewTestPickupOrder;onSimulate?:SimulatedTransition;compact?:boolean;recoveryOnly?:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [paymentChoices,setPaymentChoices]=useState(false);
  const [confirmation,setConfirmation]=useState<{orderId:string;revision:number;action:string}|null>(null);
  const disabledHintId=useId();
  // ONLY fake order IDs on the guarded no-write Preview may bypass the real pickup write gate.
@@ -94,7 +95,7 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
  };
  return <div className={compact?"space-y-2 py-1":"space-y-2 py-2"} aria-busy={busy}>
   {simulated && !compact && <p className="text-[10px] font-bold text-amber-900 dark:text-amber-200">Sample pickup · No real order</p>}
-  {!compact && !awaitingHandover && <p className="text-[11px] leading-4 font-semibold text-slate-700 dark:text-zinc-200">Pickup · {status==="collected" ? "Collected" : status==="ready_for_pickup" ? "Ready" : status} · {pickupPaymentLabel(order)}</p>}
+  {!compact && !awaitingHandover && <p className="text-[11px] leading-4 font-semibold text-slate-700 dark:text-zinc-200">{pickupPaymentLabel(order)}</p>}
   {awaitingHandover && <p role="status" className="text-xs font-bold text-slate-800 dark:text-slate-100">Paid · Awaiting handover</p>}
   {!compact && <p className="text-xs">{pickupAmountLabel(order)}</p>}
   {!recoveryOnly && needsFollowUp ? <div className="text-xs text-amber-800 dark:text-amber-200 space-y-1">
@@ -116,8 +117,9 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
     </p>
   )}
   {!recoveryOnly && !needsFollowUp && callHref && <a className="text-xs underline" href={callHref}>Optional call: {"phone" in order && typeof order.phone==="string" ? order.phone : ""}</a>}
-  {!handoverPending && actions.length>0 && <div role="group" aria-label="Pickup order actions" className="flex w-full items-center gap-2 min-w-0">
-    {actions.map(label=>{
+  {!handoverPending && actions.length>0 && <div role="group" aria-label="Pickup order actions" className="flex w-full flex-wrap items-center gap-2 min-w-0">
+    {status==="ready_for_pickup" && !awaitingHandover && !paymentChoices && <button type="button" disabled={busy || pending || !canAct} onClick={()=>setPaymentChoices(true)} className="min-h-12 w-full rounded-xl bg-[#c7430a] px-3 text-white text-sm font-bold disabled:opacity-50">Confirm payment</button>}
+    {actions.filter(()=>status!=="ready_for_pickup" || awaitingHandover || paymentChoices).map(label=>{
       const reject=label==="Reject";
       const accept=label.startsWith("Accept");
       const ready=label==="Mark Ready";
@@ -127,14 +129,14 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
         aria-label={reject ? (simulated ? "Reject fake order (reason required)" : "Reject order (reason required)") : label}
         aria-describedby={!canAct ? disabledHintId : undefined}
         title={reject ? "Reject — requires a reason" : simulated ? "TEST ONLY: local sample, no real order" : pickupOrderingEnabled() ? "Confirm actual order facts" : "Requires separately approved pickup database activation"}
-        className={`min-h-11 rounded-xl inline-flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm shadow-sm disabled:opacity-50 disabled:cursor-not-allowed motion-safe:active:scale-[0.98] transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
+        className={`min-h-12 rounded-xl inline-flex items-center justify-center gap-1.5 font-bold text-sm shadow-sm disabled:opacity-50 disabled:cursor-not-allowed motion-safe:active:scale-[0.98] transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
           ${reject
-            ? "w-11 shrink-0 border border-slate-200 bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+            ? "w-12 shrink-0 border border-slate-200 bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
             : ready
               ? "min-w-0 flex-1 px-2 sm:px-3 bg-emerald-600 hover:bg-emerald-700 text-white"
               : accept
-                ? "min-w-0 flex-1 px-2 sm:px-3 bg-orange-500 hover:bg-orange-600 text-white"
-                : "min-w-0 flex-1 px-2 sm:px-3 bg-orange-500 hover:bg-orange-600 text-white"}` }
+                ? "min-w-0 flex-1 px-2 sm:px-3 bg-[#c7430a] hover:bg-orange-800 text-white"
+                : "min-w-0 flex-1 px-2 sm:px-3 bg-[#c7430a] hover:bg-orange-800 text-white"}` }
       >
         {reject?<X size={17} strokeWidth={2.5} aria-hidden="true"/>:<>
           {(accept||ready)&&<Check size={16} strokeWidth={2.5} aria-hidden="true"/>}

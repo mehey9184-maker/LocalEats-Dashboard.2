@@ -17,7 +17,7 @@ interface CustomWindow extends Window {
   webkitAudioContext?: typeof AudioContext;
 }
 
-export const useKitchenAlerter = (orders: Order[]): KitchenAlerterResult => {
+export const useKitchenAlerter = (orders: Order[], alarmEnabled = true): KitchenAlerterResult => {
   const [isAudioEnabled, setIsAudioEnabled] = useState<boolean>(true);
   const [isWakeLocked, setIsWakeLocked] = useState<boolean>(false);
   const [hasPendingAlarm, setHasPendingAlarm] = useState<boolean>(false);
@@ -246,12 +246,12 @@ export const useKitchenAlerter = (orders: Order[]): KitchenAlerterResult => {
       return s === "pending";
     });
 
-    if (hasPendingOrder && isAudioEnabled) {
+    if (alarmEnabled && hasPendingOrder && isAudioEnabled) {
       startSiren();
     } else {
       stopSiren();
     }
-  }, [orders, isAudioEnabled]);
+  }, [orders, isAudioEnabled, alarmEnabled]);
 
   // Teardown
   useEffect(() => {

@@ -163,3 +163,27 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .localeats-nav-notice-wiggle { animation: none !important; }
 }
+
+/* Keep order alerts inside the phone viewport, including zoomed mobile browsers. */
+@media (max-width: 640px) {
+  [data-sonner-toaster][data-x-position="center"] {
+    left: 12px !important;
+    right: 12px !important;
+    width: calc(100% - 24px) !important;
+    transform: none !important;
+  }
+  [data-sonner-toaster] [data-sonner-toast] {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex-wrap: wrap;
+    padding: 14px !important;
+  }
+  [data-sonner-toaster] [data-sonner-toast] [data-content] {
+    min-width: 0;
+    flex: 1 1 180px;
+  }
+  [data-sonner-toaster] [data-sonner-toast] [data-button] {
+    min-height: 44px;
+    margin-left: auto;
+  }
+}

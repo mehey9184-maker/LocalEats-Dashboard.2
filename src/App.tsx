@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Settings,
   HelpCircle,
+  X,
   Check,
   ShieldCheck,
   MapPin,
@@ -255,7 +256,7 @@ function App() {
 
   const [showAutoAcceptModal, setShowAutoAcceptModal] = useState<boolean>(false);
   const [soundAlerts, setSoundAlerts] = useState<boolean>(() => localStorage.getItem("soundAlerts") !== "false");
-  const [soundStyle, setSoundStyle] = useState<string>(() => localStorage.getItem("soundStyle") || "modern");
+  const [soundStyle, setSoundStyle] = useState<string>(() => ["friendly","sparkle"].includes(localStorage.getItem("soundStyle") ?? "") ? localStorage.getItem("soundStyle")! : "calm");
   const [soundVolume, setSoundVolume] = useState<number>(() => Number(localStorage.getItem("soundVolume") || "70"));
   // Client-side automatic acceptance remains safety-locked. It must not accept
   // old orders after reconnection or based solely on a browser-stored toggle.
@@ -288,6 +289,7 @@ function App() {
   const shopsRef = useRef<Shop[]>([]);
   const notifiedPendingOrders = useRef<{scope:string|null;ids:Set<string>}>({scope:null,ids:new Set()});
   const activeSoundRef = useRef<{ pause: () => void } | null>(null);
+  const activeAlertOrders = useRef(new Set<string>());
 
   useEffect(() => {
     if (dataSaverMode) return;
@@ -319,7 +321,7 @@ function App() {
   const {
     isAudioEnabled,
     enableAudio,
-  } = useKitchenAlerter(orders);
+  } = useKitchenAlerter(orders, false);
   const [shops, setShops] = useState<Shop[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [user, setUser] = useState<User | null>(null);
@@ -345,6 +347,19 @@ function App() {
     [shops, user],
   );
 
+  const offlineBannerRef = useRef<HTMLDivElement>(null);
+  const [offlineClearance, setOfflineClearance] = useState(0);
+  const showOfflineBanner = Boolean(currentShop && !currentShop.is_active && !kitchenMode);
+  useLayoutEffect(() => {
+    const banner = offlineBannerRef.current;
+    if (!banner) { setOfflineClearance(0); return; }
+    const measure = () => setOfflineClearance(Math.ceil(banner.getBoundingClientRect().bottom) + 16);
+    measure();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(banner);
+    window.addEventListener("resize", measure);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
+  }, [showOfflineBanner, merchantShopGate.status]);
   const canOfferPwaInstall = Boolean(
     user?.id && currentShop?.id && currentShop.owner_id === user.id &&
     merchantShopGate.status === "ready" && !isSessionChecking && isAuthReady
@@ -810,8 +825,8 @@ function App() {
     try {
       const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioContextClass) {
-        // Fallback to Mixkit URL if Web Audio API not supported
-        const audio = new Audio("https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3");
+        // Local fallback for browsers without Web Audio.
+        const audio = new Audio("/pickup-chime.wav");
         audio.volume = vol;
         if (isRepeating) {
           audio.loop = true;
@@ -1024,6 +1039,8 @@ function App() {
     const scope = user && currentShop && merchantShopGate.status === "ready"
       ? String(user.id) + ":" + String(currentShop.id) : null;
     if (!scope) {
+      activeSoundRef.current?.pause();
+      activeSoundRef.current=null;
       notifiedPendingOrders.current={scope:null,ids:new Set()};
       return;
     }
@@ -1033,18 +1050,24 @@ function App() {
     const known=prev.scope===scope ? prev.ids : new Set<string>();
     const newIds=[...pendingIds].filter(id=>!known.has(id));
     notifiedPendingOrders.current={scope,ids:pendingIds};
+    if (!soundAlerts || ![...activeAlertOrders.current].some(id=>pendingIds.has(id))) {activeSoundRef.current?.pause();activeSoundRef.current=null;}
     if (!newIds.length) return;
+    activeAlertOrders.current=new Set(newIds);
     const audio=soundAlerts ? playNotificationSound(true) : null;
-    const stop=()=>{audio?.pause();activeSoundRef.current?.pause();activeSoundRef.current=null;};
+    const stop=()=>{audio?.pause();if(activeSoundRef.current===audio){activeSoundRef.current=null;activeAlertOrders.current.clear();}};
     toast.success("NEW PICKUP ORDER RECEIVED",{
       description:newIds.length + " new order" + (newIds.length===1?"":"s") +
         ". Open Orders to accept and start preparation.",
       duration:15000,
       icon:<Bell className="text-primary animate-bounce"/>,
       action:{label:"VIEW ORDERS",onClick:()=>{stop();setActiveTab("orders");}},
-      onDismiss:stop,onAutoClose:stop,
+      onDismiss:()=>{stop();setActiveTab("orders");},onAutoClose:stop,
     });
   }, [orders,soundAlerts,user,currentShop,merchantShopGate.status,playNotificationSound,setActiveTab]);
+
+  useEffect(()=>{
+    if(activeTab === "orders"){activeSoundRef.current?.pause();activeSoundRef.current=null;activeAlertOrders.current.clear();}
+  },[activeTab]);
 
   const processAndSetOrders = useCallback((firestoreOrdersList: Order[], supabaseOrdersList: Order[] = []) => {
     // Merge Orders by unique string ID, prioritizing latest updated_at or created_at
@@ -1227,10 +1250,10 @@ function App() {
   useEffect(() => {
     if (!orderReadScope) return;
     const refreshVisibleOrders = () => {
-      if (document.visibilityState === "visible" && navigator.onLine) void fetchOrders();
+      if ((document.visibilityState === "visible" || (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_PROJECT_ID==="local-pickup-fixture")) && navigator.onLine) void fetchOrders();
     };
     refreshVisibleOrders();
-    const pollingInterval = setInterval(refreshVisibleOrders, 15000);
+    const pollingInterval = setInterval(refreshVisibleOrders, import.meta.env.DEV && import.meta.env.VITE_FIREBASE_PROJECT_ID==="local-pickup-fixture" ? 4000 : 10000);
     window.addEventListener("focus", refreshVisibleOrders);
     document.addEventListener("visibilitychange", refreshVisibleOrders);
     window.addEventListener("online", refreshVisibleOrders);
@@ -2031,12 +2054,12 @@ function App() {
 
 
             {/* Scrollable Tab Container with Arrow Buttons */}
-            <div className="hidden md:flex items-center flex-1 min-w-0 relative mx-2 group">
+            <div className="hidden md:flex items-center flex-1 min-w-0 overflow-hidden relative mx-2 group">
               {/* Left Arrow Button */}
               <button
                 type="button"
                 onClick={() => topNavScrollRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
-                className="absolute left-0 z-10 w-7 h-7 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
+                className="relative shrink-0 z-10 w-7 h-7 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Left"
               >
                 <ChevronLeft size={14} className="stroke-[2.5px]" />
@@ -2044,7 +2067,7 @@ function App() {
 
               <nav
                 ref={topNavScrollRef}
-                className="flex-1 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-7 whitespace-nowrap scroll-smooth"
+                className="flex-1 min-w-0 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-1 whitespace-nowrap scroll-smooth"
               >
                 {navItems.map((item) => {
                   const isActive = activeTab === item.id;
@@ -2089,14 +2112,14 @@ function App() {
               <button
                 type="button"
                 onClick={() => topNavScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
-                className="absolute right-0 z-10 w-7 h-7 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
+                className="relative shrink-0 z-10 w-7 h-7 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Right"
               >
                 <ChevronRight size={14} className="stroke-[2.5px]" />
               </button>
             </div>
 
-            <div className="flex items-center gap-1 md:gap-4 shrink-0">
+            <div className="flex items-center gap-1 md:gap-2 xl:gap-4 shrink-0">
               <ConnectivityMonitor
                 supabase={supabase}
                 onOpenDiagnostics={openDiagnostics}
@@ -2147,10 +2170,10 @@ function App() {
                         : "bg-error",
                     )}
                   />
-                  <span className="hidden xs:inline">
+                  <span className="inline">
                     {currentShop.is_active ? "Open" : "Closed"}
                   </span>
-                  <span className="hidden sm:inline ml-1 opacity-70">
+                  <span className="hidden xl:inline ml-1 opacity-70">
                     {currentShop.is_active ? pickupOrderingEnabled() ? "• Shop available · Pickup pilot" : "• Shop available · Pickup checkout disabled" : "• Shop unavailable"}
                   </span>
                 </button>
@@ -2232,7 +2255,7 @@ function App() {
       )}
 
       {currentShop && !currentShop.is_active && !kitchenMode && (
-        <div className="fixed top-16 left-0 w-full bg-error/95 backdrop-blur-md text-white py-2 px-4 z-40 flex flex-wrap items-center justify-center gap-3 shadow-md border-b border-error shadow-error/20">
+        <div ref={offlineBannerRef} data-testid="merchant-offline-banner" className="fixed top-16 left-0 w-full bg-error/95 backdrop-blur-md text-white py-2 px-4 z-40 flex flex-wrap items-center justify-center gap-3 shadow-md border-b border-error shadow-error/20">
            <div className="flex items-center gap-2 font-black uppercase tracking-widest text-[10px] md:text-xs">
              <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-white animate-pulse" />
              Store Offline - Not Receiving Orders
@@ -2262,7 +2285,7 @@ function App() {
                   toast.error(typeof error === "string" ? error : "Failed to go online");
                 }
              }}
-             className="px-4 py-1 bg-white text-error rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-zinc-100 transition-colors ml-2 shadow-xs cursor-pointer active:scale-95 border border-white"
+             className="min-h-11 px-4 py-2 bg-white text-error rounded-full text-xs font-black uppercase tracking-wide hover:bg-zinc-100 transition-colors ml-2 shadow-xs cursor-pointer active:scale-95 border border-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
            >
              Go Online Now
            </button>
@@ -2270,9 +2293,10 @@ function App() {
       )}
 
       <main
+        style={showOfflineBanner ? { "--merchant-offline-clearance": `${offlineClearance}px` } as React.CSSProperties : undefined}
         className={cn(
           "px-4 md:px-6 max-w-7xl mx-auto",
-          kitchenMode ? "pt-6 pb-6" : (currentShop && !currentShop.is_active) ? "pt-28 md:pt-32 pb-32" : "pt-20 md:pt-24 pb-32",
+          kitchenMode ? "pt-6 pb-6" : (currentShop && !currentShop.is_active) ? "pt-[max(7rem,var(--merchant-offline-clearance,0px))] md:pt-[max(8rem,var(--merchant-offline-clearance,0px))] pb-32" : "pt-20 md:pt-24 pb-32",
         )}
       >
         <div className="w-full">
@@ -2318,7 +2342,7 @@ function App() {
                   {orderReadStatus.state === "failed" && (
                     <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
                       <span>Order list could not be verified. It may be out of date; do not assume there are no new orders. {orderReadStatus.lastSuccessAt ? `Last confirmed sync: ${new Date(orderReadStatus.lastSuccessAt).toLocaleTimeString()}.` : "No confirmed order sync yet."}</span>
-                      <button type="button" className="rounded-lg border border-current px-3 py-2 font-bold" onClick={() => void fetchOrders()}>Retry order sync</button>
+                      <button type="button" className="min-h-11 rounded-lg border border-current px-3 py-2 font-bold" onClick={() => void fetchOrders()}>Retry order sync</button>
                     </div>
                   )}
                 <OrdersManagement
@@ -2329,6 +2353,7 @@ function App() {
                   onDeleteAllOrders={deleteAllOrders}
                   loading={loading}
                   onRefresh={fetchOrders}
+                  onOpenHelp={() => setShowHelp(true)}
                   kitchenMode={kitchenMode}
                   setKitchenMode={setKitchenMode}
                   soundAlerts={soundAlerts}
@@ -3702,8 +3727,8 @@ function App() {
           </div>
       </main>
 
-      {/* Floating Help Button */}
-      <button
+      {/* Orders has its own in-flow Help entry; retain floating entry elsewhere. */}
+      {activeTab !== "orders" && <button
         onClick={() => setShowHelp(true)}
         className={cn(
           "fixed z-[60] w-14 h-14 bg-primary text-on-primary rounded-full shadow-2xl shadow-primary/40 flex items-center justify-center hover:scale-110 active:scale-95 transition-all group",
@@ -3718,7 +3743,7 @@ function App() {
         <span className="absolute right-full mr-4 px-3 py-1.5 bg-surface-container-highest text-on-surface text-xs font-bold rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-xl border border-outline-variant/10">
           Need help?
         </span>
-      </button>
+      </button>}
 
       {/* Help Modal */}
       <AnimatePresence>
@@ -3751,10 +3776,12 @@ function App() {
                     </h2>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setShowHelp(false)}
-                    className="p-2 hover:bg-surface-container rounded-full transition-colors"
+                    aria-label="Close help guide"
+                    className="min-w-11 min-h-11 shrink-0 flex items-center justify-center hover:bg-surface-container rounded-full transition-colors"
                   >
-                    <TrendingUp size={24} />
+                    <X size={24} aria-hidden="true" />
                   </button>
                 </header>
 

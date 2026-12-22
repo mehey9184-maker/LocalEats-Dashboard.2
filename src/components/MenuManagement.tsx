@@ -20,10 +20,7 @@ import { toast } from "sonner";
 
 import { MenuItem, Shop, User } from "../types";
 import { supabase } from "../lib/supabase";
-import {
-  createFirestoreMenuItem,
-  updateFirestoreMenuItem,
-} from "../lib/firebase";
+
 import { cn } from "../lib/utils";
 import { uploadImageToCloudinary, getOptimizedCloudinaryUrl } from "../lib/cloudinary";
 import { MerchantPhoto } from "./MerchantPhoto";
@@ -389,7 +386,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (menuWritesUnavailable()) { toast.error("Menu is read-only until authoritative menu editing is available. No change was saved."); return; }
+    if (menuWritesUnavailable(import.meta.env.VITE_MERCHANT_MENU_WRITES_ENABLED === "true")) { toast.error("Menu is read-only until authoritative menu editing is available. No change was saved."); return; }
     const candidateShopId = editingItem
       ? formData.shop_id
       : formData.shop_id || (selectedShopId !== "all" ? selectedShopId : userOwnedShops[0]?.id);
@@ -428,7 +425,6 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
       // Payload separates dietary tags from description and preserves unmodified description
       const payload = {
-        shop_id: verifiedShop.id,
         name: formData.name,
         price: parseFloat(formData.price),
         category: formData.category,
@@ -436,53 +432,18 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
         dietary_tags: selectedDietaryTags,
         stock_quantity: formData.is_unlimited ? null : parseInt(formData.stock_quantity || "0"),
         is_available: editingItem ? editingItem.is_available : true,
-        image_url: finalImageUrl,
-        updated_at: new Date().toISOString()
+        image_url: finalImageUrl
       };
 
-      if (editingItem) {
-        // 1. Update in Supabase (if configured)
-        try {
-          await supabase.from("menu_items").update(payload).eq("id", editingItem.id);
-        } catch (sbErr) {
-          console.warn("[MenuManagement] Notice updating Supabase menu item:", sbErr);
-        }
+      await MerchantApi.saveMenuItem(verifiedShop.id, editingItem?.id ?? null, payload);
+      toast.success(editingItem ? "Item updated" : "Item added");
 
-        // 2. Update in Firestore
-        try {
-          await updateFirestoreMenuItem(editingItem.id, payload);
-        } catch (fsErr) {
-          console.warn("[MenuManagement] Notice updating Firestore menu item:", fsErr);
-        }
-
-        toast.success("Item updated");
-      } else {
-        // 1. Insert in Supabase (if configured)
-        try {
-          await supabase.from("menu_items").insert({
-            ...payload,
-            created_at: new Date().toISOString()
-          });
-        } catch (sbErr) {
-          console.warn("[MenuManagement] Notice inserting Supabase menu item:", sbErr);
-        }
-
-        // 2. Insert in Firestore
-        try {
-          await createFirestoreMenuItem(payload);
-        } catch (fsErr) {
-          console.warn("[MenuManagement] Notice inserting Firestore menu item:", fsErr);
-        }
-
-        toast.success("Item added");
-      }
-      
       if (imagePreview && imagePreview.startsWith("blob:")) {
         URL.revokeObjectURL(imagePreview);
       }
       setImageFile(null);
       setImagePreview(null);
-      void fetchMenu();
+      await fetchMenu();
       setActiveMenuSection("list");
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err);
@@ -494,37 +455,15 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   };
 
   const toggleAvailability = async (item: MenuItem) => {
-    if (menuWritesUnavailable()) { toast.error("Menu is read-only until authoritative menu editing is available. No change was saved."); return; }
+    if (menuWritesUnavailable(import.meta.env.VITE_MERCHANT_MENU_WRITES_ENABLED === "true")) { toast.error("Menu is read-only until authoritative menu editing is available. No change was saved."); return; }
     const nextAvailability = !item.is_available;
-    // Optimistic Update
-    setItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, is_available: nextAvailability } : i))
-    );
-
-    // Sync Supabase
     try {
-      await supabase
-        .from("menu_items")
-        .update({
-          is_available: nextAvailability,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", item.id);
-    } catch (sbErr) {
-      console.warn("[MenuManagement] Notice updating Supabase availability:", sbErr);
+      await MerchantApi.saveMenuItem(item.shop_id, item.id, {is_available: nextAvailability});
+      await fetchMenu();
+      toast.success(`${item.name} is now ${nextAvailability ? "available" : "unavailable"}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Availability was not saved.");
     }
-
-    // Sync Firestore
-    try {
-      await updateFirestoreMenuItem(item.id, {
-        is_available: nextAvailability,
-        updated_at: new Date().toISOString(),
-      });
-    } catch (fsErr) {
-      console.warn("[MenuManagement] Notice updating Firestore availability:", fsErr);
-    }
-
-    toast.success(`${item.name} is now ${nextAvailability ? "available" : "unavailable"}`);
   };
 
   const toggleSelectItem = (id: number | string) => {
@@ -542,36 +481,22 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   };
 
   const handleQuickPriceUpdate = async (itemId: number | string, newPriceStr: string) => {
-    if (menuWritesUnavailable()) { toast.error("Menu is read-only until authoritative menu editing is available. No change was saved."); return; }
+    if (menuWritesUnavailable(import.meta.env.VITE_MERCHANT_MENU_WRITES_ENABLED === "true")) { toast.error("Menu is read-only until authoritative menu editing is available. No change was saved."); return; }
     const val = parseFloat(newPriceStr);
     if (isNaN(val) || val < 0) {
       setEditingPriceId(null);
       return;
     }
     setEditingPriceId(null);
-    setItems((prev) => prev.map((i) => (i.id === itemId ? { ...i, price: val } : i)));
-
-    // Sync Supabase
+    const item = items.find(row => row.id === itemId);
+    if (!item) return;
     try {
-      await supabase
-        .from("menu_items")
-        .update({ price: val, updated_at: new Date().toISOString() })
-        .eq("id", itemId);
-    } catch (sbErr) {
-      console.warn("[MenuManagement] Notice updating Supabase price:", sbErr);
+      await MerchantApi.saveMenuItem(item.shop_id, item.id, {price: val});
+      await fetchMenu();
+      toast.success("Price updated successfully");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Price was not saved.");
     }
-
-    // Sync Firestore
-    try {
-      await updateFirestoreMenuItem(itemId, {
-        price: val,
-        updated_at: new Date().toISOString(),
-      });
-    } catch (fsErr) {
-      console.warn("[MenuManagement] Notice updating Firestore price:", fsErr);
-    }
-
-    toast.success("Price updated successfully");
   };
 
   // Render Card Component for each item
@@ -720,7 +645,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
   return (
     <div className="w-full space-y-6">
-      <p className="text-xs text-on-surface-variant" role="status">Menu is read-only. Editing and import are unavailable until authoritative menu editing is supported. No changes will be saved.</p>
+      {menuWritesUnavailable(import.meta.env.VITE_MERCHANT_MENU_WRITES_ENABLED === "true") && <p className="text-xs text-on-surface-variant" role="status">Menu editing is currently unavailable.</p>}
       {menuError && <p role="alert" className="text-sm text-red-600">{menuError}</p>}
       {/* Background Revalidating Indicator */}
       {isBackgroundSyncing && (

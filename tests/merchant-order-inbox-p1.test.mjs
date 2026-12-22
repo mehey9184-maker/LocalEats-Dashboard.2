@@ -72,7 +72,7 @@ test("a failed request can retry without fabricated success or offline writes",a
  assert.deepEqual(success,{kind:"fresh",rows:[]});
 });
 
-test("the Merchant app recovers on visibility, focus and reconnect, without background polling",()=>{
+test("the Merchant app recovers on visibility, focus and reconnect, with background polling confined to the local fixture",()=>{
  assert.match(app,/const orderReadCoordinator = useRef\(createMerchantOrderReadCoordinator/);
  assert.match(app,/orderReadCoordinator\.current\.activate\(orderReadScope\)/);
  assert.match(app,/orderReadCoordinator\.current\.activate\(null\)/);
@@ -81,8 +81,8 @@ test("the Merchant app recovers on visibility, focus and reconnect, without back
  assert.match(app,/String\(d\.shop_id\)===orderReadShopId/);
  assert.match(app,/if \(!session\.current\(\) \|\| result\.kind === "stale"\) return/);
  assert.match(app,/if \(result\.kind === "failed"\)/);
- assert.match(app,/document\.visibilityState === "visible" && navigator\.onLine/);
- assert.match(app,/setInterval\(refreshVisibleOrders, 15000\)/);
+ assert.match(app,/\(document\.visibilityState === "visible" \|\| \(import\.meta\.env\.DEV && import\.meta\.env\.VITE_FIREBASE_PROJECT_ID==="local-pickup-fixture"\)\) && navigator\.onLine/);
+ assert.match(app,/setInterval\(refreshVisibleOrders, import\.meta\.env\.DEV && import\.meta\.env\.VITE_FIREBASE_PROJECT_ID==="local-pickup-fixture" \? 4000 : 10000\)/);
  assert.match(app,/window\.addEventListener\("focus", refreshVisibleOrders\)/);
  assert.match(app,/document\.addEventListener\("visibilitychange", refreshVisibleOrders\)/);
  assert.match(app,/window\.addEventListener\("online", refreshVisibleOrders\)/);

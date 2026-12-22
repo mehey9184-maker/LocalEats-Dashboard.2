@@ -21,6 +21,9 @@ export async function uploadImageToCloudinary(file: File): Promise<string> {
     throw new Error("No image file provided for upload.");
   }
 
+  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || file.size === 0 || file.size > 10 * 1024 * 1024) {
+    throw new Error("Select a JPEG, PNG, WebP or GIF image of up to 10 MB.");
+  }
   const formData = new FormData();
   formData.append("file", file);
   formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
@@ -30,6 +33,7 @@ export async function uploadImageToCloudinary(file: File): Promise<string> {
     const response = await fetch(CLOUDINARY_UPLOAD_ENDPOINT, {
       method: "POST",
       body: formData,
+      signal: AbortSignal.timeout(30_000),
     });
 
     const data = await response.json();
@@ -39,11 +43,13 @@ export async function uploadImageToCloudinary(file: File): Promise<string> {
       throw new Error(`Cloudinary upload failed: ${serverMessage}`);
     }
 
-    if (!data.secure_url) {
+    let imageUrl: URL;
+    try { imageUrl = new URL(data.secure_url); }
+    catch { throw new Error("Cloudinary response did not contain a secure image URL."); }
+    if (imageUrl.protocol !== "https:" || imageUrl.username || imageUrl.password) {
       throw new Error("Cloudinary response did not contain a secure image URL.");
     }
-
-    return data.secure_url as string;
+    return imageUrl.href;
   } catch (error: unknown) {
     if (error instanceof Error) {
       throw error;

@@ -33,10 +33,11 @@ test('only a paid Ready pickup shows the handover step on both ticket densities'
   assert.doesNotMatch(ready,/Confirm cash received|Confirm card-machine payment/);
  }
  const unpaid=render(PickupOrderActions,{...order,payment_status:'unpaid'});
- assert.match(unpaid,/Confirm cash received/);
+ assert.match(unpaid,/Confirm payment/);
+ assert.doesNotMatch(unpaid,/Confirm cash received|Confirm card-machine payment/);
  assert.doesNotMatch(unpaid,/Confirm handover|Awaiting handover/);
  const collected=render(PickupOrderActions,{...order,pickup_status:'collected',revision:4},false);
- assert.match(collected,/Pickup · Collected/);
+ assert.match(collected,/Paid at shop/);
  assert.doesNotMatch(collected,/Confirm handover|Awaiting handover/);
 });
 

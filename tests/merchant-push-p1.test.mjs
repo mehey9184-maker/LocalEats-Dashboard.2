@@ -58,8 +58,8 @@ test("new pending IDs alert even if the pending count stays unchanged",()=>{
  assert.match(app,/const newIds=\[\.\.\.pendingIds\]\.filter\(id=>!known\.has\(id\)\)/);
  assert.match(app,/String\(o\.shop_id\)===String\(currentShop\?\.id\)/);
  assert.match(app,/merchantShopGate\.status === "ready"/);
- assert.match(app,/document\.visibilityState === "visible" && navigator\.onLine/);
- assert.match(app,/setInterval\(refreshVisibleOrders, 15000\)/);
+ assert.match(app,/\(document\.visibilityState === "visible" \|\| \(import\.meta\.env\.DEV && import\.meta\.env\.VITE_FIREBASE_PROJECT_ID==="local-pickup-fixture"\)\) && navigator\.onLine/);
+ assert.match(app,/setInterval\(refreshVisibleOrders, import\.meta\.env\.DEV && import\.meta\.env\.VITE_FIREBASE_PROJECT_ID==="local-pickup-fixture" \? 4000 : 10000\)/);
  assert.match(app,/pickup_new_order/);
  assert.match(app,/void fetchOrders\(\)/);
 });

@@ -180,11 +180,29 @@ export class MerchantApi {
     return data.shop;
   }
 
+  static async saveMenuItem(shopId: string | number, itemId: string | number | null, item: Record<string, unknown>): Promise<void> {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new MerchantApiError("Sign in to edit your menu.");
+    const response = await fetch(`${getApiUrl()}/api/v1/merchant/menu/items`, {
+      method: "POST", headers: await getApiAuthHeaders(),
+      body: JSON.stringify({shop_id: String(shopId), item_id: itemId === null ? null : String(itemId), item}),
+    });
+    const data = await readJsonResponse(response);
+    if (!response.ok || data.success !== true) throw new MerchantApiError(data.error || "Menu save was not confirmed.", response.status);
+    const saved = data.item as Record<string, unknown> | undefined;
+    if (auth.currentUser?.uid !== uid || !saved || String(saved.shop_id) !== String(shopId) || saved.id == null || (itemId !== null && String(saved.id) !== String(itemId))) {
+      throw new MerchantApiError("Menu save was not confirmed. Refresh before retrying.");
+    }
+  }
+
   static async getMenuItems(shopId: string | number): Promise<MenuItem[]> {
     const uid = auth.currentUser?.uid;
     const shop = await this.getMerchantShop();
     if (!shop || String(shop.id) !== String(shopId)) throw new MerchantApiError("Menu shop ownership could not be verified.");
-    const response = await fetch(`${getApiUrl()}/api/v1/catalog/shops/${encodeURIComponent(String(shop.id))}/menu`, {headers: await getApiAuthHeaders()});
+    const path = import.meta.env.VITE_MERCHANT_MENU_WRITES_ENABLED === "true"
+      ? `/api/v1/merchant/menu/${encodeURIComponent(String(shop.id))}`
+      : `/api/v1/catalog/shops/${encodeURIComponent(String(shop.id))}/menu`;
+    const response = await fetch(`${getApiUrl()}${path}`, {headers: await getApiAuthHeaders()});
     const data = await readJsonResponse(response);
     if (!response.ok || data.success !== true || !Array.isArray(data.menu_items)) throw new MerchantApiError("Unable to load the authoritative shop menu.", response.status);
     if (!uid || auth.currentUser?.uid !== uid) throw new MerchantApiError("Your session changed. Refresh the menu.");

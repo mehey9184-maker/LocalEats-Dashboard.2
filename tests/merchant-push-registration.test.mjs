@@ -40,6 +40,6 @@ test("push payload is never treated as authoritative order details",()=>{
  assert.match(orders,/await tryMerchantPickupPush\(/);
  assert.match(ui,/if\(!active\)return;/);
  assert.match(ui,/if\(payload\.data\?\.type==="pickup_new_order"\)void fetchOrders\(true\)/);
- assert.match(ui,/setInterval\(refreshVisibleOrders, 15000\)/);
- assert.match(ui,/if \(document\.visibilityState === "visible" && navigator\.onLine\) void fetchOrders\(\)/);
+ assert.match(ui,/setInterval\(refreshVisibleOrders, import\.meta\.env\.DEV && import\.meta\.env\.VITE_FIREBASE_PROJECT_ID==="local-pickup-fixture" \? 4000 : 10000\)/);
+ assert.match(ui,/if \(\(document\.visibilityState === "visible" \|\| \(import\.meta\.env\.DEV && import\.meta\.env\.VITE_FIREBASE_PROJECT_ID==="local-pickup-fixture"\)\) && navigator\.onLine\) void fetchOrders\(\)/);
 });
