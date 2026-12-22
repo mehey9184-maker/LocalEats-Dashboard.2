@@ -1,0 +1,42 @@
+name: Merchant pickup fulfillment safety gate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/OrdersManagement.tsx'
+      - 'src/hooks/useOrderWorkflow.ts'
+      - 'src/services/merchantFulfillmentPolicy.ts'
+      - 'src/utils.ts'
+      - 'tests/merchant-pickup.test.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/merchant-pickup-fulfillment-safety.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  merchant-pickup-safety:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VITE_PICKUP_ORDERING_ENABLED: 'false'
+      PICKUP_WRITES_ENABLED: 'false'
+      MERCHANT_AVAILABILITY_WRITES_ENABLED: 'false'
+      VITE_MERCHANT_FAKE_ORDERS_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked Merchant dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run focused pickup, handover and recovery regressions
+        run: npm run test:merchant-pickup
+      - name: Compile Merchant production bundle without deployment
+        run: npm run build

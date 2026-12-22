@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {receiptText} from '../src/utils/receiptText.ts';
 import {isPickupOrder,requireOwnedShop,pickupState,mapApiOrder,pickupCommand,pickupMutationsDisabled,pickupPaymentLabel} from '../src/services/merchantPickupPolicy.ts';
+import {hasKnownOrderFulfillment,isOrderCollection,isOrderDelivery,orderFulfillmentLabel} from '../src/services/merchantFulfillmentPolicy.ts';
 const order={id:'o',shop_id:'shop-string',delivery_type:'collection',status:'pending',payment_status:'unpaid',revision:0,total_price:25,items:[{name:'Meal',quantity:1,unit_price:25,line_total:25}]};
 
 test('pickup item presentation uses server prices and keeps named kitchen instructions',()=>{
@@ -30,6 +31,33 @@ test('only persisted collection identifies pickup; historical unknown/delivery i
  const mapped=mapApiOrder({...order,status:'ready_for_pickup'});assert.equal(mapped.status,'ready');assert.equal(mapped.pickup_status,'ready_for_pickup');
  assert.throws(()=>mapApiOrder({...order,total_price:NaN}));
 });
+
+test('legacy delivery actions require an explicit persisted fulfillment type',()=>{
+ const delivery={delivery_type:'delivery',order_type:'pickup',address:'Customer address'};
+ const collection={delivery_type:'collection',order_type:'delivery',address:'Customer address'};
+ assert.equal(isOrderDelivery(delivery),true);
+ assert.equal(isOrderCollection(collection),true);
+ assert.equal(hasKnownOrderFulfillment(delivery),true);
+ assert.equal(hasKnownOrderFulfillment(collection),true);
+ assert.equal(orderFulfillmentLabel(delivery),'Delivery');
+ assert.equal(orderFulfillmentLabel(collection),'Collection');
+ for(const delivery_type of [undefined,null,'pickup','unknown']){
+  const order={delivery_type,order_type:'delivery',address:'looks like a delivery address',delivery_fee:5};
+  assert.equal(isOrderDelivery(order),false);
+  assert.equal(isOrderCollection(order),false);
+  assert.equal(hasKnownOrderFulfillment(order),false);
+  assert.equal(orderFulfillmentLabel(order),'Unavailable');
+ }
+ const workflow=readFileSync(new URL('../src/hooks/useOrderWorkflow.ts',import.meta.url),'utf8');
+ const orders=readFileSync(new URL('../src/components/OrdersManagement.tsx',import.meta.url),'utf8');
+ const sharedUtils=readFileSync(new URL('../src/utils.ts',import.meta.url),'utf8');
+ assert.match(workflow,/if\(!hasKnownOrderFulfillment\(current\)\)/);
+ assert.match(workflow,/if\(!isOrderDelivery\(orders\.find/);
+ assert.match(orders,/Fulfillment type is unavailable/);
+ assert.match(orders,/disabled=\{!isOrderDelivery\(order\) \|\| isLimitReached\}/);
+ assert.match(sharedUtils,/order\?\.delivery_type === "delivery"/);
+});
+
 test('accept/ready commands preserve canonical status and concurrency contract',()=>{
  const accept=pickupCommand(order,'accept');assert.equal(accept.path,'accept');assert.equal(accept.body.expected_revision,0);
  assert.equal(pickupCommand({...order,status:'preparing',revision:1},'ready').path,'ready');
@@ -52,7 +80,7 @@ test('all pickup writes stop before transport and original entry is retained',()
  const start=service.indexOf('private static async sendPickupCommand');
  assert.ok(service.indexOf('pickupMutationsDisabled();',start)<service.indexOf('await fetch(',start));
  const entry=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');assert.match(entry,/import App from '.\/App.tsx'/);assert.doesNotMatch(entry,/PickupMerchantApp/);
- const workflow=readFileSync(new URL('../src/hooks/useOrderWorkflow.ts',import.meta.url),'utf8');assert.match(workflow,/Pickup orders cannot enter Rider dispatch/);
+ const workflow=readFileSync(new URL('../src/hooks/useOrderWorkflow.ts',import.meta.url),'utf8');assert.match(workflow,/Rider dispatch is available only for orders with persisted delivery_type=delivery/);
 });
 
 test('pickup rows with missing schema/state cannot be silently displayed as pending',()=>{
