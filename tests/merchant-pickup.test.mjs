@@ -80,7 +80,7 @@ test('all pickup writes stop before transport and original entry is retained',()
  const start=service.indexOf('private static async sendPickupCommand');
  assert.ok(service.indexOf('pickupMutationsDisabled();',start)<service.indexOf('await fetch(',start));
  const entry=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');assert.match(entry,/import App from '.\/App.tsx'/);assert.doesNotMatch(entry,/PickupMerchantApp/);
- const workflow=readFileSync(new URL('../src/hooks/useOrderWorkflow.ts',import.meta.url),'utf8');assert.match(workflow,/Pickup orders cannot enter Rider dispatch/);
+ const workflow=readFileSync(new URL('../src/hooks/useOrderWorkflow.ts',import.meta.url),'utf8');assert.match(workflow,/Rider dispatch is available only for orders with persisted delivery_type=delivery/);
 });
 
 test('pickup rows with missing schema/state cannot be silently displayed as pending',()=>{
