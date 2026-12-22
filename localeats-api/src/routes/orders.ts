@@ -1,5 +1,6 @@
 import {assertControlledPickup, canSubmitControlledPickup} from "../middleware/controlledPickup.js";
 import {assertPickupWritesDisabled} from "../middleware/pickupWriteGate.js";
+import {assertDeliveryWritesEnabled} from "../middleware/launchCapabilityGate.js";
 import { Router, type Response } from "express";
 import { authenticateFirebase, type AuthenticatedRequest } from "../middleware/authenticateFirebase.js";
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
@@ -8,6 +9,7 @@ import {
   OrderContractError,
 } from "../orders/orderContract.js";
 import {
+  assertMerchantShopCanMutateOrders,
   lifecycleStateFromOrder,
   lifecycleUpdateFor,
   orderRequiresDeliveryProof,
@@ -41,6 +43,8 @@ const withoutDeliveryProofState = (
     delivery_pin_locked_until: _pinLockedUntil,
     ...safeOrder
   } = order;
+  // Sensitive fields are intentionally dropped from the outward response.
+  void _intentHash; void _pinHash; void _qrHash; void _pinAttempts; void _pinLockedUntil;
   return safeOrder;
 };
 
@@ -66,7 +70,7 @@ const sendOrderError = (res: Response, error: unknown): void => {
     res.status(error.status).json({ success: false, code: error.code, error: error.message });
     return;
   }
-  console.error("Order API error:", error instanceof Error ? error.message : "unknown error");
+  console.error("Order API error");
   res.status(500).json({ success: false, code: "INTERNAL_ERROR", error: "Internal Server Error" });
 };
 
@@ -93,6 +97,7 @@ router.post("/", authenticateFirebase, async (req: AuthenticatedRequest, res: Re
     if (!userId) throw new OrderContractError(401, "UNAUTHORIZED", "Authentication is required.");
 
     assertPickupWritesDisabled({delivery_type:"collection"});
+    if(req.authUser?.isAnonymous)throw new OrderContractError(403,"REGISTERED_ACCOUNT_REQUIRED","Sign in with a registered account to order.");
     const request=parsePickupInput(req.body,true);
     assertControlledPickup({shop_id:request.input.shop_id,user_id:userId});
     const result = await createPickup(supabaseAdmin, repository, userId, request);
@@ -211,6 +216,7 @@ router.post("/:id/cancel", authenticateFirebase, async (req: AuthenticatedReques
       res.status(200).json({success:true,replayed:result.replayed,order:customerOrderResponse(result.order)});
       return;
     }
+    assertDeliveryWritesEnabled(); // Non-pickup legacy mutations require a separate capability.
     if (lifecycleStateFromOrder(existing as StoredOrder) !== "pending") {
       throw new OrderContractError(
         409,
@@ -304,13 +310,11 @@ const loadMerchantOrder = async (uid: string, orderId: string): Promise<StoredOr
 
   const { data: shop, error: shopError } = await supabaseAdmin
     .from("shops")
-    .select("id,owner_id")
+    .select("id,owner_id,approval_status,archived_at")
     .eq("id", String(order.shop_id))
     .maybeSingle();
   if (shopError) throw new OrderContractError(503, "DATABASE_UNAVAILABLE", "Shop ownership could not be verified.");
-  if (!shop || shop.owner_id !== uid) {
-    throw new OrderContractError(403, "FORBIDDEN", "This order does not belong to your shop.");
-  }
+  assertMerchantShopCanMutateOrders(shop, uid, order.shop_id);
   return order as StoredOrder;
 };
 
@@ -328,6 +332,7 @@ const updateMerchantOrder = async (
     if (action === "ready") await drainPickupPush(supabaseAdmin,uid);
     return {order:result.order,replayed:result.replayed,command_receipt:merchantCommandReceipt(result)};
   }
+  assertDeliveryWritesEnabled(); // Pickup activation must not activate legacy delivery.
   const current = lifecycleStateFromOrder(order);
 
   let update: Record<string, unknown>;

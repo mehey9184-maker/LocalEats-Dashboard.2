@@ -1,8 +1,10 @@
 import {legacyOrderGuard} from "./legacyOrderGuard.js";
 import {pickupNotificationRoutes} from "./routes/pickupNotifications.js";
 import {pickupWriteGate} from "./middleware/pickupWriteGate.js";
+import {launchCapabilityGate} from "./middleware/launchCapabilityGate.js";
 import { previewReadOnlyGate } from "./middleware/previewReadOnlyGate.js";
-import express, { Request, Response, NextFunction } from "express";
+import express, { Request, Response, type RequestHandler } from "express";
+import {createApiAdmission,safeApiError} from "./middleware/apiAdmission.js";
 import cors from "cors";
 import dotenv from "dotenv";
 
@@ -19,8 +21,8 @@ import { configureApiCacheSafety } from "./middleware/apiCacheSafety.js";
 
 dotenv.config();
 
+export function createApiApp(admission?:RequestHandler){
 const app = express();
-const PORT = process.env.PORT || 4000;
 
 configureApiCacheSafety(app);
 
@@ -42,13 +44,17 @@ app.use(cors({
   // CORS only permits the preflight; Firebase auth and shop ownership still
   // authorize the actual write on the API.
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['Retry-After']
 }));
 
+if(admission) app.use(admission);
+else app.use(createApiAdmission());
 app.use(previewReadOnlyGate);
 app.use(legacyOrderGuard);
 app.use(pickupWriteGate);
-app.use(express.json());
+app.use(launchCapabilityGate);
+app.use(express.json({limit:"100kb",inflate:false}));
 
 // Routes
 app.use("/health", healthRoutes);
@@ -69,9 +75,10 @@ app.use((req: Request, res: Response) => {
 });
 
 // Generic Error Handler
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-  console.error("Unhandled error:", err);
-  res.status(500).json({ success: false, error: "Internal Server Error" });
-});
+app.use(safeApiError);
 
+return app;
+}
+
+const app=createApiApp();
 export default app;
