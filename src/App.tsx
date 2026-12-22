@@ -83,6 +83,7 @@ import { useAuthGuard } from "./hooks/useAuthGuard";
 import { useOrderWorkflow } from "./hooks/useOrderWorkflow";
 import { useShopLocation } from "./hooks/useShopLocation";
 import { useAppNavigation } from "./hooks/useAppNavigation";
+import { isRootAppWorker, observeRootUpdate } from "./utils/appUpdate";
 import { usePageNotificationAttention } from "./hooks/usePageNotificationAttention";
 import { isMerchantPreviewSimulatorEnabled } from "./services/merchantPreviewSimulator";
 import { useAppInitializer } from "./hooks/useAppInitializer";
@@ -286,37 +287,46 @@ function App() {
   }, [kitchenMode]);
 
 
-  // Version Polling for Updates
+  // Root app updates (Firebase registration is independent)
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [lastCheckTime, setLastCheckTime] = useState<string>("");
-  const currentBuildVersion = useRef(19); // Moving to v5.4 tracker
   const topNavScrollRef = useRef<HTMLDivElement>(null);
   const shopsRef = useRef<Shop[]>([]);
   const notifiedPendingOrders = useRef<{scope:string|null;ids:Set<string>}>({scope:null,ids:new Set()});
   const activeSoundRef = useRef<{ pause: () => void } | null>(null);
 
   useEffect(() => {
-    if (dataSaverMode) return;
-    const checkVersion = async () => {
+    if (!("serviceWorker" in navigator)) return;
+    const container = navigator.serviceWorker;
+    const stop = observeRootUpdate(container, window.location.origin, () => {
       setLastCheckTime(new Date().toLocaleTimeString());
+      setUpdateDismissed(false);
+      setUpdateAvailable(true);
+    });
+    let lastAttempt = 0;
+    const check = async () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      if (Date.now() - lastAttempt < 5 * 60_000) return;
       try {
-        const response = await fetch("/version.json?t=" + Date.now());
-        if (response.ok) {
-          const data = await response.json();
-          if (data.version > currentBuildVersion.current) {
-            setUpdateAvailable(true);
-          }
-        }
-      } catch {
-        // Quiet fail
-      }
+        const registration = await container.getRegistration("/");
+        if (!registration || !isRootAppWorker(registration.active, window.location.origin)) return;
+        lastAttempt = Date.now();
+        await registration.update();
+      } catch { /* Offline or a transient worker update is safe to retry later. */ }
     };
-
-    // once on mount and then every 30s
-    checkVersion();
-    const interval = setInterval(checkVersion, 30000);
-    return () => clearInterval(interval);
+    void check();
+    window.addEventListener("load", check);
+    window.addEventListener("online", check);
+    document.addEventListener("visibilitychange", check);
+    const timer = dataSaverMode ? undefined : window.setInterval(check, 5 * 60_000);
+    return () => {
+      stop();
+      window.removeEventListener("load", check);
+      window.removeEventListener("online", check);
+      document.removeEventListener("visibilitychange", check);
+      if (timer !== undefined) window.clearInterval(timer);
+    };
   }, [dataSaverMode]);
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -4317,32 +4327,7 @@ function App() {
             )}
           >
             <button
-              onClick={async () => {
-                try {
-                  if ("serviceWorker" in navigator) {
-                    const registrations =
-                      await navigator.serviceWorker.getRegistrations();
-                    for (const registration of registrations) {
-                      await registration.unregister();
-                    }
-                  }
-                  // Clear all caches
-                  if ("caches" in window) {
-                    const keys = await caches.keys();
-                    for (const key of keys) {
-                      await caches.delete(key);
-                    }
-                  }
-                } catch (e) {
-                  console.error("Force reload error:", e);
-                }
-                // Force reload without cache
-                window.location.href =
-                  window.location.origin +
-                  window.location.pathname +
-                  "?v=" +
-                  Date.now();
-              }}
+              onClick={() => window.location.reload()}
               className="flex items-center gap-3 text-left cursor-pointer"
             >
               <div className="relative shrink-0">
