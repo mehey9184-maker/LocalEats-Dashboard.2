@@ -1,3 +1,6 @@
+import {makePickupMealReviewsRouter} from "./routes/pickupMealReviews.js";
+import {authenticateFirebase} from "./middleware/authenticateFirebase.js";
+import {supabaseAdmin} from "./lib/supabaseAdmin.js";
 import {legacyOrderGuard} from "./legacyOrderGuard.js";
 import {pickupNotificationRoutes} from "./routes/pickupNotifications.js";
 import {pickupWriteGate} from "./middleware/pickupWriteGate.js";
@@ -68,6 +71,7 @@ app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/catalog", catalogRoutes);
 app.use("/api/v1/profiles", customerProfilesRouter);
 app.use("/api/v1", pickupNotificationRoutes);
+app.use("/api/v1/pickup-reviews",makePickupMealReviewsRouter({rpc:(name,args)=>supabaseAdmin.rpc(name,args),authenticate:authenticateFirebase}));
 
 // 404 Handler
 app.use((req: Request, res: Response) => {

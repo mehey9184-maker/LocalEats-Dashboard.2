@@ -1,0 +1,40 @@
+// Disposable PGlite database; no connected Supabase credentials or real orders.
+import assert from 'node:assert/strict';import{readFileSync}from'node:fs';
+const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
+const db=new PGlite();
+const ids={a:'00000000-0000-4000-8000-000000000001',b:'00000000-0000-4000-8000-000000000002',c:'00000000-0000-4000-8000-000000000003',d:'00000000-0000-4000-8000-000000000004'};
+try{
+ await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
+ create table public.shops(id text primary key,name text);create table public.orders(id uuid primary key,shop_id text references public.shops(id),user_id text,delivery_type text,status text,payment_status text);
+ create table public.pickup_order_events(id uuid default gen_random_uuid() primary key,order_id uuid references public.orders(id),kind text,occurred_at timestamptz,unique(order_id,kind));
+ insert into public.shops values('shop-1','Local meal shop'),('shop-2','Other restaurant');
+ insert into public.orders values('${ids.a}','shop-1','customer','collection','collected','paid'),('${ids.b}','shop-2','other','collection','collected','paid'),('${ids.c}','shop-1','customer','collection','ready_for_pickup','unpaid'),('${ids.d}','shop-1','customer','collection','collected','paid');
+ insert into public.pickup_order_events(order_id,kind,occurred_at)values('${ids.a}','collected',now()-interval '30 minutes'),('${ids.b}','collected',now()-interval '30 minutes'),('${ids.c}','ready',now()-interval '30 minutes'),('${ids.d}','collected',now()-interval '10 minutes');
+ grant select on public.shops,public.orders,public.pickup_order_events to service_role;`);
+ await db.exec(readFileSync('supabase/drafts/pickup_meal_reviews.sql','utf8'));
+ const one=async(sql,params=[])=>Object.values((await db.query(sql,params)).rows[0])[0];
+ const prompt=async(uid)=>one('select public.pickup_meal_review_prompt($1)',[uid]);
+ const action=async(uid,id,kind,rating=null,comment=null)=>one('select public.pickup_meal_review_action($1,$2,$3,$4,$5)',[uid,id,kind,rating,comment]);
+ await db.exec('set role service_role');
+ const p=await prompt('customer');assert.equal(p.order_id,ids.a);assert.equal(p.restaurant_name,'Local meal shop');
+ await assert.rejects(()=>action('customer',ids.b,'submit',5),/REVIEW_NOT_ELIGIBLE/);
+ await assert.rejects(()=>action('customer',ids.c,'submit',5),/REVIEW_NOT_ELIGIBLE/);
+ await assert.rejects(()=>action('customer',ids.d,'submit',5),/REVIEW_NOT_DUE/);
+ await assert.rejects(()=>action('customer',ids.a,'submit',0),/INVALID_REVIEW/);
+ const later=await action('customer',ids.a,'later');assert.equal(later.status,'later');assert.ok(Date.parse(later.available_at)>Date.now()+59*60000);
+ assert.equal((await action('customer',ids.a,'later')).available_at,later.available_at,'Duplicate Later must not keep extending the window');
+ await assert.rejects(()=>action('customer',ids.a,'submit',5),/REVIEW_NOT_DUE/);
+ assert.equal((await prompt('customer')).order_id,ids.d,'Another independent collected order remains independent');
+ await db.exec('reset role');
+ await db.query("update public.pickup_meal_reviews set available_at=now()-interval '1 minute' where order_id=$1",[ids.a]);
+ await db.exec('set role service_role');
+ assert.equal((await action('customer',ids.a,'submit',4,'Very good')).status,'submitted');
+ assert.equal((await action('customer',ids.a,'submit',4,'Very good')).status,'submitted');
+ await assert.rejects(()=>action('customer',ids.a,'submit',1,'Different'),/REVIEW_FINAL/);
+ assert.equal((await action('other',ids.b,'skip')).status,'skipped');
+ await assert.rejects(()=>action('other',ids.b,'submit',5),/REVIEW_FINAL/);
+ await db.exec('reset role;set role anon');
+ await assert.rejects(()=>prompt('customer'),/permission denied/);
+ await assert.rejects(()=>db.query('select * from public.pickup_meal_reviews'),/permission denied/);
+ console.log('PASS payment + actual collection + 20 minutes, restaurant identity, one-hour later, terminal idempotency, cross-account denial, anonymous denial');
+}finally{await db.close();}
