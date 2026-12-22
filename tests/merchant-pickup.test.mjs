@@ -54,7 +54,7 @@ test('legacy delivery actions require an explicit persisted fulfillment type',()
  assert.match(workflow,/if\(!hasKnownOrderFulfillment\(current\)\)/);
  assert.match(workflow,/if\(!isOrderDelivery\(orders\.find/);
  assert.match(orders,/Fulfillment type is unavailable/);
- assert.match(orders,/disabled=\{!isOrderDelivery\(order\) \|\| \(isLimitReached\)\}/);
+ assert.match(orders,/disabled=\{!isOrderDelivery\(order\) \|\| isLimitReached\}/);
  assert.match(sharedUtils,/order\?\.delivery_type === "delivery"/);
 });
 
