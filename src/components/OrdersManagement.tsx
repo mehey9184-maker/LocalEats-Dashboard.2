@@ -4,6 +4,7 @@ import {PreviewFakeOrderCard,PreviewFakeOrderTrigger,usePreviewFakeOrders} from 
 import {OrdersFocusedWorkspace} from "./OrdersFocusedWorkspace";
 import {isMerchantOrdersFocusedEnabled} from "../services/merchantPreviewSimulator";
 import {isPickupOrder,pickupPaymentLabel,pickupOrderingEnabled} from "../services/merchantPickupPolicy";
+import {hasKnownOrderFulfillment,isOrderCollection,isOrderDelivery as isExplicitOrderDelivery,orderFulfillmentLabel} from "../services/merchantFulfillmentPolicy";
 import { OrderService } from '../services/OrderService';
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
@@ -77,10 +78,7 @@ import { NoLinkedRiderModal } from "./NoLinkedRiderModal";
 import { DispatchAlertModal } from "./DispatchAlertModal";
 import { format } from "date-fns";
 
-export const isOrderDelivery = (order: Order): boolean => {
-  if(isPickupOrder(order))return false;
-  return order.order_type === "delivery" || !!order.address;
-};
+export const isOrderDelivery = (order: Order): boolean => isExplicitOrderDelivery(order);
 
 export function safeGetOrderItems(rawItems: unknown): (string | { name: string; quantity: number; price?: number; notes?: string })[] {
   if (!rawItems) return [];
@@ -419,6 +417,13 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
 
   const renderRiderStatusBadge = (order: Order) => {
     if (isPickupOrder(order)) return <PickupOrderActions order={order}/>;
+    if (!hasKnownOrderFulfillment(order)) {
+      return (
+        <div role="status" className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 text-amber-900 text-[9px] font-bold uppercase">
+          <AlertTriangle size={11} aria-hidden="true" /> Fulfillment unavailable · Refresh order
+        </div>
+      );
+    }
     if (!isOrderDelivery(order)) {
       return (
         <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 text-[8px] font-extrabold uppercase">
@@ -441,7 +446,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
             <AlertTriangle size={11} className="text-amber-500 shrink-0" />
             <span>Finding Rider (Unassigned)</span>
           </div>
-          <button disabled={isPickupOrder(order)}
+          <button disabled={!isOrderDelivery(order)}
             onClick={(e) => {
               e.stopPropagation();
               if (connectedRiders.length === 0 && !currentShop?.linked_rider_id) {
@@ -854,7 +859,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
               <p style="margin: 2px 0; font-size: 11px;">EATS WITH LOCAL ROOTS</p>
               <p style="margin: 4px 0 2px 0;">Order ID: #LE-${order.id}</p>
               <p style="margin: 2px 0;">${new Date(order.created_at).toLocaleString()}</p>
-              <p style="margin: 2px 0; font-weight: bold; text-transform: uppercase;">Fulfillment: ${!isOrderDelivery(order) ? "COLLECTION" : "DELIVERY"}</p>
+              <p style="margin: 2px 0; font-weight: bold; text-transform: uppercase;">Fulfillment: ${orderFulfillmentLabel(order).toUpperCase()}</p>
             </div>
             <div class="items">
               ${formattedItems}
@@ -937,7 +942,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
               <p style="margin: 2px 0; font-size: 11px;">EATS WITH LOCAL ROOTS</p>
               <p style="margin: 4px 0 2px 0;">Order ID: #LE-${order.id}</p>
               <p style="margin: 2px 0;">${new Date(order.created_at).toLocaleString()}</p>
-              <p style="margin: 2px 0; font-weight: bold; text-transform: uppercase;">Fulfillment: ${!isOrderDelivery(order) ? "COLLECTION" : "DELIVERY"}</p>
+              <p style="margin: 2px 0; font-weight: bold; text-transform: uppercase;">Fulfillment: ${orderFulfillmentLabel(order).toUpperCase()}</p>
             </div>
 
             <div class="items">
@@ -1063,7 +1068,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
            LOCALEATS ORDER
 Order ID: #LE-${order.id}
 Date: ${new Date(order.created_at).toLocaleString()}
-Type: ${!isOrderDelivery(order) ? "COLLECTION" : "DELIVERY"}
+Type: ${orderFulfillmentLabel(order).toUpperCase()}
 ----------------------------------------
 ${itemsText}
 ----------------------------------------
@@ -1535,9 +1540,13 @@ Notes: "${order.notes || "None"}"
                               <span className="bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 text-[10px] font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1 border border-indigo-200/50">
                                 🛵 DELIVERY
                               </span>
-                            ) : (
+                            ) : isOrderCollection(order) ? (
                               <span className="bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1 border border-amber-200/50">
                                 🛍️ COLLECTION
+                              </span>
+                            ) : (
+                              <span role="status" className="bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 text-[10px] font-extrabold px-2.5 py-1 rounded-xl border border-amber-200/50">
+                                FULFILLMENT UNAVAILABLE
                               </span>
                             )}
                             <span className={cn(
@@ -1628,7 +1637,7 @@ Notes: "${order.notes || "None"}"
                               </div>
                             )}
                             {order.status !== 'completed' && order.status !== 'cancelled' && (
-                              <button disabled={isPickupOrder(order)}
+                              <button disabled={!isOrderDelivery(order)}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const newEta = prompt("Enter estimated delivery time (e.g. 20-30 mins):", order.estimated_delivery_time || "25 mins");
@@ -1814,9 +1823,7 @@ Notes: "${order.notes || "None"}"
                                 Fulfillment
                               </span>
                               <div className="inline-flex items-center px-2 py-1 rounded bg-secondary/10 text-secondary text-xs font-black uppercase tracking-widest">
-                                {!isOrderDelivery(order)
-                                  ? "Customer Collection"
-                                  : "Delivery"}
+                                {orderFulfillmentLabel(order)}
                               </div>
                             </div>
                             <div className="space-y-1">
@@ -2011,7 +2018,7 @@ Notes: "${order.notes || "None"}"
                                     </p>
                                     {order.rider_id &&
                                       order.delivery_status !== "delivered" && (
-                                        <button disabled={isPickupOrder(order)}
+                                        <button disabled={!isOrderDelivery(order)}
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             onUnassignRider(order.id);
@@ -2117,7 +2124,7 @@ Notes: "${order.notes || "None"}"
                                 </div>
                               )}
 
-                              {!isOrderDelivery(order) && (
+                              {isOrderCollection(order) && (
                                 <div className="space-y-4 sm:col-span-2 border-t border-outline-variant/10 pt-6 mt-2">
                                   <div className="flex items-center justify-between">
                                     <span className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
@@ -2139,6 +2146,11 @@ Notes: "${order.notes || "None"}"
                                 </div>
                               )}
 
+                              {!hasKnownOrderFulfillment(order) && (
+                                <p role="alert" className="sm:col-span-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                                  Fulfillment type is unavailable. Refresh this order; Accept, Ready and Rider actions are disabled.
+                                </p>
+                              )}
                               {isOrderDelivery(order) && !order.delivery_status &&
                                 order.status !== "completed" && (
                                   <div className="space-y-2">
@@ -2236,7 +2248,7 @@ Notes: "${order.notes || "None"}"
                                                       Repair
                                                     </button>
                                                   ) : isOffline ? null : (
-                                                    <button disabled={isPickupOrder(order)}
+                                                    <button disabled={!isOrderDelivery(order)}
                                                       onClick={(e) => {
                                                         e.stopPropagation();
                                                         if (rider.connection_code === "IN-HOUSE") {
@@ -2267,7 +2279,7 @@ Notes: "${order.notes || "None"}"
                                               </div>
                                             );
                                           })}
-                                          <button disabled={isPickupOrder(order)}
+                                          <button disabled={!isOrderDelivery(order)}
                                             onClick={(e) => {
                                               e.stopPropagation();
                                               onRequestRider(order.id);
@@ -2280,7 +2292,7 @@ Notes: "${order.notes || "None"}"
                                         </div>
                                       </div>
                                     ) : (
-                                      <button disabled={isPickupOrder(order)}
+                                      <button disabled={!isOrderDelivery(order)}
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           if (connectedRiders.length > 0) {
@@ -2319,7 +2331,7 @@ Notes: "${order.notes || "None"}"
                             <div className="flex-1 flex flex-col gap-2">
                               {isOrderDelivery(order) &&
                                 !order.delivery_status && (
-                                  <button disabled={isPickupOrder(order)}
+                                  <button disabled={!isOrderDelivery(order)}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       onRequestRider(order.id);
@@ -2361,7 +2373,7 @@ Notes: "${order.notes || "None"}"
                                     placeholder="Receipt message..."
                                   />
                                   <div className="flex gap-2">
-                                    <button disabled={isPickupOrder(order)}
+                                    <button disabled={!isOrderDelivery(order)}
                                       onClick={() => {
                                         const finalMsg = orderNotes ? `Notes: ${orderNotes} | Msg: ${customMessage}` : customMessage;
                                         onUpdateStatus(
@@ -2400,7 +2412,7 @@ Notes: "${order.notes || "None"}"
                                     onClick={() =>
                                       setAcceptingOrderId(order.id)
                                     }
-                                    disabled={isPickupOrder(order) || (isLimitReached)}
+                                    disabled={!isOrderDelivery(order) || isLimitReached}
                                     className={cn(
                                       "w-full bg-primary text-white font-bold rounded-full shadow-md hover:bg-primary-container transition-colors disabled:opacity-50 disabled:grayscale",
                                       kitchenMode
@@ -2419,7 +2431,7 @@ Notes: "${order.notes || "None"}"
                             <div className="flex-1 flex flex-col gap-2">
                               {isOrderDelivery(order) &&
                                 !order.delivery_status && (
-                                  <button disabled={isPickupOrder(order)}
+                                  <button disabled={!isOrderDelivery(order)}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       onRequestRider(order.id);
@@ -2457,7 +2469,7 @@ Notes: "${order.notes || "None"}"
                                       />
                                     </div>
                                     <div className="flex gap-2">
-                                      <button disabled={isPickupOrder(order)}
+                                      <button disabled={!isOrderDelivery(order)}
                                         onClick={() => {
                                           onUpdateStatus(order.id, "preparing", undefined, estimatedTime);
                                           setPreparingOrderId(null);
@@ -2477,6 +2489,7 @@ Notes: "${order.notes || "None"}"
                                 ) : (
                                   <button
                                     onClick={() => setPreparingOrderId(order.id)}
+                                    disabled={!isOrderDelivery(order)}
                                     className={cn(
                                       "w-full bg-primary text-white font-bold rounded-full shadow-md hover:bg-primary-container transition-colors mb-2",
                                       kitchenMode
@@ -2511,7 +2524,7 @@ Notes: "${order.notes || "None"}"
                                   </div>
                                   <div className="flex gap-2">
                                     <button
-                                      disabled={isPickupOrder(order) || (updatingOrderId === order.id)}
+                                      disabled={!isOrderDelivery(order) || (updatingOrderId === order.id)}
                                       onClick={async () => {
                                         setUpdatingOrderId(order.id);
                                         await onUpdateStatus(
@@ -2539,7 +2552,7 @@ Notes: "${order.notes || "None"}"
                               ) : (
                                 <button
                                   onClick={() => setReadyOrderId(order.id)}
-                                  disabled={isPickupOrder(order) || (updatingOrderId === order.id)}
+                                  disabled={!isOrderDelivery(order) || (updatingOrderId === order.id)}
                                   className={cn(
                                     "w-full bg-gradient-to-br from-primary to-primary-container text-white font-bold rounded-full shadow-[0_8px_24px_-4px_rgba(167,52,0,0.2)] hover:scale-[0.98] transition-transform",
                                     kitchenMode
@@ -2554,7 +2567,7 @@ Notes: "${order.notes || "None"}"
                             </div>
                           )}
                           {order.status === "ready" && (
-                            <button disabled={isPickupOrder(order)}
+                            <button disabled={!isOrderDelivery(order)}
                               onClick={() =>
                                 onUpdateStatus(order.id, "completed")
                               }
@@ -2569,7 +2582,7 @@ Notes: "${order.notes || "None"}"
                           <div className="flex gap-2">
                             <button
                               type="button"
-                              disabled={isPickupOrder(order)}
+                              disabled={!isOrderDelivery(order)}
                               onClick={() =>
                                 setChatOrderId(
                                   chatOrderId === order.id ? null : order.id,
@@ -2599,7 +2612,7 @@ Notes: "${order.notes || "None"}"
                             </button>
                             {order.status !== "completed" &&
                               order.status !== "cancelled" && (
-                                <button disabled={isPickupOrder(order)}
+                                <button disabled={!isOrderDelivery(order)}
                                   onClick={() => {
                                     setCancellingOrder(order);
                                     setCancelReasonPreset("Out of ingredients / Items unavailable");
@@ -3447,9 +3460,9 @@ Notes: "${order.notes || "None"}"
                         <div className="mt-2 flex items-center justify-between gap-1.5 text-[10px] text-on-surface-variant">
                           <span className={cn(
                             "px-2 py-0.5 rounded-full font-bold uppercase text-[8px]",
-                            !isOrderDelivery(order) ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400"
+                            !hasKnownOrderFulfillment(order) ? "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200" : isOrderCollection(order) ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400"
                           )}>
-                            {!isOrderDelivery(order) ? "collection" : "delivery"}
+                            {orderFulfillmentLabel(order).toLowerCase()}
                           </span>
                           <AddressDisplay address={order.address} city={order.city} className="text-[10px] max-sm:text-[9px] font-medium max-w-[170px]" maxParts={2} />
                         </div>
@@ -3474,7 +3487,7 @@ Notes: "${order.notes || "None"}"
                               placeholder="Receipt message..."
                             />
                             <div className="flex gap-2">
-                              <button disabled={isPickupOrder(order)}
+                              <button disabled={!isOrderDelivery(order)}
                                 onClick={() => {
                                   const finalMsg = orderNotes ? `Notes: ${orderNotes} | Msg: ${customMessage}` : customMessage;
                                   onUpdateStatus(order.id, "preparing", finalMsg);
@@ -3504,7 +3517,7 @@ Notes: "${order.notes || "None"}"
                                 <span className="text-[8px] font-bold text-error leading-none mb-0.5">LIMIT REACHED</span>
                               )}
                               <button
-                                disabled={isPickupOrder(order) || (isLimitReached)}
+                                disabled={!isOrderDelivery(order) || isLimitReached}
                                 onClick={async (e) => {
                                   e.stopPropagation();
                                   if (isOrderDelivery(order) && !order.rider_id && connectedRiders.length === 0 && !currentShop?.linked_rider_id) {
@@ -3659,7 +3672,7 @@ Notes: "${order.notes || "None"}"
                         {/* Delivery Track Badge & Gated Dispatch Action */}
                         <div className="mt-2.5 space-y-1.5">
                           {isDelivery && order.status !== "dispatched" && (
-                            <button disabled={isPickupOrder(order)}
+                            <button disabled={!isOrderDelivery(order)}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!order.rider_id && connectedRiders.length === 0 && !currentShop?.linked_rider_id) {
@@ -3699,7 +3712,7 @@ Notes: "${order.notes || "None"}"
                                 autoFocus
                               />
                               <div className="flex gap-2">
-                                <button disabled={isPickupOrder(order)}
+                                <button disabled={!isOrderDelivery(order)}
                                   onClick={() => {
                                     onUpdateStatus(order.id, "preparing", undefined, estimatedTime);
                                     setPreparingOrderId(null);
@@ -3748,7 +3761,7 @@ Notes: "${order.notes || "None"}"
                                 autoFocus
                               />
                               <div className="flex gap-2">
-                                <button disabled={isPickupOrder(order)}
+                                <button disabled={!isOrderDelivery(order)}
                                   onClick={() => {
                                     onUpdateStatus(order.id, "ready", undefined, estimatedTime);
                                     setReadyOrderId(null);
@@ -3768,7 +3781,7 @@ Notes: "${order.notes || "None"}"
                           ) : (
                             <div className="mt-4 pt-4 border-t-2 border-dashed border-outline-variant/20 flex flex-col items-stretch gap-4">
                               <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
-                              <button disabled={isPickupOrder(order)}
+                              <button disabled={!isOrderDelivery(order)}
                                 onClick={(e) => {
                                   setReadyOrderId(order.id);
                                   const card = e.currentTarget.closest(".order-card");
@@ -3924,7 +3937,7 @@ Notes: "${order.notes || "None"}"
                         {/* Gated Dispatch Action & Rider details */}
                         {isOrderDelivery(order) && order.status !== "dispatched" && (
                           <div className="mt-2.5">
-                            <button disabled={isPickupOrder(order)}
+                            <button disabled={!isOrderDelivery(order)}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (!order.rider_id && connectedRiders.length === 0 && !currentShop?.linked_rider_id) {
