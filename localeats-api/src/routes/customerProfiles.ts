@@ -2,6 +2,7 @@ import {Router, type RequestHandler} from "express";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {authenticateFirebase, type AuthenticatedRequest} from "../middleware/authenticateFirebase.js";
 import {supabaseAdmin} from "../lib/supabaseAdmin.js";
+import {canSubmitControlledPickup,CONTROLLED_PICKUP_SHOP} from "../middleware/controlledPickup.js";
 
 // The only profile columns readable/writable by this route. Role, approval,
 // user_id and updated_at are NEVER accepted as client-controlled fields.
@@ -85,8 +86,11 @@ export class SupabaseProfileStore implements ProfileStore {
   }
 }
 
-export const profileWritesEnabled=()=>process.env.PROFILE_WRITES_ENABLED==="true";
-type Options={store:ProfileStore; authenticate?:RequestHandler; writesEnabled?:()=>boolean};
+// The private pickup pilot needs real profile saves without enabling the
+// independent public profile-write capability. Identity is verified Firebase UID.
+export const profileWritesEnabled=(uid?:string)=>process.env.PROFILE_WRITES_ENABLED==="true" ||
+  (!!uid && canSubmitControlledPickup({user_id:uid,shop_id:CONTROLLED_PICKUP_SHOP}));
+type Options={store:ProfileStore; authenticate?:RequestHandler; writesEnabled?:(uid:string)=>boolean};
 export function makeCustomerProfilesRouter(options:Options){
   const router=Router();
   router.use((_req,res,next)=>{res.set("Cache-Control","no-store");next();});
@@ -106,7 +110,7 @@ export function makeCustomerProfilesRouter(options:Options){
     }catch{res.status(503).json({success:false,code:"PROFILE_READ_UNAVAILABLE"});}
   });
   router.post("/me",async(req:AuthenticatedRequest,res)=>{
-    if(!(options.writesEnabled??profileWritesEnabled)()){
+    if(!(options.writesEnabled??profileWritesEnabled)(req.authUser!.uid)){
       res.status(503).json({success:false,code:"PROFILE_WRITES_DISABLED",
         error:"Profile saving is not activated yet. No data was saved."});return;
     }
