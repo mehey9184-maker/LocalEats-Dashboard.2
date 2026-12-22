@@ -1,5 +1,5 @@
 import {pickupHomeOrders,pickupReadyCount,pickupReportCsv,pickupDayKey} from "../services/merchantHomePickup";
-import {pickupOrderingEnabled} from "../services/merchantPickupPolicy";
+import {pickupOrderingEnabled,merchantOrderReference} from "../services/merchantPickupPolicy";
 import { MerchantPhoto } from "../components/MerchantPhoto";
 
 import { syncShopAvailability } from "../utils/availabilityChecker";
@@ -1543,7 +1543,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                   </div>
                   <div>
                     <p className="text-sm font-bold text-on-surface leading-snug">
-                      Order <span className="text-primary font-mono tracking-tighter">#{order.id.toString().slice(-4)}</span>{" "}
+                      Order <span className="text-primary font-mono tracking-tighter">#{merchantOrderReference(order)}</span>{" "}
                       {order.status === "completed" ? "Completed" : order.status === "cancelled" ? "Cancelled" : "Received"}
                     </p>
                     <p className="text-[10px] md:text-xs text-on-surface-variant/80 font-medium mt-0.5">

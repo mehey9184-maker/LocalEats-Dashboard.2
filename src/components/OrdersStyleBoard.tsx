@@ -1,7 +1,7 @@
 import React,{useMemo,useState} from "react";
 import {ChevronDown, ChevronUp, ShoppingBag} from "lucide-react";
 import type {Order} from "../types";
-import {isPickupOrder,pickupPaymentLabel} from "../services/merchantPickupPolicy";
+import {isPickupOrder,pickupPaymentLabel,merchantOrderReference} from "../services/merchantPickupPolicy";
 import {PickupOrderActions} from "./PickupOrderActions";
 import {OrderCustomerNote} from "./OrderCustomerNote";
 import {PreviewFakeOrderCard,type PreviewTestPickupOrder,type PreviewTestPickupAction} from "./PreviewFakeOrders";
@@ -40,7 +40,7 @@ function RealOrderTicket({order,style,index,renderRealOrder}:{
  }>
    <div className="flex items-start justify-between gap-2 min-w-0">
      <div className="min-w-0">
-       <p className="font-mono text-[11px] font-extrabold text-slate-900 dark:text-zinc-100 break-all">#{String(order.id).slice(-9).toUpperCase()}</p>
+       <p className="font-mono text-[11px] font-extrabold text-slate-900 dark:text-zinc-100 break-all">#{pickup ? merchantOrderReference(order) : String(order.id).slice(-9).toUpperCase()}</p>
        {roomy&&<p className="text-[10px] text-on-surface-variant mt-1">{pickup?"Counter pickup":"Existing order"}</p>}
      </div>
      <span className="text-[10px] whitespace-nowrap font-semibold text-on-surface-variant">{orderTime(order.created_at)}</span>

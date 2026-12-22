@@ -2433,6 +2433,7 @@ function App() {
                   onConvertOrderToPickup={convertOrderToPickup}
                   onDeleteAllOrders={deleteAllOrders}
                   loading={loading}
+                  orderReadState={orderReadStatus.state}
                   onRefresh={fetchOrders}
                   kitchenMode={kitchenMode}
                   setKitchenMode={setKitchenMode}

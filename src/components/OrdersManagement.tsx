@@ -3,7 +3,7 @@ import {PickupOrderActions} from "./PickupOrderActions";
 import {PreviewFakeOrderCard,PreviewFakeOrderTrigger,usePreviewFakeOrders} from "./PreviewFakeOrders";
 import {OrdersFocusedWorkspace} from "./OrdersFocusedWorkspace";
 import {isMerchantOrdersFocusedEnabled} from "../services/merchantPreviewSimulator";
-import {isPickupOrder,pickupPaymentLabel,pickupOrderingEnabled} from "../services/merchantPickupPolicy";
+import {isPickupOrder,pickupPaymentLabel,pickupOrderingEnabled,merchantOrderReference} from "../services/merchantPickupPolicy";
 import { OrderService } from '../services/OrderService';
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
@@ -107,6 +107,7 @@ export interface OrdersManagementProps {
   onConvertOrderToPickup?: (id: string) => Promise<void> | void;
   onDeleteAllOrders: () => void;
   loading: boolean;
+  orderReadState?: "unverified"|"fresh"|"failed";
   onRefresh: () => void;
   kitchenMode: boolean;
   setKitchenMode: (val: boolean) => void;
@@ -302,6 +303,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   onConvertOrderToPickup,
   onDeleteAllOrders,
   loading,
+  orderReadState="fresh",
   onRefresh,
   kitchenMode,
   setKitchenMode,
@@ -1523,7 +1525,7 @@ Notes: "${order.notes || "None"}"
                             <span
                               className="px-3 py-1 bg-primary text-on-primary font-mono text-xs md:text-sm font-black uppercase tracking-wider rounded-xl shadow-xs inline-flex items-center gap-1"
                             >
-                              #LE-{order.id.length > 8 ? order.id.slice(-6).toUpperCase() : order.id}
+                              {isPickupOrder(order) ? "#"+merchantOrderReference(order) : "#LE-"+(order.id.length > 8 ? order.id.slice(-6).toUpperCase() : order.id)}
                             </span>
                             {isReturning && (
                               <span className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1 border border-emerald-200/50">
@@ -2694,9 +2696,9 @@ Notes: "${order.notes || "None"}"
     );
   };
 
-  if (loading) {
+  if (loading || orderReadState === "unverified") {
     return (
-      <div className="space-y-12">
+      <div role="status" aria-label="Loading verified orders" className="space-y-12">
         <Skeleton className="h-40 rounded-3xl" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -3227,10 +3229,10 @@ Notes: "${order.notes || "None"}"
               </div>
               <div className="space-y-2">
                 <h4 className="font-headline text-2xl font-bold">
-                  {viewMode === "active" ? (isReadOnlyPreview ? "No verified real orders" : "All caught up!") : "No history yet"}
+                  {orderReadState === "failed" ? "Order status unavailable" : viewMode === "active" ? (isReadOnlyPreview ? "No verified real orders" : "All caught up!") : "No history yet"}
                 </h4>
                 <p className="text-on-surface-variant max-w-xs mx-auto">
-                  {viewMode === "active"
+                  {orderReadState === "failed" ? "Couldn’t verify the order list. Retry before assuming the queue is empty." : viewMode === "active"
                     ? (isReadOnlyPreview ? "Use Simulate order to test the pickup workflow without creating a real order. Verified real orders will appear separately." : "Your kitchen is currently clear. New orders will appear here as they arrive.")
                     : "Completed orders will appear here once they are fulfilled."}
                 </p>
@@ -3344,7 +3346,7 @@ Notes: "${order.notes || "None"}"
                           setDragOverPendingId(null);
                         }}
                         className={cn(
-                          "order-card bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2 cursor-grab active:cursor-grabbing",
+                          "order-card shrink-0 min-w-0 bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2 cursor-grab active:cursor-grabbing",
                           isSelected ? "border-primary ring-2 ring-primary/30" : "",
                           isDragging ? "opacity-40 scale-[0.98] border-dashed border-primary ring-2 ring-primary/20" : "",
                           isDragOver ? "border-primary bg-primary/[0.04] ring-2 ring-primary shadow-md -translate-y-1" : "",
@@ -3389,7 +3391,7 @@ Notes: "${order.notes || "None"}"
                             <div>
                               <div className="flex items-center gap-1.5">
                                 <span className="text-[10px] font-mono font-black text-primary uppercase">
-                                  #{order.id.slice(-4).toUpperCase()}
+                                  #{merchantOrderReference(order)}
                                 </span>
                                 <span className="px-1.5 py-0.2 rounded text-[8px] font-black font-mono bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20" title="Priority rank">
                                   P{index + 1}
@@ -3590,7 +3592,7 @@ Notes: "${order.notes || "None"}"
                         layoutId={order.id}
                         key={order.id}
                         className={cn(
-                          "order-card bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2",
+                          "order-card shrink-0 min-w-0 bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2",
                           isFindingRider
                             ? "border-2 border-amber-500 ring-2 ring-amber-500/30 animate-pulse bg-gradient-to-b from-amber-500/5 via-transparent to-transparent dark:from-amber-500/10"
                             : isDispatched
@@ -3605,7 +3607,7 @@ Notes: "${order.notes || "None"}"
                         <div className="flex justify-between items-start gap-2">
                           <div>
                             <span className="text-[10px] font-mono font-black text-primary uppercase">
-                              #{order.id.slice(-4).toUpperCase()}
+                              #{merchantOrderReference(order)}
                             </span>
                             <h4 className="font-bold text-sm text-on-surface mt-0.5">{order.customer_name}</h4>
                             {/* Custom Tags display */}
@@ -3853,7 +3855,7 @@ Notes: "${order.notes || "None"}"
                         layoutId={order.id}
                         key={order.id}
                         className={cn(
-                          "order-card bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2",
+                          "order-card shrink-0 min-w-0 bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2",
                           isFindingRider
                             ? "border-2 border-amber-500 ring-2 ring-amber-500/30 animate-pulse bg-gradient-to-b from-amber-500/5 via-transparent to-transparent dark:from-amber-500/10"
                             : isDispatched
@@ -3868,7 +3870,7 @@ Notes: "${order.notes || "None"}"
                         <div className="flex justify-between items-start gap-2">
                           <div>
                             <span className="text-[10px] font-mono font-black text-primary uppercase">
-                              #{order.id.slice(-4).toUpperCase()}
+                              #{merchantOrderReference(order)}
                             </span>
                             <h4 className="font-bold text-sm text-on-surface mt-0.5">{order.customer_name}</h4>
                             {/* Custom Tags display */}
@@ -4015,12 +4017,12 @@ Notes: "${order.notes || "None"}"
                       <motion.div
                         layoutId={order.id}
                         key={order.id}
-                        className="order-card bg-white dark:bg-zinc-900 border border-outline-variant/10 rounded-2xl p-4 shadow-xs relative overflow-hidden group opacity-75"
+                        className="order-card shrink-0 min-w-0 bg-white dark:bg-zinc-900 border border-outline-variant/10 rounded-2xl p-4 shadow-xs relative overflow-hidden group opacity-75"
                       >
                         <div className="flex justify-between items-start gap-2">
                           <div>
                             <span className="text-[10px] font-mono font-black text-primary uppercase">
-                              #{order.id.slice(-4).toUpperCase()}
+                              #{merchantOrderReference(order)}
                             </span>
                             <h4 className="font-bold text-sm text-on-surface mt-0.5">{order.customer_name}</h4>
                             {/* Custom Tags display */}

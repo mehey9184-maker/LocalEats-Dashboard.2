@@ -82,3 +82,6 @@ export function pickupAmountLabel(order:unknown):string {
  const fee=typeof value.service_fee==="number" && Number.isFinite(value.service_fee) && value.service_fee>=0 ? `R ${value.service_fee.toFixed(2)}` : "unavailable";
  return `Pay at shop: R ${value.total_price.toFixed(2)} · Pickup service fee: ${fee}`;
 }
+
+// Pickup display matches Customer Track pickup and the home mini-tracker. Full ID remains authoritative.
+export function merchantOrderReference(order:{id:string;delivery_type?:unknown}):string {return isPickupOrder(order)?String(order.id).slice(0,8):String(order.id).slice(-4).toUpperCase();}
