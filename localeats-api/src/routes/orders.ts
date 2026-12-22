@@ -8,6 +8,7 @@ import {
   OrderContractError,
 } from "../orders/orderContract.js";
 import {
+  assertMerchantShopCanMutateOrders,
   lifecycleStateFromOrder,
   lifecycleUpdateFor,
   orderRequiresDeliveryProof,
@@ -306,13 +307,11 @@ const loadMerchantOrder = async (uid: string, orderId: string): Promise<StoredOr
 
   const { data: shop, error: shopError } = await supabaseAdmin
     .from("shops")
-    .select("id,owner_id")
+    .select("id,owner_id,approval_status,archived_at")
     .eq("id", String(order.shop_id))
     .maybeSingle();
   if (shopError) throw new OrderContractError(503, "DATABASE_UNAVAILABLE", "Shop ownership could not be verified.");
-  if (!shop || shop.owner_id !== uid) {
-    throw new OrderContractError(403, "FORBIDDEN", "This order does not belong to your shop.");
-  }
+  assertMerchantShopCanMutateOrders(shop, uid, order.shop_id);
   return order as StoredOrder;
 };
 
