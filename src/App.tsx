@@ -1204,7 +1204,10 @@ function App() {
     setOrderReadStatus({state:"fresh",lastSuccessAt:Date.now()});
   }, [orderReadScope,orderReadShopId,processAndSetOrders]);
 
-  const menuReadScope=user && merchantShopGate.status==="ready" && currentShop ? `${user.id}:${currentShop.id}` : null;
+  const menuReadShopId=currentShop?.id == null ? null : String(currentShop.id);
+  const menuReadScope=user && merchantShopGate.status==="ready" && menuReadShopId ? `${user.id}:${menuReadShopId}` : null;
+  const menuReadNeeded=["dashboard","menu","marketing","insights"].includes(activeTab);
+  const orderReadNeeded=pickupOrderingEnabled()||["dashboard","orders","marketing","coupons","insights","payments"].includes(activeTab);
   const [menuReadStatus,setMenuReadStatus]=useState<{scope:string|null;state:"loading"|"ready"|"failed"}>({scope:null,state:"loading"});
   const menuReadRequest = useRef(0);
   useEffect(()=>{const refresh=()=>{void fetchOrders();};window.addEventListener("merchant-pickup-order-confirmed",refresh);return()=>window.removeEventListener("merchant-pickup-order-confirmed",refresh);},[fetchOrders]);
@@ -1235,17 +1238,36 @@ function App() {
   },[orderReadScope,fetchOrders]);
 
 
-  const fetchAllMenuItems = useCallback(async () => {
+  const fetchAllMenuItems = useCallback(async (force=false) => {
     const request = ++menuReadRequest.current;
-    if (!user || merchantShopGate.status !== "ready" || !currentShop) { setMenuItems([]);setMenuReadStatus({scope:null,state:"loading"});return; }
+    if (!menuReadScope || !menuReadShopId) { setMenuItems([]);setMenuReadStatus({scope:null,state:"loading"});return; }
     // Keep same-shop verified menu facts visible during a background refresh.
     setMenuReadStatus(previous=>previous.scope===menuReadScope && previous.state==="ready" ? previous : {scope:menuReadScope,state:"loading"});
     let deadline:ReturnType<typeof setTimeout>|undefined;
-    try { const rows = await Promise.race([MerchantApi.getMenuItems(currentShop.id),new Promise<never>((_resolve,reject)=>{deadline=setTimeout(()=>reject(Error("Menu read timed out")),15000);})]); if (request === menuReadRequest.current) {setMenuItems(rows);setMenuReadStatus({scope:menuReadScope,state:"ready"});} }
+    try { const rows = await Promise.race([MerchantApi.getMenuItems(menuReadShopId,force),new Promise<never>((_resolve,reject)=>{deadline=setTimeout(()=>reject(Error("Menu read timed out")),15000);})]); if (request === menuReadRequest.current) {setMenuItems(rows);setMenuReadStatus({scope:menuReadScope,state:"ready"});} }
     catch { if (request === menuReadRequest.current) {setMenuItems([]);setMenuReadStatus({scope:menuReadScope,state:"failed"});} }
     finally{clearTimeout(deadline);}
-  }, [user, merchantShopGate.status, currentShop,menuReadScope]);
-  useEffect(()=>{void fetchAllMenuItems();return ()=>{menuReadRequest.current++;};},[fetchAllMenuItems]);
+  }, [menuReadScope,menuReadShopId]);
+  useLayoutEffect(()=>{
+    menuReadRequest.current++;
+    setMenuItems([]);
+    setMenuReadStatus({scope:menuReadScope,state:"loading"});
+  },[menuReadScope]);
+  useEffect(()=>{
+    if(!menuReadScope || !menuReadNeeded)return;
+    const refresh=()=>{if(document.visibilityState==="visible" && navigator.onLine)void fetchAllMenuItems();};
+    refresh();
+    const interval=window.setInterval(refresh,120_000);
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    window.addEventListener("merchant-menu-confirmed",refresh);
+    return ()=>{
+      menuReadRequest.current++;window.clearInterval(interval);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",refresh);
+      window.removeEventListener("merchant-menu-confirmed",refresh);
+    };
+  },[menuReadScope,menuReadNeeded,fetchAllMenuItems]);
 
   const fetchShops = useCallback(async () => {
     if (!user) {
@@ -1289,6 +1311,8 @@ function App() {
     supabase,
     authReady: isAuthReady,
     initializeShops: false,
+    initializeMenu: false,
+    initializeOrders: false,
     operationalReady: merchantShopGate.status === "ready" && Boolean(currentShop),
   });
 
@@ -1296,7 +1320,7 @@ function App() {
   // Read only while the app is visible/online, and reconcile on focus or
   // visibility return. The coordinator coalesces overlapping triggers.
   useEffect(() => {
-    if (!orderReadScope) return;
+    if (!orderReadScope || !orderReadNeeded) return;
     const refreshVisibleOrders = () => {
       if (document.visibilityState === "visible" && navigator.onLine) void fetchOrders();
     };
@@ -1311,7 +1335,7 @@ function App() {
       document.removeEventListener("visibilitychange", refreshVisibleOrders);
       window.removeEventListener("online", refreshVisibleOrders);
     };
-  }, [orderReadScope,fetchOrders]);
+  }, [orderReadScope,fetchOrders,orderReadNeeded]);
 
   const deleteAllOrders = async () => {
     if (!user) return;
@@ -1413,6 +1437,7 @@ function App() {
     let intervalId: NodeJS.Timeout | null = null;
     
     const runHeartbeatCheck = async () => {
+      if(document.visibilityState!=="visible")return;
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         setIsHeartbeatFailed(true);
         return;
@@ -1449,16 +1474,16 @@ function App() {
     return () => {
       if (intervalId) clearInterval(intervalId);
     };
-  }, [user, merchantShopGate.status, currentShop]);
+  }, [user?.id, merchantShopGate.status, menuReadShopId]);
 
   // Recover authoritative server state only. Never replay legacy IndexedDB
   // order/menu commands directly into Firestore on reconnect or SW messages.
   useEffect(() => {
     const reconcileFromServer = () => {
       if (merchantShopGate.status !== "ready" || !currentShop) return;
-      void fetchOrders();
+      if(orderReadNeeded)void fetchOrders();
       void fetchShops();
-      void fetchAllMenuItems();
+      if(menuReadNeeded)void fetchAllMenuItems();
     };
     const handleOnline = () => {
       setIsOffline(false);
@@ -1485,7 +1510,7 @@ function App() {
         navigator.serviceWorker.removeEventListener("message", handleSWMessage);
       }
     };
-  }, [fetchOrders, fetchShops, fetchAllMenuItems, merchantShopGate.status, currentShop]);
+  }, [fetchOrders, fetchShops, fetchAllMenuItems, merchantShopGate.status, currentShop,menuReadNeeded,orderReadNeeded]);
 
   // --- ESC/POS Printing Actions ---
   const handlePrintBluetoothDirect = async (order: Order) => {
@@ -2411,7 +2436,7 @@ function App() {
                   onNavigate={setActiveTab}
                   onRefresh={async () => {
                     await fetchShops();
-                    await Promise.all([fetchOrders(), fetchAllMenuItems()]);
+                    await Promise.all([fetchOrders(), fetchAllMenuItems(true)]);
                   }}
                   onEditProfile={() => setIsEditingProfile(true)}
                   onInstallApp={canOfferPwaInstall && isPwaInstallAvailable && !isPwaInstalled ? onInstallPwa : undefined}

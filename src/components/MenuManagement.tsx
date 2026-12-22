@@ -308,23 +308,31 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     return defaultCats;
   }, [items]);
 
+  const selectedMenuShopId=String((selectedShopId==="all"?userOwnedShops[0]:findVerifiedShop(selectedShopId))?.id??"");
+  const selectedMenuScope=user?.id && selectedMenuShopId ? `${user.id}:${selectedMenuShopId}` : null;
   const menuRequest = React.useRef(0);
-  const fetchMenu = useCallback(async (_showLoadingSpinner = true) => {
+  const fetchMenu = useCallback(async (showLoadingSpinner = true) => {
     const request = ++menuRequest.current;
-    setItems([]);
     setMenuError(null);
-    setIsMenuLoading(true);
+    if(showLoadingSpinner)setIsMenuLoading(true);
     try {
-      const shop = selectedShopId === "all" ? userOwnedShops[0] : userOwnedShops.find(s => String(s.id) === String(selectedShopId));
-      const rows = shop ? await MerchantApi.getMenuItems(shop.id) : [];
+      const rows = selectedMenuScope ? await MerchantApi.getMenuItems(selectedMenuShopId) : [];
       if (request === menuRequest.current) setItems(rows);
     } catch (error) {
-      if (request === menuRequest.current) setMenuError(error instanceof Error ? error.message : "Unable to load menu.");
+      if (request === menuRequest.current) {setItems([]);setMenuError(error instanceof Error ? error.message : "Unable to load menu.");}
     } finally {
       if (request === menuRequest.current) { setIsMenuLoading(false); setIsBackgroundSyncing(false); }
     }
-  }, [selectedShopId, userOwnedShops]);
-  useEffect(() => { void fetchMenu(); return () => { ++menuRequest.current; }; }, [fetchMenu]);
+  }, [selectedMenuScope,selectedMenuShopId]);
+  React.useLayoutEffect(()=>{menuRequest.current++;setItems([]);},[selectedMenuScope]);
+  useEffect(() => {
+    void fetchMenu();
+    const refresh=()=>{if(document.visibilityState==="visible"&&navigator.onLine)void fetchMenu(false);};
+    const timer=window.setInterval(refresh,120_000);
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{++menuRequest.current;window.clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
+  }, [fetchMenu]);
 
   const handleAdd = () => {
     if(!editableShop){toast.error("Menu editing is unavailable for this shop.");return;}
