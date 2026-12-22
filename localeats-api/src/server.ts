@@ -12,6 +12,7 @@ import healthRoutes from "./routes/health.js";
 import merchantRoutes from "./routes/merchant.js";
 import adminRoutes from "./routes/admin.js";
 import catalogRoutes from "./routes/catalog.js";
+import merchantMenuRoutes from "./routes/merchantMenu.js";
 import { customerOrderRoutes, merchantOrderRoutes } from "./routes/orders.js";
 import riderOrderRoutes from "./routes/riderOrders.js";
 import { riderRouter, merchantRiderRouter } from "./routes/riderAccess.js";
@@ -59,6 +60,7 @@ app.use(express.json({limit:"100kb",inflate:false}));
 // Routes
 app.use("/health", healthRoutes);
 app.use("/api/v1/merchant", merchantRoutes);
+app.use("/api/v1/merchant", merchantMenuRoutes);
 app.use("/api/v1/orders", customerOrderRoutes);
 app.use("/api/v1/merchant/orders", merchantOrderRoutes);
 app.use("/api/v1/rider/orders", riderOrderRoutes);

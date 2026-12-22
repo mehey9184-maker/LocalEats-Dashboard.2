@@ -38,14 +38,14 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
     type FixtureResult=ReturnType<typeof result>;
     type FixtureQuery={
       select:()=>FixtureQuery;eq:(key:string,value:unknown)=>FixtureQuery;
-      in:()=>FixtureQuery;order:()=>FixtureQuery;limit:()=>FixtureQuery;
+      in:(key:string,value:unknown)=>FixtureQuery;order:()=>FixtureQuery;limit:()=>FixtureQuery;
       is:()=>FixtureQuery;neq:()=>FixtureQuery;
       maybeSingle:()=>Promise<FixtureResult>;
       then:(resolve:(value:FixtureResult)=>unknown,reject:(reason:unknown)=>unknown)=>Promise<unknown>;
       upsert:(record:Record<string,unknown>)=>FixtureQuery;update:()=>FixtureQuery;
     };
     const query:FixtureQuery={select:()=>query,eq:(key:string,value:unknown)=>{filters.push([key,value]);return query;},
-      in:()=>query,order:()=>query,limit:()=>query,is:()=>query,neq:()=>query,
+      in:(key:string,value:unknown)=>{filters.push([key,value]);return query;},order:()=>query,limit:()=>query,is:()=>query,neq:()=>query,
       maybeSingle:async()=>result(),then:(resolve:(value:FixtureResult)=>unknown,reject:(reason:unknown)=>unknown)=>Promise.resolve(result()).then(resolve,reject),
       upsert:(record:Record<string,unknown>)=>{subscription=record;return query;},update:()=>query};
     return query;
@@ -144,7 +144,7 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
     assert.equal((await call(`/api/v1/merchant/orders/${id}/collect`,"merchant",{command_id:id,expected_revision:3,handover_confirmed:true})).status,503);
     unavailable=false;
     assert.equal((await call("/api/v1/notifications","customer",undefined,"GET")).status,200);
-    assert.deepEqual(reads.filter(r=>r.table==="pickup_order_events").at(-1)?.filters,[["recipient_uid","customer"],["kind","ready"]]);
+    assert.deepEqual(reads.filter(r=>r.table==="pickup_order_events").at(-1)?.filters,[["recipient_uid","customer"],["kind",["ready","collected"]]]);
     assert.equal((await call(`/api/v1/push-subscriptions/${id}`,"customer",{fcm_token:"synthetic-device-token-123",permission_granted:true,user_id:"other"},"PUT")).status,400);
     assert.equal((await call(`/api/v1/push-subscriptions/${id}`,"customer",{fcm_token:"synthetic-device-token-123",permission_granted:true},"PUT")).status,200);
     assert.equal(subscription?.user_id,"customer");

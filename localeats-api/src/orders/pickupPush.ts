@@ -3,10 +3,10 @@ import { getMessaging } from "firebase-admin/messaging";
 import { pickupRpc, type RpcClient } from "./pickupService.js";
 import {createProviderBudget,ProviderDeadlineError} from "../lib/providerDeadline.js";
 
-export interface PushJob {id:string;attempts:number;lease_until:string;event_id:string;order_id:string;token:string;}
+export interface PushJob {id:string;attempts:number;lease_until:string;event_id:string;order_id:string;kind?:"ready"|"collected";token:string;}
 export type PushSender = (job:PushJob)=>Promise<void>;
 const sendFcm:PushSender=async job=>{
-  await getMessaging().send({token:job.token,data:{type:"pickup_ready",event_id:job.event_id,order_id:job.order_id},
+  await getMessaging().send({token:job.token,data:{type:job.kind==="collected"?"pickup_collected":"pickup_ready",event_id:job.event_id,order_id:job.order_id},
     android:{ttl:600_000,priority:"high"},webpush:{headers:{TTL:"600",Urgency:"high"}}});
 };
 // Exactly one attempt per relevant request; bounded wait, no scheduled retry.

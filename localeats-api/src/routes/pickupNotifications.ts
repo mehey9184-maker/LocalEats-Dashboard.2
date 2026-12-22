@@ -16,7 +16,7 @@ pickupNotificationRoutes.get("/notifications",authenticateFirebase,async(req:Aut
     // Stable descending keyset pagination; parameters are validated before constructing the filter.
     const before=req.query.before, id=req.query.before_id;
     let query=supabaseAdmin.from("pickup_order_events").select("id,order_id,kind,occurred_at")
-      .eq("recipient_uid",uid).eq("kind","ready");
+      .eq("recipient_uid",uid).in("kind",["ready","collected"]);
     if (before!==undefined || id!==undefined) {
       if (typeof before!=="string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+]00:00)$/.test(before) ||
         !Number.isFinite(Date.parse(before)) || typeof id!=="string" || !UUID.test(id)) throw new OrderContractError(400,"INVALID_CURSOR","Invalid cursor.");

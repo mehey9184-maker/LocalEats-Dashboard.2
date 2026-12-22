@@ -406,6 +406,7 @@ for (const [path,action] of [["reject","reject"],["payment-confirmation","confir
       const order=await loadMerchantOrder(uid,routeParam(req.params.id));
       assertPickupAdmission(order, process.env, true);
       const result=await commandPickup(supabaseAdmin,uid,routeParam(req.params.id),action,req.body);
+      if (action==="collect") await drainPickupPush(supabaseAdmin,uid);
       res.status(200).json({success:true,replayed:result.replayed,command_receipt:merchantCommandReceipt(result),order:withoutDeliveryProofState(result.order)});
     } catch(error) { sendOrderError(res,error); }
   });
