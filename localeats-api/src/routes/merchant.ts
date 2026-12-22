@@ -3,7 +3,47 @@ import { Router, Response } from "express";
 import { AuthenticatedRequest, authenticateFirebase } from "../middleware/authenticateFirebase.js";
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
 
+import {createMenuWriter} from "../merchant/menuContract.js";
+import {createMenuPhotoWriter,MENU_PHOTO_BUCKET} from "../merchant/menuPhotoContract.js";
 const router = Router();
+const writeMenu=createMenuWriter(args=>supabaseAdmin.rpc("merchant_write_menu_item",args));
+const photos=supabaseAdmin.storage.from(MENU_PHOTO_BUCKET);
+const writePhoto=createMenuPhotoWriter({
+ lookup:async(uid,shop,item)=>{
+  const verified=await supabaseAdmin.from("shops").select("id").eq("id",shop).eq("owner_id",uid).eq("approval_status","approved").is("archived_at",null).maybeSingle();
+  if(verified.error)throw Error("MENU_LOOKUP_UNAVAILABLE");if(!verified.data)return null;
+  const row=await supabaseAdmin.from("menu_items").select("image_url").eq("shop_id",shop).eq("id",item).maybeSingle();
+  if(row.error)throw Error("MENU_LOOKUP_UNAVAILABLE");if(!row.data)return null;
+  return {current:row.data.image_url??null};
+ },
+ countVersions:async(shop,item)=>{
+  const folders=await photos.list(shop,{limit:100,sortBy:{column:"name",order:"asc"}});
+  if(folders.error)throw Error("MENU_STORAGE_UNAVAILABLE");
+  if(folders.data.length>=100&&!folders.data.some(row=>row.name===item))return 6;
+  const versions=await photos.list(shop+"/"+item,{limit:6});
+  if(versions.error)throw Error("MENU_STORAGE_UNAVAILABLE");return versions.data.length;
+ },
+ upload:async(path,data)=>{
+  const result=await photos.upload(path,data,{contentType:"image/jpeg",cacheControl:"31536000",upsert:false});
+  if(result.error||result.data?.path!==path)throw Error("MENU_STORAGE_UNAVAILABLE");
+  return photos.getPublicUrl(path).data.publicUrl;
+ },
+ commit:async(uid,shop,item,expected,url)=>{
+  const result=await supabaseAdmin.rpc("merchant_set_menu_photo",{p_uid:uid,p_shop_id:shop,p_item_id:item,p_expected:expected,p_url:url});
+  if(result.error)throw Error(result.error.message);return result.data;
+ },
+ remove:async(path)=>{const result=await photos.remove([path]);if(result.error)throw Error("MENU_STORAGE_CLEANUP_UNAVAILABLE");},
+});
+router.post("/menu/photo",authenticateFirebase,async(req:AuthenticatedRequest,res:Response):Promise<void>=>{
+ if(process.env.MERCHANT_MENU_WRITES_ENABLED!=="true"||!process.env.MERCHANT_MENU_PHOTO_SHOP_ID||req.body?.shop_id!==process.env.MERCHANT_MENU_PHOTO_SHOP_ID){res.status(503).json({success:false,code:"MENU_PHOTOS_DISABLED",error:"Secure menu photos are not activated yet."});return;}
+ const result=await writePhoto(req.authUser,req.body);console.info("[menu-photo] result",result.status,result.body.code??"saved");res.status(result.status).json(result.body);
+});
+
+router.post("/menu/item",authenticateFirebase,async(req:AuthenticatedRequest,res:Response):Promise<void>=>{
+ if(process.env.MERCHANT_MENU_WRITES_ENABLED!=="true"){res.status(503).json({success:false,code:"MENU_WRITES_DISABLED",error:"Menu editing is not activated yet."});return;}
+ const result=await writeMenu(req.authUser,req.body);res.status(result.status).json(result.body);
+});
+
 router.patch("/shop/availability", authenticateFirebase, async (req:AuthenticatedRequest,res:Response):Promise<void>=>{
  if(process.env.MERCHANT_AVAILABILITY_WRITES_ENABLED!=="true") {res.status(503).json({success:false,code:"AVAILABILITY_WRITES_DISABLED",error:"Availability updates are not activated yet."});return;}
  const body=req.body;
@@ -79,7 +119,7 @@ router.get("/shop", authenticateFirebase, async (req: AuthenticatedRequest, res:
 
     res.status(200).json({
       success: true,
-      shop: effectiveShop(shops[0]),
+      shop: {...effectiveShop(shops[0]),menu_editing_enabled:process.env.MERCHANT_MENU_WRITES_ENABLED==="true"&&shops[0].approval_status==="approved",menu_photos_enabled:process.env.MERCHANT_MENU_WRITES_ENABLED==="true"&&process.env.MERCHANT_MENU_PHOTO_SHOP_ID===shops[0].id&&shops[0].approval_status==="approved"},
     });
   } catch (err) {
     console.error("Error fetching merchant shop:", err);

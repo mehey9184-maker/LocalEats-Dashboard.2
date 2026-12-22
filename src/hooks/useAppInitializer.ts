@@ -16,6 +16,8 @@ interface UseAppInitializerProps {
   fetchAllMenuItems: () => Promise<void>;
   authReady?: boolean;
   initializeShops?: boolean;
+  initializeMenu?: boolean;
+  initializeOrders?: boolean;
   operationalReady?: boolean;
 }
 
@@ -27,6 +29,8 @@ export const useAppInitializer = ({
   fetchAllMenuItems,
   authReady = true,
   initializeShops = true,
+  initializeMenu = true,
+  initializeOrders = true,
   operationalReady = true,
 }: UseAppInitializerProps) => {
   const [serviceLoading, setServiceLoading] = useState<ServiceLoadingState>({
@@ -94,15 +98,17 @@ export const useAppInitializer = ({
         setServiceLoading((prev) => ({ ...prev, shops: false }));
       }
       if (operationalReady) {
-        void loadOrdersService();
-        void loadMenuService();
+        if(initializeOrders)void loadOrdersService();
+        else setServiceLoading(prev=>({...prev,orders:false}));
+        if(initializeMenu)void loadMenuService();
+        else setServiceLoading(prev=>({...prev,menu:false}));
       }
 
       if (isSupabaseMocked()) {
         return;
       }
     }
-  }, [userId, role, loadOrdersService, loadShopsService, loadMenuService, authReady, initializeShops, operationalReady]);
+  }, [userId, role, loadOrdersService, loadShopsService, loadMenuService, authReady, initializeShops, initializeMenu, initializeOrders, operationalReady]);
 
   return {
     serviceLoading,

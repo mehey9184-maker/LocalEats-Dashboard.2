@@ -13,29 +13,28 @@ const route=read("localeats-api/src/routes/orders.ts");
 const tokenRoute=read("localeats-api/src/routes/pickupNotifications.ts");
 const delivery=read("localeats-api/src/orders/merchantPush.ts");
 
-test("merchant FCM worker uses complete public configuration and one background notice",()=>{
+test("merchant FCM worker uses complete public configuration and one browser notice",async()=>{
  const seen={};
  const ctx={
   self:{location:{origin:"https://dashboard.localeatssa.co.za"},
     addEventListener:(name,handler)=>{seen[name]=handler;},
-    registration:{showNotification:(title,options)=>{seen.alert={title,options};}}},
+    registration:{showNotification:async(title,options)=>{seen.alert={title,options};}}},
   importScripts:()=>{},URL,clients:{matchAll:async()=>[],openWindow:async()=>{}},
-  firebase:{initializeApp:cfg=>{seen.config=cfg;},messaging:()=>({
-    onBackgroundMessage:fn=>{seen.onPush=fn;}
-  })}
+  firebase:{initializeApp:cfg=>{seen.config=cfg;},messaging:()=>({})}
  };
  vm.runInNewContext(sw,ctx);
+ const send=async payload=>{const pending=[];seen.push({data:{json:()=>({from:cfg.messagingSenderId,...payload})},waitUntil:p=>pending.push(p)});await Promise.all(pending)};
  for(const key of ["apiKey","appId","projectId","messagingSenderId"]){
   assert.ok(seen.config[key]);assert.equal(seen.config[key],cfg[key]);
  }
- seen.onPush({data:{type:"pickup_new_order",order_id:"synthetic-id"}});
+ await send({data:{type:"pickup_new_order",order_id:"synthetic-id"}});
  assert.equal(seen.alert.title,"New pickup order received");
  assert.equal(seen.alert.options.data.type,"pickup_new_order");
  assert.ok(!seen.alert.options.body.includes("synthetic-id"));
  seen.alert=null;
- seen.onPush({notification:{title:"FCM already displayed"},data:{type:"pickup_new_order"}});
+ await send({notification:{title:"FCM already displayed"},data:{type:"pickup_new_order"}});
  assert.equal(seen.alert,null);
- seen.onPush({data:{type:"untrusted_announcement"}});
+ await send({data:{type:"untrusted_announcement"}});
  assert.equal(seen.alert,null);
  assert.match(sw,/notificationclick/);
  assert.match(sw,/new URL\('\/',self\.location\.origin\)/);

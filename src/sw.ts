@@ -1,8 +1,16 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from 'workbox-core';
-import { precacheAndRoute } from 'workbox-precaching';
+import { precacheAndRoute, matchPrecache } from 'workbox-precaching';
+import { registerRoute } from 'workbox-routing';
+import { freshAppShell } from './utils/appUpdate';
 
 declare const self: ServiceWorkerGlobalScope;
+
+// A reload/open must revalidate the application document. Keep the existing
+// offline shell and hashed static assets; never intercept API requests.
+registerRoute(({request, url, sameOrigin}) => sameOrigin && request.mode === 'navigate' &&
+  (url.pathname === '/' || url.pathname === '/index.html'),
+  ({request}) => freshAppShell(request, fetch, () => matchPrecache('/index.html')));
 
 // Precache generated assets
 precacheAndRoute(self.__WB_MANIFEST || []);

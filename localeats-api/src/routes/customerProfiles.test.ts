@@ -103,3 +103,41 @@ test("Preview block still rejects profile writes, independently of profile flag"
   if(prior===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=prior;
  }
 });
+
+test("restricted pickup pilot permits only the configured test customer to save optional profile details",async()=>{
+ const prior={pickup:process.env.PICKUP_WRITES_ENABLED,uid:process.env.PICKUP_TEST_CUSTOMER_UID,profiles:process.env.PROFILE_WRITES_ENABLED};
+ try{
+  process.env.PICKUP_WRITES_ENABLED="true";
+  process.env.PICKUP_TEST_CUSTOMER_UID="synthetic-A";
+  delete process.env.PROFILE_WRITES_ENABLED;
+  assert.equal(profileWritesEnabled("synthetic-A"),true);
+  assert.equal(profileWritesEnabled("synthetic-B"),false);
+  assert.equal(profileWritesEnabled(),false);
+  process.env.PICKUP_WRITES_ENABLED="false";
+  assert.equal(profileWritesEnabled("synthetic-A"),false);
+ }finally{
+  for(const [key,value] of Object.entries({PICKUP_WRITES_ENABLED:prior.pickup,PICKUP_TEST_CUSTOMER_UID:prior.uid,PROFILE_WRITES_ENABLED:prior.profiles})){
+   if(value===undefined)delete process.env[key];else process.env[key]=value;
+  }
+ }
+});
+
+test("mounted pilot profile save uses the verified actor and never enables another account",async()=>{
+ const prior={pickup:process.env.PICKUP_WRITES_ENABLED,uid:process.env.PICKUP_TEST_CUSTOMER_UID,profiles:process.env.PROFILE_WRITES_ENABLED};
+ process.env.PICKUP_WRITES_ENABLED="true";process.env.PICKUP_TEST_CUSTOMER_UID="synthetic-A";delete process.env.PROFILE_WRITES_ENABLED;
+ profiles.clear();calls.length=0;
+ const app=express();app.use(express.json());app.use("/api/v1/profiles",makeCustomerProfilesRouter({store:fakeStore,authenticate:fakeIdentity}));
+ const server=app.listen(0,"127.0.0.1");try{
+  await once(server,"listening");const addr=server.address();if(!addr||typeof addr==="string")throw Error("No port");
+  const url="http://127.0.0.1:"+addr.port+"/api/v1/profiles/me";
+  const yes=await request(url,"synthetic-A","POST",{fullName:"Pickup User"});
+  assert.equal(yes.response.status,200);assert.equal(yes.body.profile.user_id,"synthetic-A");assert.equal(yes.body.profile.email,"a@example.test");
+  const no=await request(url,"synthetic-B","POST",{fullName:"Other User"});
+  assert.equal(no.response.status,503);assert.equal(no.body.code,"PROFILE_WRITES_DISABLED");assert.equal(calls.filter(x=>x.type==="write").length,1);
+ }finally{
+  server.close();
+  for(const [key,value] of Object.entries({PICKUP_WRITES_ENABLED:prior.pickup,PICKUP_TEST_CUSTOMER_UID:prior.uid,PROFILE_WRITES_ENABLED:prior.profiles})){
+   if(value===undefined)delete process.env[key];else process.env[key]=value;
+  }
+ }
+});

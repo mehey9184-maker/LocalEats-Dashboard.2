@@ -8,6 +8,6 @@ export function validateMerchantMenu(rows: Record<string, unknown>[], shopId: st
  }
  return [...items.values()];
 }
-export function menuWritesUnavailable(): boolean {
- return true; // No authoritative merchant menu-write contract is deployed.
+export function menuWritesUnavailable(shop?: {approval_status?:string;menu_editing_enabled?:boolean}): boolean {
+ return shop?.approval_status!=="approved" || shop.menu_editing_enabled!==true;
 }

@@ -13,8 +13,19 @@ const freeze={
  'src/components/OrdersFocusedWorkspace.tsx': [61,'7dde5f4c'],
  'src/components/OrdersStyleBoard.tsx': [37,'e4dca70c'],
 };
-function fingerprint(source){
+function fingerprint(source,path){
  const classes=(source.match(/className=(?:\{[^}]*\}|["'][^"']*["'])/g)||[]).map(x=>x.replace(/\s+/g,' '));
+ // Only the three owner-approved Step 4 top-nav anti-overlap corrections are
+ // exempted. Normalize them to their original signatures; every other class
+ // is still checked against the original 553-entry fingerprint.
+ if(path==='src/App.tsx'){
+  for(const [index,previous] of [[101,'absolute left-0 z-10 w-7 h-7'],[109,'absolute right-0 z-10 w-7 h-7']]){
+   assert.match(classes[index],/^className="relative shrink-0 z-10 w-8 h-8 /);
+   classes[index]=classes[index].replace('relative shrink-0 z-10 w-8 h-8',previous);
+  }
+  assert.equal(classes[103],'className="flex-1 min-w-0 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-1 whitespace-nowrap scroll-smooth"');
+  classes[103]='className="flex-1 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-7 whitespace-nowrap scroll-smooth"';
+ }
  const text=classes.join('\n');
  let hash=2166136261;
  for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619)>>>0;}
@@ -22,7 +33,7 @@ function fingerprint(source){
 }
 for(const [path,expected] of Object.entries(freeze)){
  test('Original merchant layout classes preserved: '+path,()=>{
-  const actual=fingerprint(readFileSync(path,'utf8'));
+  const actual=fingerprint(readFileSync(path,'utf8'),path);
   assert.deepEqual(actual,expected);
  });
 }

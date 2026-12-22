@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  assertMerchantShopCanMutateOrders,
   createOrder,
   lifecycleUpdateFor,
   quoteOrder,
@@ -280,6 +281,7 @@ test("merchant ready action starts rider search only after preparation", () => {
     rider_id: null,
     status: "pending",
     delivery_status: "none",
+    delivery_type: "delivery",
     payment_method: "cash",
     price: 25,
     total_price: 37.5,
@@ -299,6 +301,43 @@ test("merchant ready action starts rider search only after preparation", () => {
   assert.equal(searching.delivery_status, "finding_rider");
 });
 
+
+
+test("merchant order mutations require verified ownership, approval and non-archival", () => {
+  const approved = {id:"shop-1",owner_id:"merchant-1",approval_status:"approved",archived_at:null};
+  assert.doesNotThrow(() => assertMerchantShopCanMutateOrders(approved,"merchant-1","shop-1"));
+
+  for (const shop of [
+    {...approved,approval_status:"pending"},
+    {...approved,approval_status:"rejected"},
+    {...approved,archived_at:"2026-12-01T00:00:00.000Z"},
+  ]) {
+    assert.throws(() => assertMerchantShopCanMutateOrders(shop,"merchant-1","shop-1"),
+      (error:unknown) => error instanceof OrderContractError && error.status===403 && error.code==="SHOP_NOT_APPROVED");
+  }
+  assert.throws(() => assertMerchantShopCanMutateOrders(approved,"other-merchant","shop-1"),
+    (error:unknown) => error instanceof OrderContractError && error.status===403 && error.code==="FORBIDDEN");
+  assert.throws(() => assertMerchantShopCanMutateOrders({...approved,archived_at:undefined},"merchant-1","shop-1"),
+    (error:unknown) => error instanceof OrderContractError && error.status===503 && error.code==="SHOP_AUTHORITY_UNAVAILABLE");
+  assert.throws(() => assertMerchantShopCanMutateOrders({...approved,approval_status:undefined},"merchant-1","shop-1"),
+    (error:unknown) => error instanceof OrderContractError && error.status===503 && error.code==="SHOP_AUTHORITY_UNAVAILABLE");
+  assert.throws(() => assertMerchantShopCanMutateOrders({...approved,id:"other-shop"},"merchant-1","shop-1"),
+    (error:unknown) => error instanceof OrderContractError && error.status===403 && error.code==="FORBIDDEN");
+});
+
+test("legacy order lifecycle requires an explicit persisted delivery type", () => {
+  const delivery = {
+    id:"order-fulfillment",shop_id:"shop-1",user_id:"customer-1",rider_id:null,
+    status:"pending",delivery_status:"none",delivery_type:"delivery",payment_method:"cash",
+    price:25,total_price:25,delivery_fee:0,service_fee:0,discount_amount:0,tip_amount:0,
+    items:[],lat:-25.983,lng:28.208,
+  } satisfies StoredOrder;
+  assert.doesNotThrow(() => lifecycleUpdateFor(delivery,"preparing"));
+  for (const delivery_type of [undefined,null,"collection","pickup","unknown"]) {
+    assert.throws(() => lifecycleUpdateFor({...delivery,delivery_type} as unknown as StoredOrder,"preparing"),
+      (error:unknown) => error instanceof OrderContractError && error.code==="INVALID_ORDER_TRANSITION");
+  }
+});
 
 test("replay recovers saved prices after stock, price and shop availability change", async () => {
   const repo = new MemoryRepository();

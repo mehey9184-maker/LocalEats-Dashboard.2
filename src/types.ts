@@ -3,6 +3,9 @@ export type DeliveryStatus = 'finding_rider' | 'accepted' | 'picked_up' | 'deliv
 export type UserVehicle = 'Road' | 'MTB' | 'E-Bike' | 'Motor';
 
 export interface Shop {
+  menu_editing_enabled?: boolean;
+  menu_photos_enabled?: boolean;
+  menu_revision?: number;
   availability_override_until?: string | null;
   availability_revision?: number;
   id: string | number;

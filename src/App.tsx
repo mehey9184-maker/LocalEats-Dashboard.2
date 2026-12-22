@@ -1,3 +1,4 @@
+import {verifiedMenuRevision} from "./services/menuReadCache";
 import {pickupOrderingEnabled} from "./services/merchantPickupPolicy";
 import {isPickupOrder} from "./services/merchantPickupPolicy";
 import { checkPrinterConnectivity, printViaBluetooth, printViaUSB } from "./utils/escPosEngine";
@@ -75,6 +76,7 @@ import { useKitchenAlerter } from "./hooks/useKitchenAlerter";
 import { useOrderWorkflow } from "./hooks/useOrderWorkflow";
 import { useShopLocation } from "./hooks/useShopLocation";
 import { useAppNavigation } from "./hooks/useAppNavigation";
+import { isRootAppWorker, observeRootUpdate } from "./utils/appUpdate";
 import { usePageNotificationAttention } from "./hooks/usePageNotificationAttention";
 import { isMerchantPreviewSimulatorEnabled } from "./services/merchantPreviewSimulator";
 import { useAppInitializer } from "./hooks/useAppInitializer";
@@ -88,14 +90,14 @@ import {
 } from "./types";
 import { LocalEatsLogo } from "./components/LocalEatsLogo";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
-import { DashboardOverview } from "./components/DashboardOverview";
+const DashboardOverview = React.lazy(() => import("./components/DashboardOverview").then(module => ({default:module.DashboardOverview})));
 import { ShopProfile } from "./components/ShopProfile";
-import { OrdersManagement } from "./components/OrdersManagement";
-import { MenuManagement } from "./components/MenuManagement";
-import { Coupons } from "./components/Coupons";
-import { Marketing } from "./components/Marketing";
-import { Insights } from "./components/Insights";
-import { PaymentHistory } from "./components/PaymentHistory";
+const OrdersManagement = React.lazy(() => import("./components/OrdersManagement").then(module => ({default:module.OrdersManagement})));
+const MenuManagement = React.lazy(() => import("./components/MenuManagement").then(module => ({default:module.MenuManagement})));
+const Coupons = React.lazy(() => import("./components/Coupons").then(module => ({default:module.Coupons})));
+const Marketing = React.lazy(() => import("./components/Marketing").then(module => ({default:module.Marketing})));
+const Insights = React.lazy(() => import("./components/Insights").then(module => ({default:module.Insights})));
+const PaymentHistory = React.lazy(() => import("./components/PaymentHistory").then(module => ({default:module.PaymentHistory})));
 import {MerchantSubscriptionPlans,parsePlanExpiry} from "./components/MerchantSubscriptionPlans";
 import {SimpleOpeningHours} from "./components/SimpleOpeningHours";
 import {purgeLegacyBillingDraft} from "./services/legacyBillingSafety";
@@ -278,37 +280,46 @@ function App() {
   }, [kitchenMode]);
 
 
-  // Version Polling for Updates
+  // Root app updates (Firebase registration is independent)
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [lastCheckTime, setLastCheckTime] = useState<string>("");
-  const currentBuildVersion = useRef(19); // Moving to v5.4 tracker
   const topNavScrollRef = useRef<HTMLDivElement>(null);
   const shopsRef = useRef<Shop[]>([]);
   const notifiedPendingOrders = useRef<{scope:string|null;ids:Set<string>}>({scope:null,ids:new Set()});
   const activeSoundRef = useRef<{ pause: () => void } | null>(null);
 
   useEffect(() => {
-    if (dataSaverMode) return;
-    const checkVersion = async () => {
+    if (!("serviceWorker" in navigator)) return;
+    const container = navigator.serviceWorker;
+    const stop = observeRootUpdate(container, window.location.origin, () => {
       setLastCheckTime(new Date().toLocaleTimeString());
+      setUpdateDismissed(false);
+      setUpdateAvailable(true);
+    });
+    let lastAttempt = 0;
+    const check = async () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      if (Date.now() - lastAttempt < 5 * 60_000) return;
       try {
-        const response = await fetch("/version.json?t=" + Date.now());
-        if (response.ok) {
-          const data = await response.json();
-          if (data.version > currentBuildVersion.current) {
-            setUpdateAvailable(true);
-          }
-        }
-      } catch {
-        // Quiet fail
-      }
+        const registration = await container.getRegistration("/");
+        if (!registration || !isRootAppWorker(registration.active, window.location.origin)) return;
+        lastAttempt = Date.now();
+        await registration.update();
+      } catch { /* Offline or a transient worker update is safe to retry later. */ }
     };
-
-    // once on mount and then every 30s
-    checkVersion();
-    const interval = setInterval(checkVersion, 30000);
-    return () => clearInterval(interval);
+    void check();
+    window.addEventListener("load", check);
+    window.addEventListener("online", check);
+    document.addEventListener("visibilitychange", check);
+    const timer = dataSaverMode ? undefined : window.setInterval(check, 5 * 60_000);
+    return () => {
+      stop();
+      window.removeEventListener("load", check);
+      window.removeEventListener("online", check);
+      document.removeEventListener("visibilitychange", check);
+      if (timer !== undefined) window.clearInterval(timer);
+    };
   }, [dataSaverMode]);
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -1186,7 +1197,11 @@ function App() {
     setOrderReadStatus({state:"fresh",lastSuccessAt:Date.now()});
   }, [orderReadScope,orderReadShopId,processAndSetOrders]);
 
-  const menuReadScope=user && merchantShopGate.status==="ready" && currentShop ? `${user.id}:${currentShop.id}` : null;
+  const menuReadShopId=currentShop?.id == null ? null : String(currentShop.id);
+  const menuReadRevision=verifiedMenuRevision(currentShop?.menu_revision);
+  const menuReadScope=user && merchantShopGate.status==="ready" && menuReadShopId ? `${user.id}:${menuReadShopId}` : null;
+  const menuReadNeeded=["dashboard","menu","marketing","insights"].includes(activeTab);
+  const orderReadNeeded=pickupOrderingEnabled()||["dashboard","orders","marketing","coupons","insights","payments"].includes(activeTab);
   const [menuReadStatus,setMenuReadStatus]=useState<{scope:string|null;state:"loading"|"ready"|"failed"}>({scope:null,state:"loading"});
   const menuReadRequest = useRef(0);
   useEffect(()=>{const refresh=()=>{void fetchOrders();};window.addEventListener("merchant-pickup-order-confirmed",refresh);return()=>window.removeEventListener("merchant-pickup-order-confirmed",refresh);},[fetchOrders]);
@@ -1207,7 +1222,7 @@ function App() {
       else unsubscribe=fn;
     });
     const fromWorker=(event:MessageEvent)=>{
-      if(event.data?.type==="merchant-pickup-order-push")void fetchOrders();
+      if(event.data?.type==="merchant-pickup-order-push"){setActiveTab("orders");void fetchOrders();}
     };
     navigator.serviceWorker?.addEventListener("message",fromWorker);
     return()=>{
@@ -1218,17 +1233,36 @@ function App() {
   },[orderReadScope,fetchOrders]);
 
 
-  const fetchAllMenuItems = useCallback(async () => {
+  const fetchAllMenuItems = useCallback(async (force=false) => {
     const request = ++menuReadRequest.current;
-    if (!user || merchantShopGate.status !== "ready" || !currentShop) { setMenuItems([]);setMenuReadStatus({scope:null,state:"loading"});return; }
+    if (!menuReadScope || !menuReadShopId) { setMenuItems([]);setMenuReadStatus({scope:null,state:"loading"});return; }
     // Keep same-shop verified menu facts visible during a background refresh.
     setMenuReadStatus(previous=>previous.scope===menuReadScope && previous.state==="ready" ? previous : {scope:menuReadScope,state:"loading"});
     let deadline:ReturnType<typeof setTimeout>|undefined;
-    try { const rows = await Promise.race([MerchantApi.getMenuItems(currentShop.id),new Promise<never>((_resolve,reject)=>{deadline=setTimeout(()=>reject(Error("Menu read timed out")),15000);})]); if (request === menuReadRequest.current) {setMenuItems(rows);setMenuReadStatus({scope:menuReadScope,state:"ready"});} }
+    try { const rows = await Promise.race([MerchantApi.getMenuItems(menuReadShopId,force),new Promise<never>((_resolve,reject)=>{deadline=setTimeout(()=>reject(Error("Menu read timed out")),15000);})]); if (request === menuReadRequest.current) {setMenuItems(rows);setMenuReadStatus({scope:menuReadScope,state:"ready"});} }
     catch { if (request === menuReadRequest.current) {setMenuItems([]);setMenuReadStatus({scope:menuReadScope,state:"failed"});} }
     finally{clearTimeout(deadline);}
-  }, [user, merchantShopGate.status, currentShop,menuReadScope]);
-  useEffect(()=>{void fetchAllMenuItems();return ()=>{menuReadRequest.current++;};},[fetchAllMenuItems]);
+  }, [menuReadScope,menuReadShopId]);
+  useLayoutEffect(()=>{
+    menuReadRequest.current++;
+    setMenuItems([]);
+    setMenuReadStatus({scope:menuReadScope,state:"loading"});
+  },[menuReadScope]);
+  useEffect(()=>{
+    if(!menuReadScope || !menuReadNeeded)return;
+    const refresh=()=>{if(document.visibilityState==="visible" && navigator.onLine)void fetchAllMenuItems();};
+    refresh();
+    const interval=window.setInterval(refresh,120_000);
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    window.addEventListener("merchant-menu-confirmed",refresh);
+    return ()=>{
+      menuReadRequest.current++;window.clearInterval(interval);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",refresh);
+      window.removeEventListener("merchant-menu-confirmed",refresh);
+    };
+  },[menuReadScope,menuReadNeeded,menuReadRevision,fetchAllMenuItems]);
 
   const fetchShops = useCallback(async () => {
     if (!user) {
@@ -1271,6 +1305,8 @@ function App() {
     fetchAllMenuItems,
     authReady: isAuthReady,
     initializeShops: false,
+    initializeMenu: false,
+    initializeOrders: false,
     operationalReady: merchantShopGate.status === "ready" && Boolean(currentShop),
   });
 
@@ -1278,7 +1314,7 @@ function App() {
   // Read only while the app is visible/online, and reconcile on focus or
   // visibility return. The coordinator coalesces overlapping triggers.
   useEffect(() => {
-    if (!orderReadScope) return;
+    if (!orderReadScope || !orderReadNeeded) return;
     const refreshVisibleOrders = () => {
       if (document.visibilityState === "visible" && navigator.onLine) void fetchOrders();
     };
@@ -1293,7 +1329,7 @@ function App() {
       document.removeEventListener("visibilitychange", refreshVisibleOrders);
       window.removeEventListener("online", refreshVisibleOrders);
     };
-  }, [orderReadScope,fetchOrders]);
+  }, [orderReadScope,fetchOrders,orderReadNeeded]);
 
   // The launch pilot has no approved server-authoritative bulk-delete endpoint.
   const deleteAllOrders = () => {
@@ -1344,6 +1380,7 @@ function App() {
     let intervalId: NodeJS.Timeout | null = null;
     
     const runHeartbeatCheck = async () => {
+      if(document.visibilityState!=="visible")return;
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         setIsHeartbeatFailed(true);
         return;
@@ -1380,16 +1417,16 @@ function App() {
     return () => {
       if (intervalId) clearInterval(intervalId);
     };
-  }, [user, merchantShopGate.status, currentShop]);
+  }, [user?.id, merchantShopGate.status, menuReadShopId]);
 
   // Recover authoritative server state only. Never replay legacy IndexedDB
   // order/menu commands directly into Firestore on reconnect or SW messages.
   useEffect(() => {
     const reconcileFromServer = () => {
       if (merchantShopGate.status !== "ready" || !currentShop) return;
-      void fetchOrders();
+      if(orderReadNeeded)void fetchOrders();
       void fetchShops();
-      void fetchAllMenuItems();
+      if(menuReadNeeded)void fetchAllMenuItems();
     };
     const handleOnline = () => {
       setIsOffline(false);
@@ -1416,7 +1453,7 @@ function App() {
         navigator.serviceWorker.removeEventListener("message", handleSWMessage);
       }
     };
-  }, [fetchOrders, fetchShops, fetchAllMenuItems, merchantShopGate.status, currentShop]);
+  }, [fetchOrders, fetchShops, fetchAllMenuItems, merchantShopGate.status, currentShop,menuReadNeeded,orderReadNeeded]);
 
   // --- ESC/POS Printing Actions ---
   const handlePrintBluetoothDirect = async (order: Order) => {
@@ -2085,7 +2122,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => topNavScrollRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
-                className="absolute left-0 z-10 w-7 h-7 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
+                className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Left"
               >
                 <ChevronLeft size={14} className="stroke-[2.5px]" />
@@ -2093,7 +2130,7 @@ function App() {
 
               <nav
                 ref={topNavScrollRef}
-                className="flex-1 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-7 whitespace-nowrap scroll-smooth"
+                className="flex-1 min-w-0 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-1 whitespace-nowrap scroll-smooth"
               >
                 {navItems.map((item) => {
                   const isActive = activeTab === item.id;
@@ -2138,7 +2175,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => topNavScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
-                className="absolute right-0 z-10 w-7 h-7 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
+                className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Right"
               >
                 <ChevronRight size={14} className="stroke-[2.5px]" />
@@ -2336,7 +2373,7 @@ function App() {
                   onNavigate={setActiveTab}
                   onRefresh={async () => {
                     await fetchShops();
-                    await Promise.all([fetchOrders(), fetchAllMenuItems()]);
+                    await Promise.all([fetchOrders(), fetchAllMenuItems(true)]);
                   }}
                   onEditProfile={() => setIsEditingProfile(true)}
                   onInstallApp={canOfferPwaInstall && isPwaInstallAvailable && !isPwaInstalled ? onInstallPwa : undefined}
@@ -4249,32 +4286,7 @@ function App() {
             )}
           >
             <button
-              onClick={async () => {
-                try {
-                  if ("serviceWorker" in navigator) {
-                    const registrations =
-                      await navigator.serviceWorker.getRegistrations();
-                    for (const registration of registrations) {
-                      await registration.unregister();
-                    }
-                  }
-                  // Clear all caches
-                  if ("caches" in window) {
-                    const keys = await caches.keys();
-                    for (const key of keys) {
-                      await caches.delete(key);
-                    }
-                  }
-                } catch (e) {
-                  console.error("Force reload error:", e);
-                }
-                // Force reload without cache
-                window.location.href =
-                  window.location.origin +
-                  window.location.pathname +
-                  "?v=" +
-                  Date.now();
-              }}
+              onClick={() => window.location.reload()}
               className="flex items-center gap-3 text-left cursor-pointer"
             >
               <div className="relative shrink-0">
