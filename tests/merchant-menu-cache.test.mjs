@@ -30,3 +30,26 @@ test('tabs without a menu or active order need do not trigger those reads; live 
  assert.match(app,/initializeMenu: false/);assert.match(app,/initializeOrders: false/);
  assert.match(app,/setInterval\(refreshVisibleOrders, 15000\)/);
 });
+test('verified revision reuses own menu across app restart, new revision reloads',async()=>{
+ const {createMenuReadCache}=await import('../src/services/menuReadCache.ts');
+ let time=0,reads=0; const storage=makeStorage(),load=async()=>[{id:'item',price:++reads}];
+ const make=()=>createMenuReadCache({now:()=>time,storage,validate:x=>x});
+ let cache=make();await cache.read('owner:shop',load,1);
+ time+=10*60_000;cache=make();
+ assert.equal((await cache.read('owner:shop',load,1))[0].price,1);
+ assert.equal(reads,1);
+ assert.equal((await cache.read('owner:shop',load,2))[0].price,2);
+ assert.equal((await cache.read('other:shop',load,2))[0].price,3);
+ cache.invalidate('other:shop');
+ assert.equal((await cache.read('other:shop',load,2))[0].price,4);
+});
+test('a prior in-flight revision is fenced when a new version is requested',async()=>{
+ const {createMenuReadCache}=await import('../src/services/menuReadCache.ts');
+ const cache=createMenuReadCache({storage:makeStorage(),validate:x=>x});
+ let release;
+ const old=cache.read('owner:shop',()=>new Promise(r=>release=r),1);
+ const next=await cache.read('owner:shop',async()=>[{price:2}],2);
+ release([{price:1}]);await assert.rejects(old,/changed/);
+ assert.equal(next[0].price,2);
+ assert.deepEqual(await cache.read('owner:shop',()=>{throw Error('not cached')},2),[{price:2}]);
+});

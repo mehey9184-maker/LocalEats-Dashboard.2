@@ -1,6 +1,6 @@
 import {createMerchantPickupRecovery} from "./merchantPickupRecovery";
 import {validateMerchantMenu} from "./merchantMenuPolicy";
-import {createMenuReadCache} from "./menuReadCache";
+import {createMenuReadCache,verifiedMenuRevision} from "./menuReadCache";
 import {createReadBackoff} from "./readBackoff";
 import {auth} from "../lib/firebase";
 import {isPickupOrder,mapApiOrder,requireOwnedShop,pickupCommand,pickupMutationsDisabled,pickupOrderingEnabled,type PickupAction} from "./merchantPickupPolicy";
@@ -210,7 +210,7 @@ export class MerchantApi {
       if(!response.ok||data.success!==true||!Array.isArray(data.menu_items))throw new MerchantApiError("Unable to load the authoritative shop menu.",response.status);
       if(auth.currentUser?.uid!==uid||generation!==proofGeneration)throw new MerchantApiError("Your session changed. Refresh the menu.");
       return data.menu_items;
-    });
+    },verifiedMenuRevision(shop.menu_revision));
     if(auth.currentUser?.uid!==uid||generation!==proofGeneration)throw new MerchantApiError("Your session changed. Refresh the menu.");
     return rows;
   }
@@ -222,7 +222,7 @@ export class MerchantApi {
     const headers=await getApiAuthHeaders();
     if(auth.currentUser?.uid!==uid)throw new MerchantApiError("Your account changed. Refresh the menu.");
     const scope=JSON.stringify([uid,String(shopId)]);
-    menuCache.invalidate(scope); // Never trust a cache across even an uncertain mutation.
+    menuCache.invalidate(scope); menuProof=null; // Never trust a cache across even an uncertain mutation.
     let confirmed=false;
     try {
       const response=await fetch(`${getApiUrl()}/api/v1/merchant/menu/item`,{method:"POST",headers,body:JSON.stringify({shop_id:String(shopId),item_id:String(itemId),operation,changes,expected})});
@@ -231,11 +231,11 @@ export class MerchantApi {
       if(!response.ok||data.success!==true||!data.item||typeof data.item!=="object")throw new MerchantApiError(typeof data.error==="string"?data.error:"Menu save was not confirmed.",response.status);
       const [item]=validateMerchantMenu([data.item as Record<string,unknown>],shopId);
       if(String(item.id)!==String(itemId)||Object.entries(changes).some(([key,value])=>item[key]!==value))throw new MerchantApiError("Menu save was not confirmed. Refresh before retrying.");
-      menuCache.invalidate(scope);
+      menuCache.invalidate(scope); menuProof=null;
       confirmed=true;
       window.dispatchEvent(new Event("merchant-menu-confirmed"));
       return item;
-    } finally { if(!confirmed)menuCache.invalidate(scope); }
+    } finally { if(!confirmed){menuCache.invalidate(scope);menuProof=null;} }
   }
 
   static async getOrders(): Promise<Record<string, unknown>[]> {

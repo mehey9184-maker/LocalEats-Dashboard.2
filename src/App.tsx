@@ -1,3 +1,4 @@
+import {verifiedMenuRevision} from "./services/menuReadCache";
 import {pickupOrderingEnabled} from "./services/merchantPickupPolicy";
 import {isPickupOrder} from "./services/merchantPickupPolicy";
 import { checkPrinterConnectivity, printViaBluetooth, printViaUSB } from "./utils/escPosEngine";
@@ -1205,6 +1206,7 @@ function App() {
   }, [orderReadScope,orderReadShopId,processAndSetOrders]);
 
   const menuReadShopId=currentShop?.id == null ? null : String(currentShop.id);
+  const menuReadRevision=verifiedMenuRevision(currentShop?.menu_revision);
   const menuReadScope=user && merchantShopGate.status==="ready" && menuReadShopId ? `${user.id}:${menuReadShopId}` : null;
   const menuReadNeeded=["dashboard","menu","marketing","insights"].includes(activeTab);
   const orderReadNeeded=pickupOrderingEnabled()||["dashboard","orders","marketing","coupons","insights","payments"].includes(activeTab);
@@ -1267,7 +1269,7 @@ function App() {
       document.removeEventListener("visibilitychange",refresh);
       window.removeEventListener("merchant-menu-confirmed",refresh);
     };
-  },[menuReadScope,menuReadNeeded,fetchAllMenuItems]);
+  },[menuReadScope,menuReadNeeded,menuReadRevision,fetchAllMenuItems]);
 
   const fetchShops = useCallback(async () => {
     if (!user) {
