@@ -1,5 +1,17 @@
 # LocalEats Vendor App - Functionality & Architecture Documentation
 
+## Merchant menu entry shortcuts (draft)
+Choose an existing or common food category from a native select, or explicitly choose Other and enter a custom name. Suggestions do not become actual filter categories until a verified save. Optional add-another mode only repeats after API confirmation, preserves shop/category, creates a fresh ID and clears item details. The menu removes selection checkboxes with no bulk action, supports one-tap clear search, and exposes keyboard-accessible quick price editing with explicit Save/Cancel, unchanged expected price and a scope guard. Availability remains a one-tap authoritative mutation with pending feedback; no live write gates change.
+
+## Merchant theme and menu typing refinement (draft)
+Dark surface aliases are rebound at the dark scope; the canvas, cards and field surfaces use warmer neutral graphite layers with readable text, paired action colors and consistent focus rings. The menu form retains authoritative save gates, now has linked labels, a full-width phone layout, accessible validation on the required name/price, and optional photo/read-only details folded together. Sample edits in the isolated fixture are memory-only and never connect to the shop API.
+
+## Merchant order motion and type refinement (draft)
+Stable order IDs and layout-position transitions animate neighboring tickets only when the actual data changes. Pending commands show a busy state; a confirmation toast/check is only emitted after the authenticated API command resolves. Founder-approved 500ms eased position transition is easier to follow; reduced motion suppresses reorder animation. Home omits the redundant View pickup orders button because the Orders tab remains available. No optimistic payment, handover, or order status. The typography preserves the original brand face, uses 12–15px high-contrast operational labels, and keeps intentional emphasis on customer names and primary actions.
+
+## Merchant responsive navigation and order readability (draft)
+All five mobile tab controls fit in equal columns at narrow widths, each with consistent rounded selected feedback, readable 11px labels, and reduced-motion support. Keep the same routes, More drawer, badges and finite alert wiggle; no duplicated navigation or perpetual pulse. Order labels wrap while prices align right, and pickup actions wrap rather than overlapping. No authoritative API, payment or ordering changes.
+
 ## Focused Merchant usability patch — 2026-12-23 (draft)
 Compact empty order queues without changing state transitions or card actions; keep the four-column layout at wide desktop and retain the existing responsive lane layout with compact empty lanes. Hide duplicate bulk controls for single shops, fold manual ownership re-verification when a shop is linked, and show only incomplete setup actions. Menu filters derive from the currently loaded menu, and search names its real searchable fields. Settings switches and volume have accessible names, sidebar labels wrap, secondary notification/dashboard/menu labels use readable sizes and contrast, and push recovery distinguishes browser support/permission from verified device registration. No notification delivery, ordering, handover, payment, ownership, API or production flags are modified.
 
@@ -682,3 +694,9 @@ This is local guidance only: expanding it or calling records no follow-up, sends
 ## Marketing merge deployment boundary — 2026-11-22
 
 The reviewed Marketing/QR branch explicitly disables Git previews in both root and API Vercel configurations. Merchant main remains enabled; API main remains disabled. The existing Merchant release workflow also runs the focused Marketing regression suite. These publication guards do not change environment settings, write flags, API behavior, Customer, Rider or business data.
+
+
+## Merchant owner-approved UI refinement — 2026-12-23
+
+The founder reviewed and approved the isolated Cloudflare preview
+https://ec9e50fd.localeats-ui-stress-preview.pages.dev/merchant.html. The narrow-phone fixture uses fictional orders, no production data or payments. It verifies the 320px queue, ten active plus two historical orders, local arrival age, oldest-first sorting, opt-in printing selection, mutually exclusive Current/History filters, truthful filtered empty states, folded tags, menu category choices and custom category, repeat-entry and explicit price save/cancel, hidden unavailable menu controls, dark surfaces and accessible navigation. Payment and collection remain separate, authoritative server transitions. No release flags, API endpoints, database schema or payment settings changed. The approved layout fingerprint test now locks the changed files at their newly reviewed class sequences, retaining all unchanged original fingerprints and adding checks for the extracted navigation, arrival, queue and Home components. Do not treat this UI review as independent live order or printer hardware acceptance.

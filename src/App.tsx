@@ -13,7 +13,7 @@ import React, {
 } from "react";
 import L from "leaflet";
 import type { LucideIcon } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toast, Toaster } from "sonner";
@@ -122,6 +122,7 @@ import { SignIn } from "./components/SignIn";
 import { SignUp } from "./components/SignUp";
 import { VerificationPending } from "./components/VerificationPending";
 import { EditProfile, ProfileData } from "./components/EditProfile";
+import {MerchantMobileNavigation} from "./components/MerchantMobileNavigation";
 import { NotificationCenterSidePanel } from "./components/NotificationCenterSidePanel";
 import {
   syncShopAvailability,
@@ -226,6 +227,7 @@ function App() {
   });
 
   const { activeTab, setActiveTab } = useAppNavigation("dashboard");
+  const reduceNavMotion=useReducedMotion();
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showLegal, setShowLegal] = useState(false);
@@ -2140,7 +2142,7 @@ function App() {
               {/* Left Arrow Button */}
               <button
                 type="button"
-                onClick={() => topNavScrollRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
+                onClick={() => topNavScrollRef.current?.scrollBy({ left: -160, behavior: reduceNavMotion ? 'auto' : 'smooth' })}
                 className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Left"
               >
@@ -2159,20 +2161,19 @@ function App() {
                       onClick={() => setActiveTab(item.id)}
                       aria-label={item.label}
                       aria-current={isActive ? "page" : undefined}
-                      whileHover={{ scale: 1.03 }}
-                      whileTap={{ scale: 0.97 }}
+                      whileTap={reduceNavMotion?undefined:{scale:0.98}}
                       className={cn(
-                        "px-4 py-2.5 rounded-2xl transition-all font-bold text-xs flex items-center gap-2 relative shrink-0 overflow-hidden cursor-pointer",
+                        "le-merchant-desktop-tab min-h-[44px] px-4 py-2.5 rounded-full font-semibold text-[13px] flex items-center gap-2 relative isolate shrink-0 overflow-hidden cursor-pointer",
                         isActive
-                          ? "text-primary font-black shadow-xs"
-                          : "text-on-surface/60 hover:text-on-surface hover:bg-surface-container-low/50 dark:hover:bg-surface-container-high/50",
+                          ? "text-[#9a3412] dark:text-orange-200 font-bold"
+                          : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/50 dark:hover:bg-surface-container-high/50",
                       )}
                     >
                       {isActive && (
                         <motion.div
                           layoutId="activeTabBackgroundMain"
-                          className="absolute inset-0 bg-primary/10 dark:bg-primary/20 rounded-2xl -z-10"
-                          transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                          className="absolute inset-0 bg-primary/10 dark:bg-primary/20 rounded-full -z-10"
+                          transition={reduceNavMotion?{duration:0}:{duration:0.18,ease:"easeOut"}}
                         />
                       )}
                       <span key={`desktop-${item.id}-${navAttention[item.id as keyof typeof navAttention]??0}`}
@@ -2181,7 +2182,7 @@ function App() {
                       </span>
                       {item.label}
                       {item.badge && (
-                        <span className="relative flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] text-white animate-pulse shrink-0 ml-0.5 font-bold">
+                        <span className="relative flex h-4 w-4 items-center justify-center rounded-full bg-[#c2410c] text-[10px] text-white shrink-0 ml-0.5 font-bold">
                           {item.badge}
                         </span>
                       )}
@@ -2193,7 +2194,7 @@ function App() {
               {/* Right Arrow Button */}
               <button
                 type="button"
-                onClick={() => topNavScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
+                onClick={() => topNavScrollRef.current?.scrollBy({ left: 160, behavior: reduceNavMotion ? 'auto' : 'smooth' })}
                 className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Right"
               >
@@ -4102,113 +4103,8 @@ function App() {
           )}
         </AnimatePresence>
 
-      {/* BottomNavBar */}
-      {!kitchenMode && (
-        <nav className="md:hidden fixed bottom-0 left-0 w-full z-[100] bg-white/80 dark:bg-surface-container-lowest/80 backdrop-blur-2xl rounded-t-3xl border-t border-outline-variant/10 shadow-[0_-10px_30px_rgba(0,0,0,0.08)]">
-          <div className="flex items-center justify-between gap-1 px-3 pb-8 pt-4 overflow-x-auto scrollbar-hide">
-            {(() => {
-              const primaryMobileTabIds = ["dashboard", "orders", "menu", "riders"];
-              const primaryMobileNavItems = navItems.filter((item) => primaryMobileTabIds.includes(item.id));
-              const secondaryMobileNavItems = navItems.filter((item) => !primaryMobileTabIds.includes(item.id));
-              const isMoreActive = !primaryMobileTabIds.includes(activeTab);
-
-              return (
-                <>
-                  {primaryMobileNavItems.map((item) => {
-                    const isActive = activeTab === item.id;
-                    return (
-                      <motion.button
-                        key={item.id}
-                        onClick={() => setActiveTab(item.id)}
-                    aria-label={item.label}
-                    aria-current={isActive ? "page" : undefined}
-                        whileTap={{ scale: 0.95 }}
-                        className={cn(
-                          "flex flex-col items-center justify-center min-w-[64px] shrink-0 py-2 rounded-2xl relative group transition-colors duration-300",
-                          isActive
-                            ? "text-white"
-                            : "text-on-surface-variant/60 hover:text-primary",
-                        )}
-                      >
-                        {isActive && (
-                          <motion.div
-                            layoutId="mobileActiveTabBackground"
-                            className="absolute inset-x-1 inset-y-0.5 bg-primary rounded-2xl shadow-lg shadow-primary/25 -z-10"
-                            transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                          />
-                        )}
-                        <div className={cn(
-                          "relative",
-                          isActive ? "scale-110" : "group-active:scale-95 transition-transform"
-                        )}>
-                          <span key={`mobile-${item.id}-${navAttention[item.id as keyof typeof navAttention]??0}`}
-                            className={cn("inline-flex",navAttention[item.id as keyof typeof navAttention]&&"localeats-nav-notice-wiggle")}>
-                            <item.icon size={20} className={cn(isActive ? "stroke-[2.5px]" : "stroke-[1.5px]")} />
-                          </span>
-                          {item.badge && (
-                            <span className={cn(
-                              "absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-black border-2 border-white dark:border-zinc-950",
-                              isActive ? "bg-white text-primary" : "bg-primary text-white"
-                            )}>
-                              {item.badge}
-                            </span>
-                          )}
-                        </div>
-                        <span className={cn(
-                          "text-[8px] uppercase tracking-widest font-black mt-1.5",
-                          isActive ? "text-white" : "text-inherit"
-                        )}>
-                          {item.label === "Dashboard" ? "Home" : item.label}
-                        </span>
-                      </motion.button>
-                    );
-                  })}
-
-                  {/* More Button */}
-                  <motion.button
-                    onClick={() => setIsMobileMoreOpen(true)}
-                    whileTap={{ scale: 0.95 }}
-                    className={cn(
-                      "flex flex-col items-center justify-center min-w-[64px] shrink-0 py-2 rounded-2xl relative group transition-colors duration-300",
-                      isMoreActive
-                        ? "text-white"
-                        : "text-on-surface-variant/60 hover:text-primary",
-                    )}
-                  >
-                    {isMoreActive && (
-                      <motion.div
-                        layoutId="mobileActiveTabBackground"
-                        className="absolute inset-x-1 inset-y-0.5 bg-primary rounded-2xl shadow-lg shadow-primary/25 -z-10"
-                        transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                      />
-                    )}
-                    <div className="relative">
-                      <span key={`mobile-more-${secondaryMobileNavItems.map(item=>navAttention[item.id as keyof typeof navAttention]??0).join("-")}`}
-                        className={cn("inline-flex",secondaryMobileNavItems.some(item=>navAttention[item.id as keyof typeof navAttention])&&"localeats-nav-notice-wiggle")}>
-                        <MoreHorizontal size={20} className={cn(isMoreActive ? "stroke-[2.5px]" : "stroke-[1.5px]")}/>
-                      </span>
-                      {secondaryMobileNavItems.some(item => item.badge) && (
-                        <span className={cn(
-                          "absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-black border-2 border-white animate-pulse",
-                          isMoreActive ? "bg-white text-primary" : "bg-primary text-white"
-                        )}>
-                          {secondaryMobileNavItems.reduce((acc, curr) => acc + (typeof curr.badge === 'number' ? curr.badge : curr.badge ? 1 : 0), 0)}
-                        </span>
-                      )}
-                    </div>
-                    <span className={cn(
-                      "text-[8px] uppercase tracking-widest font-black mt-1.5",
-                      isMoreActive ? "text-white" : "text-inherit"
-                    )}>
-                      More
-                    </span>
-                  </motion.button>
-                </>
-              );
-            })()}
-          </div>
-        </nav>
-      )}
+      {/* BottomNavBar: shared compact presentation; merchant route handling remains here. */}
+      {!kitchenMode&&<MerchantMobileNavigation navItems={navItems} activeTab={activeTab} setActiveTab={setActiveTab} navAttention={navAttention} isMobileMoreOpen={isMobileMoreOpen} onMore={()=>setIsMobileMoreOpen(true)}/>}
 
       {/* More Features Bottom Drawer on Mobile */}
       <AnimatePresence>

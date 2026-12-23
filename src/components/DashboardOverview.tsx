@@ -91,15 +91,15 @@ const StatCard = React.memo(({
   icon: React.ElementType;
   colorClass: string;
   onClick?: () => void;
-}) => (
-  <div 
+}) => {const Tag=onClick?"button":"div";return (
+  <Tag type={onClick?"button":undefined}
     onClick={onClick}
     className={cn(
-      "bg-surface-container-lowest p-4 md:p-8 rounded-[2rem] shadow-sm border border-outline-variant/10 group hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-1 transition-all duration-500 relative overflow-hidden",
-      onClick && "cursor-pointer active:scale-95"
+      "bg-surface-container-lowest p-4 md:p-8 rounded-[20px] shadow-sm border border-outline-variant/10 group relative overflow-hidden text-left min-w-0 transition-shadow duration-200",
+      onClick && "cursor-pointer hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary motion-safe:active:scale-[0.99] motion-safe:transition-transform"
     )}
   >
-    <div className="absolute -right-4 -bottom-4 p-8 opacity-[0.03] group-hover:opacity-[0.08] group-hover:scale-125 transition-all duration-700 blur-[2px]">
+    <div className="absolute -right-4 -bottom-4 p-8 opacity-[0.03] group-hover:opacity-[0.08] transition-opacity duration-200 blur-[2px]">
       <Icon size={120} />
     </div>
     <div className="flex justify-between items-start mb-4 md:mb-6 relative z-10">
@@ -109,7 +109,7 @@ const StatCard = React.memo(({
       {change && (
         <span
           className={cn(
-            "text-[9px] md:text-[10px] font-black px-2 py-0.5 md:py-1 rounded-full uppercase tracking-widest",
+            "text-[11px] font-semibold px-2 py-0.5 md:py-1 rounded-full",
             change?.startsWith("+")
               ? "text-emerald-600 bg-emerald-50"
               : "text-primary bg-primary-fixed",
@@ -120,15 +120,15 @@ const StatCard = React.memo(({
       )}
     </div>
     <div className="relative z-10">
-      <p className="text-on-surface-variant/80 text-xs md:text-sm font-bold uppercase tracking-wider mb-1">
+      <p className="text-on-surface-variant text-xs md:text-sm font-semibold mb-1">
         {title}
       </p>
-      <p className="text-3xl md:text-4xl font-headline font-black text-on-surface tracking-tighter">
+      <p className="text-2xl md:text-4xl font-headline font-bold text-on-surface tabular-nums [overflow-wrap:anywhere]">
         {value}
       </p>
     </div>
-  </div>
-));
+  </Tag>
+)});
 
 // --- Components ---
 
@@ -667,6 +667,97 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         <p>{orderReadState==="failed" ? "Pickup statuses could not be refreshed. Open Orders to review the last confirmed statuses and retry." : "Loading verified pickup statuses…"}</p>
         <button type="button" onClick={()=>onNavigate("orders")} className="min-h-11 mt-2 px-3 font-bold underline">Open Orders</button>
       </div>}
+      <motion.section
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl md:text-3xl font-headline font-bold text-on-surface tracking-tight">
+                {greeting}, Chef!
+              </h1>
+              {menuItems.filter((i) => i.stock_quantity !== null && i.stock_quantity !== undefined && i.stock_quantity !== -1 && (i.stock_quantity || 0) < 5).length > 0 && (
+                <button
+                  onClick={() => onNavigate("menu")}
+                  className="flex items-center gap-1.5 px-3 py-1 bg-error/10 hover:bg-error/20 border border-error/20 text-error rounded-full font-bold text-[10px] uppercase tracking-wider transition-all motion-safe:active:scale-[0.99] cursor-pointer shadow-xs shrink-0"
+                  title="Click to manage low stock menu items"
+                >
+                  <AlertTriangle size={12} aria-hidden="true" />
+                  <span>{menuItems.filter((i) => i.stock_quantity !== null && i.stock_quantity !== undefined && i.stock_quantity !== -1 && (i.stock_quantity || 0) < 5).length} Items Low Stock</span>
+                </button>
+              )}
+            </div>
+            <p className="text-sm text-on-surface-variant font-medium">
+              Today’s kitchen overview.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+            {/* View layout mode switcher to adjust visual complexity & cognitive load */}
+
+
+            <div className="flex bg-surface-container-low p-1 rounded-xl border border-outline-variant/10 shadow-xs justify-center sm:justify-start">
+              <button
+                type="button"
+                onClick={() => {
+                  setLayoutMode("compact");
+                  localStorage.setItem("localeats_dashboard_layout", "compact");
+                  toast.success("Switched to clean Minimalist view");
+                }}
+                className={cn(
+                  "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer",
+                  layoutMode === "compact"
+                    ? "bg-primary text-white shadow-sm"
+                    : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+                )}
+              >
+                <span>Minimalist</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLayoutMode("advanced");
+                  localStorage.setItem("localeats_dashboard_layout", "advanced");
+                  toast.success("Switched to Advanced Analytics view");
+                }}
+                className={cn(
+                  "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer",
+                  layoutMode === "advanced"
+                    ? "bg-primary text-white shadow-sm"
+                    : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+                )}
+              >
+                <span>Advanced</span>
+              </button>
+            </div>
+
+            <div className="flex gap-2 justify-end">
+
+              <button
+                disabled={orderReadState!=="fresh"}
+                onClick={exportWeeklyCSV}
+                className="p-3 bg-surface-container-low text-primary rounded-xl hover:bg-surface-container-high transition-colors shadow-sm flex items-center gap-2 text-xs font-bold"
+                title="Download Weekly Report"
+              >
+                <Download size={18} />
+                <span className="hidden sm:inline">Weekly Report</span>
+              </button>
+              <button
+                onClick={() => {
+                  onRefresh();
+                  console.log("Dashboard refreshed");
+                }}
+                className="p-3 bg-surface-container-low text-on-surface-variant rounded-xl hover:bg-surface-container-high transition-colors shadow-sm"
+                title="Refresh Dashboard"
+              >
+                <RefreshCw size={20} className={loading ? "animate-spin" : ""} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </motion.section>
+
       {/* Storefront Ownership Sync & Repair Card */}
       <details open={!currentShop ? true : undefined} className="bg-surface-container-low border border-outline-variant/10 rounded-2xl p-4 shadow-sm">
         <summary className="cursor-pointer text-sm font-bold text-on-surface">{currentShop ? "Store linked · Ownership settings" : "Verify store ownership"}</summary>
@@ -758,10 +849,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         {/* Today's Orders Card */}
         <motion.div
           whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
         >
           <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Today's Orders</p>
+            <p className="text-xs font-semibold text-on-surface-variant">Today's Orders</p>
             <div className="p-2 bg-orange-500/10 rounded-xl text-orange-500">
               <ReceiptText size={18} />
             </div>
@@ -783,10 +874,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         {/* Pay at Shop Card */}
         <motion.div
           whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
         >
           <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Pay at shop</p>
+            <p className="text-xs font-semibold text-on-surface-variant">Pay at shop</p>
             <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-500">
               <CreditCard size={18} />
             </div>
@@ -795,7 +886,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             <span className="text-base md:text-xl font-black text-on-surface leading-tight">
               Cash or card machine
             </span>
-            <p className="text-[10px] text-on-surface/75 font-extrabold mt-1">
+            <p className="text-[12px] text-on-surface-variant font-semibold mt-1">
               Payment is confirmed at the shop
             </p>
           </div>
@@ -805,10 +896,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         {/* Active Menu Items Card */}
         <motion.section aria-label="Menu availability"
           whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
         >
           <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Active Menu Items</p>
+            <p className="text-xs font-semibold text-on-surface-variant">Active Menu Items</p>
             <div className="p-2 bg-blue-500/10 rounded-xl text-blue-500">
               <Pizza size={18} />
             </div>
@@ -817,7 +908,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             <span className={cn("font-black text-on-surface tracking-tight",menuReadState==="ready" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
               {menuReadState==="ready" ? activeMenuItemsCount : menuReadState==="failed" ? "Unavailable" : "Loading…"}
             </span>
-            <span className="text-[10px] text-on-surface/75 font-extrabold">
+            <span className="text-[12px] text-on-surface-variant font-semibold">
               {menuReadState==="ready" ? `/ ${menuItems.length} listed` : "Open Menu to check"}
             </span>
           </div>
@@ -828,10 +919,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         {/* Ready for Pickup Card */}
         <motion.div
           whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
         >
           <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Ready for pickup</p>
+            <p className="text-xs font-semibold text-on-surface-variant">Ready for pickup</p>
             <div className="p-2 bg-primary/10 rounded-xl text-primary">
               <UtensilsCrossed size={18} />
             </div>
@@ -864,10 +955,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             </div>
             <div className="space-y-1">
               <h3 className="text-xl font-headline font-bold text-on-surface">
-                Complete Your Store Profile
+                Add contact details
               </h3>
               <p className="text-sm text-on-surface-variant max-w-md font-medium leading-relaxed">
-                Add your WhatsApp and Phone number so customers can contact you directly for order inquiries and support.
+                Help customers contact your shop.
               </p>
             </div>
           </div>
@@ -875,106 +966,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             onClick={() => onNavigate("storefront")}
             className="w-full md:w-auto px-8 py-4 bg-primary text-on-primary rounded-2xl font-headline font-black text-sm uppercase tracking-widest shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all relative z-10"
           >
-            Update Profile
+            Add details
           </button>
         </motion.div>
       )}
 
-      <motion.section
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl md:text-3xl font-headline font-bold text-on-surface tracking-tight">
-                {greeting}, Chef!
-              </h1>
-              {menuItems.filter((i) => i.stock_quantity !== null && i.stock_quantity !== undefined && i.stock_quantity !== -1 && (i.stock_quantity || 0) < 5).length > 0 && (
-                <button
-                  onClick={() => onNavigate("menu")}
-                  className="flex items-center gap-1.5 px-3 py-1 bg-error/10 hover:bg-error/20 border border-error/20 text-error rounded-full font-bold text-[10px] uppercase tracking-wider transition-all animate-bounce active:scale-95 cursor-pointer shadow-xs shrink-0"
-                  title="Click to manage low stock menu items"
-                >
-                  <AlertTriangle size={12} className="animate-pulse" />
-                  <span>{menuItems.filter((i) => i.stock_quantity !== null && i.stock_quantity !== undefined && i.stock_quantity !== -1 && (i.stock_quantity || 0) < 5).length} Items Low Stock</span>
-                </button>
-              )}
-            </div>
-            <p className="text-sm text-on-surface-variant font-medium">
-              Here is what's happening in your kitchen today.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
-            {/* View layout mode switcher to adjust visual complexity & cognitive load */}
-            
-            <button
-              onClick={() => onNavigate("orders")}
-              className="bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-sm px-6 py-3 rounded-2xl shadow-md hover:shadow-lg transition-all border-none"
-            >
-              VIEW PICKUP ORDERS
-            </button>
-            <div className="flex bg-surface-container-low p-1 rounded-xl border border-outline-variant/10 shadow-xs justify-center sm:justify-start">
-              <button
-                type="button"
-                onClick={() => {
-                  setLayoutMode("compact");
-                  localStorage.setItem("localeats_dashboard_layout", "compact");
-                  toast.success("Switched to clean Minimalist view");
-                }}
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer",
-                  layoutMode === "compact"
-                    ? "bg-primary text-white shadow-sm"
-                    : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
-                )}
-              >
-                <span>Minimalist</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLayoutMode("advanced");
-                  localStorage.setItem("localeats_dashboard_layout", "advanced");
-                  toast.success("Switched to Advanced Analytics view");
-                }}
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer",
-                  layoutMode === "advanced"
-                    ? "bg-primary text-white shadow-sm"
-                    : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
-                )}
-              >
-                <span>Advanced</span>
-              </button>
-            </div>
-
-            <div className="flex gap-2 justify-end">
-
-              <button
-                disabled={orderReadState!=="fresh"}
-                onClick={exportWeeklyCSV}
-                className="p-3 bg-surface-container-low text-primary rounded-xl hover:bg-surface-container-high transition-colors shadow-sm flex items-center gap-2 text-xs font-bold"
-                title="Download Weekly Report"
-              >
-                <Download size={18} />
-                <span className="hidden sm:inline">Weekly Report</span>
-              </button>
-              <button
-                onClick={() => {
-                  onRefresh();
-                  console.log("Dashboard refreshed");
-                }}
-                className="p-3 bg-surface-container-low text-on-surface-variant rounded-xl hover:bg-surface-container-high transition-colors shadow-sm"
-                title="Refresh Dashboard"
-              >
-                <RefreshCw size={20} className={loading ? "animate-spin" : ""} />
-              </button>
-            </div>
-          </div>
-        </div>
-      </motion.section>
 
       {currentShop && (
         <motion.div

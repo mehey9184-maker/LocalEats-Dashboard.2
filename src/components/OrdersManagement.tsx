@@ -1,3 +1,4 @@
+import {OrderArrival} from "./OrderArrival";
 import {receiptText} from "../utils/receiptText";
 import {PickupOrderActions} from "./PickupOrderActions";
 import {PreviewFakeOrderCard,PreviewFakeOrderTrigger,usePreviewFakeOrders} from "./PreviewFakeOrders";
@@ -57,7 +58,7 @@ import {
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toast } from "sonner";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import {
@@ -323,6 +324,8 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   clearPrintQueue,
 }) => {
   const { subscribeWithAuthGuard } = useAuthGuard();
+  const reduceOrderMotion=useReducedMotion();
+  const queueMotion={layout:reduceOrderMotion?false:"position" as const,initial:reduceOrderMotion?false:{opacity:0,y:6},animate:{opacity:1,y:0},exit:reduceOrderMotion?{opacity:0,transition:{duration:0}}:{opacity:0,y:-4,transition:{duration:0.18}},transition:{layout:{duration:reduceOrderMotion?0:0.5,ease:[0.4,0,0.2,1] as [number,number,number,number]},opacity:{duration:reduceOrderMotion?0:0.18},y:{duration:reduceOrderMotion?0:0.22}}};
   const [viewMode, setViewMode] = useState<"active" | "history">("active");
   // Keep the original Kanban layout by default; the existing Switch must work.
   const [layoutMode, setLayoutMode] = useState<"kanban" | "list">("kanban");
@@ -337,7 +340,8 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   const [showSearch, setShowSearch] = useState(false);
   const [acceptingOrderId, setAcceptingOrderId] = useState<string | null>(null);
   const [orderNotes, setOrderNotes] = useState(""); // Added for Order Notes
-  const [selectedPendingOrders, setSelectedPendingOrders] = useState<string[]>([]); // Added for Bulk Actions
+  const [selectedPendingOrders, setSelectedPendingOrders] = useState<string[]>([]);
+  const [printSelectionMode,setPrintSelectionMode]=useState(false);
   const [preparingOrderId, setPreparingOrderId] = useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [readyOrderId, setReadyOrderId] = useState<string | null>(null);
@@ -1186,20 +1190,27 @@ Notes: "${order.notes || "None"}"
     {},
   );
 
-  const [alertsEnabled, setAlertsEnabled] = useState(true);
-  const [ordersPaused, setOrdersPaused] = useState(false);
   const [filterStatus, setFilterStatus] = useState<OrderStatus | "All">("All");
   const [orderTypeFilter, setOrderTypeFilter] = useState<"All" | "delivery" | "collection">("All");
   const [sortField, setSortField] = useState<
     "id" | "total_price" | "created_at"
   >("created_at");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const [ordersPage, setOrdersPage] = useState(1);
   const ordersPerPage = 12;
 
   const filterKey = `${searchTerm}_${customerSearch}_${phoneSearch}_${filterStatus}_${orderTypeFilter}_${startDate}_${endDate}_${viewMode}`;
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  useEffect(()=>{
+    setPrintSelectionMode(false);setSelectedPendingOrders([]);
+  },[filterKey,currentShop?.id,layoutMode,ordersPage]);
+  const changeOrderView=(mode:"active"|"history")=>{
+    setViewMode(mode);setFilterStatus("All");setSortField("created_at");
+    setSortDirection(mode==="active"?"asc":"desc");setPrintSelectionMode(false);setSelectedPendingOrders([]);
+  };
+  const hasFilters=filterStatus!=="All"||orderTypeFilter!=="All"||!!searchTerm||!!customerSearch||!!phoneSearch||(viewMode==="history"&&!!(startDate||endDate));
+
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
     setOrdersPage(1);
@@ -1222,7 +1233,7 @@ Notes: "${order.notes || "None"}"
         !customerSearch ||
         o.customer_name?.toLowerCase().includes(customerSearch.toLowerCase());
       const matchesPhone = !phoneSearch || o.phone?.includes(phoneSearch);
-      const matchesFilter = filterStatus === "All" || o.status === filterStatus;
+      const matchesFilter = filterStatus === "All" || o.status === filterStatus || (filterStatus==="preparing"&&o.status==="accepted");
       const matchesOrderType = orderTypeFilter === "All" || o.order_type === orderTypeFilter;
 
       let matchesDate = true;
@@ -1333,6 +1344,14 @@ Notes: "${order.notes || "None"}"
   }, [displayedOrders, startOrderIdx, ordersPerPage]);
 
   const totalOrdersPages = Math.ceil(displayedOrders.length / ordersPerPage);
+  const printableSelection=(layoutMode==="kanban"?prioritizedPendingOrders:paginatedOrders)
+    .filter(o=>o.status==="pending"&&selectedPendingOrders.includes(o.id));
+  const printSelection=()=>{
+    if(!printableSelection.length)return;
+    handleBulkPrint(printableSelection,printingFormat,printingIncludeAddr);
+    setSelectedPendingOrders([]);setPrintSelectionMode(false);
+  };
+
 
   const handleSort = (field: "id" | "total_price" | "created_at") => {
     if (sortField === field) {
@@ -1400,13 +1419,9 @@ Notes: "${order.notes || "None"}"
     toast.success("Orders backup file downloaded!");
   };
 
-  const orderStatuses: (OrderStatus | "All")[] = [
-    "All",
-    "pending",
-    "preparing",
-    "ready",
-    "completed",
-  ];
+  const orderStatuses: (OrderStatus | "All")[] = viewMode === "active"
+    ? ["All", "pending", "preparing", "ready"]
+    : ["All", "completed", "cancelled"];
 
   const handleRiderAction = (rider: RiderConnection, orderId: string) => {
     const isExpired = !rider.rider_id && rider.connection_code !== "IN-HOUSE" && rider.expires_at && new Date(rider.expires_at) < new Date();
@@ -1457,16 +1472,7 @@ Notes: "${order.notes || "None"}"
 
                   return (
                     <motion.div
-                      layout
-                      initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.9, y: -20, transition: { duration: 0.2 } }}
-                      transition={{ 
-                        type: "spring", 
-                        stiffness: 260, 
-                        damping: 20,
-                        delay: Math.min(i * 0.05, 0.5) 
-                      }}
+                      {...queueMotion}
                       key={order.id}
                       className={cn(
                         "group rounded-2xl p-4 sm:p-5 shadow-sm border transition-all duration-300 cursor-pointer space-y-4 relative bg-surface-container-lowest",
@@ -1493,9 +1499,10 @@ Notes: "${order.notes || "None"}"
 
                       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-4">
                         <div className="relative flex items-start gap-3 w-full sm:w-auto">
-                          {order.status === "pending" && (
+                          {printSelectionMode && order.status === "pending" && (
                             <input
                               type="checkbox"
+                              aria-label={`Select order #${merchantOrderReference(order)} for printing`}
                               checked={isSelected}
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) => {
@@ -1533,6 +1540,7 @@ Notes: "${order.notes || "None"}"
                                 RETURNING ({orderCount})
                               </span>
                             )}
+                            {!isPickupOrder(order)&&<>
                             {isOrderDelivery(order) ? (
                               <span className="bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 text-[10px] font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1 border border-indigo-200/50">
                                 🛵 DELIVERY
@@ -1551,6 +1559,7 @@ Notes: "${order.notes || "None"}"
                               <CreditCard size={11} fill="currentColor" />
                               {pickupPaymentLabel(order)}
                             </span>
+                            </>}
                           </div>
                           <h4
                             className={cn(
@@ -1570,6 +1579,7 @@ Notes: "${order.notes || "None"}"
                                </motion.span>
                             )}
                           </h4>
+                          {!isPickupOrder(order)&&viewMode==="active"&&<>
                           <div className="flex flex-col gap-2.5 mt-3">
                             <div className="flex items-center gap-2 flex-wrap">
                               <a
@@ -1626,7 +1636,7 @@ Notes: "${order.notes || "None"}"
                             ) : (
                               <div className="flex items-center gap-2 text-xs text-zinc-500 font-bold bg-zinc-50 px-2 py-1 rounded-lg">
                                 <Timer size={12} />
-                                <span>ETA: 20-30 mins</span>
+                                <span>ETA not set</span>
                               </div>
                             )}
                             {order.status !== 'completed' && order.status !== 'cancelled' && (
@@ -1646,6 +1656,7 @@ Notes: "${order.notes || "None"}"
                             )}
                           </div>
                         </div>
+                          </>}
                         <div className="flex items-center gap-1 mt-3 text-[10px] font-bold text-primary/60 uppercase tracking-wider">
                           {expandedOrderId === order.id
                             ? "Hide Details"
@@ -1663,10 +1674,7 @@ Notes: "${order.notes || "None"}"
                       </div>
                       <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start w-full sm:w-auto mt-2 sm:mt-0 pt-4 sm:pt-0 border-t sm:border-0 border-outline-variant/10">
                         <OrderStatusBadge status={order.status} />
-                        <span className="text-[11px] font-semibold text-on-surface-variant mt-0 sm:mt-2 flex items-center gap-1">
-                          <Clock size={14} />
-                          {format(new Date(order.created_at), "HH:mm")}
-                        </span>
+                        <OrderArrival createdAt={order.created_at} status={order.status}/>
                       </div>
                     </div>
 
@@ -1680,9 +1688,9 @@ Notes: "${order.notes || "None"}"
                         <span className="text-on-surface-variant font-medium">
                           {order.product_name}
                         </span>
-                        <span className="text-on-surface font-semibold">
+                        {!isPickupOrder(order)&&<span className="text-on-surface font-semibold">
                           R {Number(order.total_price || 0).toFixed(2)}
-                        </span>
+                        </span>}
                       </div>
                     </div>
 
@@ -2311,7 +2319,8 @@ Notes: "${order.notes || "None"}"
                       )}
                     </AnimatePresence>
 
-                    {viewMode === "active" && (
+                    {viewMode==="active"&&isPickupOrder(order)&&<button type="button" onClick={e=>{e.stopPropagation();setPrintingOrder(order);}} className="min-h-11 px-3 inline-flex items-center gap-2 rounded-xl text-xs font-semibold bg-surface-container-low" aria-label="Print kitchen ticket"><Printer size={16}/> Print ticket</button>}
+                    {viewMode === "active" && !isPickupOrder(order) && (
                       <div
                         className="flex flex-col gap-4"
                         onClick={(e) => e.stopPropagation()}
@@ -2728,7 +2737,7 @@ Notes: "${order.notes || "None"}"
         onSimulateBatch={simulateBatch}
         onClear={clearFakeOrders}
         viewMode={viewMode}
-        onViewModeChange={setViewMode}
+        onViewModeChange={changeOrderView}
         renderRealOrder={renderOrderCard}
         onRefresh={onRefresh}
         onExportCSV={exportToCSV}
@@ -2778,11 +2787,7 @@ Notes: "${order.notes || "None"}"
                 <button type="button" onClick={exportToJSON} className="flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl hover:bg-surface-container-low">
                   <FileDown size={14} aria-hidden="true"/> Backup data
                 </button>
-                <button type="button" onClick={onDeleteAllOrders} disabled={isReadOnlyPreview}
-                  title={isReadOnlyPreview ? "Unavailable in read-only Preview" : "Delete orders"}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl text-error hover:bg-error/10 disabled:opacity-40 disabled:cursor-not-allowed">
-                  <Trash2 size={14} aria-hidden="true"/> Clear all orders
-                </button>
+
               </div>
             )}
           </div>
@@ -2791,7 +2796,7 @@ Notes: "${order.notes || "None"}"
         <div className="hidden md:flex flex-wrap items-center gap-2">
           <div className="hidden md:flex p-1 bg-surface-container-low rounded-full w-fit">
             <button
-              onClick={() => setViewMode("active")}
+              onClick={() => changeOrderView("active")}
               className={cn(
                 "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
                 viewMode === "active"
@@ -2802,7 +2807,7 @@ Notes: "${order.notes || "None"}"
               Current Orders
             </button>
             <button
-              onClick={() => setViewMode("history")}
+              onClick={() => changeOrderView("history")}
               className={cn(
                 "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
                 viewMode === "history"
@@ -2836,7 +2841,7 @@ Notes: "${order.notes || "None"}"
               {/* Core viewMode switch */}
               <div className="flex p-1 bg-surface-container-low rounded-full flex-1">
                 <button
-                  onClick={() => setViewMode("active")}
+                  onClick={() => changeOrderView("active")}
                   className={cn(
                     "flex-1 min-h-11 py-2 text-center rounded-full text-xs font-black transition-all",
                     viewMode === "active"
@@ -2847,7 +2852,7 @@ Notes: "${order.notes || "None"}"
                   Current
                 </button>
                 <button
-                  onClick={() => setViewMode("history")}
+                  onClick={() => changeOrderView("history")}
                   className={cn(
                     "flex-1 min-h-11 py-2 text-center rounded-full text-xs font-black transition-all",
                     viewMode === "history"
@@ -2882,7 +2887,7 @@ Notes: "${order.notes || "None"}"
                 )}
                 title="Toggle Extra Tools"
               >
-                <Settings size={16} className={cn(showMobileActions && "animate-spin")} />
+                <Settings size={16} />
               </button>
             </div>
 
@@ -2949,20 +2954,7 @@ Notes: "${order.notes || "None"}"
                     </button>
                   </div>
 
-                  {/* Danger zone clear all */}
-                  <button
-                    onClick={() => {
-                      console.log("Clearing all orders...");
-                      onDeleteAllOrders();
-                      setShowMobileActions(false);
-                    }}
-                    disabled={isReadOnlyPreview}
-                    title={isReadOnlyPreview ? "Unavailable in read-only Preview" : "Clear all orders"}
-                    className="flex items-center justify-center gap-2 py-2.5 bg-error/10 text-error rounded-xl text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Trash2 size={14} />
-                    Clear All Orders (Reset)
-                  </button>
+
                 </motion.div>
               )}
             </AnimatePresence>
@@ -3093,7 +3085,7 @@ Notes: "${order.notes || "None"}"
 
             <div className="flex items-center justify-between mb-0">
               <h3 className="font-headline text-lg font-bold flex items-center gap-2">
-                {viewMode === "active" ? "Active Queue" : "Order History"}
+                {viewMode === "active" ? "Kitchen queue" : "Order History"}
                 <span className="bg-primary-fixed text-on-primary-fixed text-xs px-2.5 py-1 rounded-full">
                   {displayedOrders.length} Real
                 </span>
@@ -3106,6 +3098,7 @@ Notes: "${order.notes || "None"}"
                   onClear={clearFakeOrders}/>}
                 <button
                   onClick={() => setShowSearch(!showSearch)}
+                  aria-label={showSearch?"Close order search":"Search orders"}
                   className={cn(
                     "p-2 rounded-full transition-colors",
                     showSearch
@@ -3218,6 +3211,13 @@ Notes: "${order.notes || "None"}"
             )}
           </AnimatePresence>
 
+          {viewMode==="active"&&displayedOrders.some(o=>o.status==="pending")&&<div className="flex flex-wrap gap-2 items-center">
+            {!printSelectionMode?<button type="button" onClick={()=>setPrintSelectionMode(true)} className="inline-flex items-center gap-2 min-h-11 rounded-full px-4 text-xs font-semibold bg-surface-container-low border border-outline-variant/20"><Printer size={15}/> Print orders</button>:<>
+              <p className="text-xs font-semibold text-on-surface-variant">Choose tickets to print.</p>
+              <button type="button" disabled={!printableSelection.length} onClick={printSelection} className="inline-flex items-center gap-2 min-h-11 rounded-full px-4 text-xs font-bold bg-primary text-on-primary disabled:opacity-50"><Printer size={15}/> Print selected ({printableSelection.length})</button>
+              <button type="button" onClick={()=>{setPrintSelectionMode(false);setSelectedPendingOrders([]);}} className="min-h-11 rounded-full px-4 text-xs font-semibold bg-surface-container-low">Cancel selection</button>
+            </>}
+          </div>}
           {displayedOrders.length === 0 && (viewMode !== "active" || fakeOrders.length===0) ? (
             <div className="bg-surface-container-low rounded-[2rem] p-6 flex flex-col items-center text-center space-y-6 border-2 border-dashed border-outline-variant/20">
               <div className="w-24 h-24 bg-primary/10 rounded-full flex items-center justify-center">
@@ -3229,15 +3229,15 @@ Notes: "${order.notes || "None"}"
               </div>
               <div className="space-y-2">
                 <h4 className="font-headline text-2xl font-bold">
-                  {orderReadState === "failed" ? "Order status unavailable" : viewMode === "active" ? (isReadOnlyPreview ? "No verified real orders" : "All caught up!") : "No history yet"}
+                  {orderReadState === "failed" ? "Order status unavailable" : hasFilters ? "No matching orders" : viewMode === "active" ? (isReadOnlyPreview ? "No verified real orders" : "All caught up!") : "No history yet"}
                 </h4>
                 <p className="text-on-surface-variant max-w-xs mx-auto">
-                  {orderReadState === "failed" ? "Couldn’t verify the order list. Retry before assuming the queue is empty." : viewMode === "active"
+                  {orderReadState === "failed" ? "Couldn’t verify the order list. Retry before assuming the queue is empty." : hasFilters ? "Try another filter or clear your search." : viewMode === "active"
                     ? (isReadOnlyPreview ? "Use Simulate order to test the pickup workflow without creating a real order. Verified real orders will appear separately." : "Your kitchen is currently clear. New orders will appear here as they arrive.")
                     : "Completed orders will appear here once they are fulfilled."}
                 </p>
               </div>
-              {viewMode === "active" && (
+              {viewMode === "active" && !hasFilters && (
                 <button
                   onClick={onRefresh}
                   className="px-8 py-3 bg-surface-container-lowest text-primary font-bold rounded-full shadow-sm hover:scale-105 transition-all border border-primary/10"
@@ -3254,7 +3254,7 @@ Notes: "${order.notes || "None"}"
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                     <div>
-                      <h3 className="font-headline font-black text-xs uppercase tracking-wider text-on-surface">New Orders</h3>
+                      <h3 className="font-headline font-bold text-[13px] text-on-surface">New Orders</h3>
                       {pendingOrderPriorityIds.length > 0 && (
                         <span className="text-[8px] font-bold text-amber-600 dark:text-amber-400 block -mt-0.5 flex items-center gap-1">
                           <SlidersHorizontal size={8} /> Prioritized
@@ -3272,29 +3272,17 @@ Notes: "${order.notes || "None"}"
                         <RotateCcw size={10} /> Reset
                       </button>
                     )}
-                    {selectedPendingOrders.length > 0 && (
-                      <button
-                        onClick={() => {
-                          const ordersToPrint = prioritizedPendingOrders.filter((o) => selectedPendingOrders.includes(o.id));
-                          handleBulkPrint(ordersToPrint, printingFormat, printingIncludeAddr);
-                          setSelectedPendingOrders([]);
-                        }}
-                        className="px-2.5 py-0.5 bg-primary/10 hover:bg-primary/20 text-primary font-bold text-[10px] rounded-full transition-colors flex items-center gap-1"
-                      >
-                        <Printer size={10} /> Print Selected
-                      </button>
-                    )}
                     <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 font-bold text-[10px]">
                       {prioritizedPendingOrders.length}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="relative flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
                   {canFakeOrders && fakeOrders.filter(order=>order.pickup_status==="pending").map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
-                  <AnimatePresence mode="popLayout">
+                  <AnimatePresence mode="popLayout" initial={false}>
                   {prioritizedPendingOrders.map((order, index) => {
                     const items = safeGetOrderItems(order.items);
                     const isSelected = selectedPendingOrders.includes(order.id);
@@ -3306,11 +3294,8 @@ Notes: "${order.notes || "None"}"
 
                     return (
                       <motion.div
-                        layoutId={order.id}
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
-                        transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                        {...queueMotion}
+                        data-order-ticket={order.id}
                         key={order.id}
                         draggable={true}
                         onDragStartCapture={(e: React.DragEvent<HTMLDivElement>) => {
@@ -3346,7 +3331,7 @@ Notes: "${order.notes || "None"}"
                           setDragOverPendingId(null);
                         }}
                         className={cn(
-                          "order-card shrink-0 min-w-0 bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2 cursor-grab active:cursor-grabbing",
+                          "order-card shrink-0 min-w-0 bg-surface-container-lowest border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-colors duration-200 space-y-2 cursor-grab active:cursor-grabbing",
                           isSelected ? "border-primary ring-2 ring-primary/30" : "",
                           isDragging ? "opacity-40 scale-[0.98] border-dashed border-primary ring-2 ring-primary/20" : "",
                           isDragOver ? "border-primary bg-primary/[0.04] ring-2 ring-primary shadow-md -translate-y-1" : "",
@@ -3358,7 +3343,7 @@ Notes: "${order.notes || "None"}"
                                 : "border-outline-variant/10"
                           )
                         )}
-                        whileHover={{ y: -2 }}
+                        whileHover={undefined}
                       >
                         {/* Drag Over Drop Indicator Banner */}
                         {isDragOver && (
@@ -3368,16 +3353,17 @@ Notes: "${order.notes || "None"}"
                         {/* Rider / Delivery Live Status Indicator */}
                         {!isPickupOrder(order) && <div className="mb-2">{renderRiderStatusBadge(order)}</div>}
                         {/* Top info */}
-                        <div className="flex justify-between items-start gap-2">
-                          <div className="flex items-start gap-2">
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                          <div className="flex min-w-0 items-start gap-2">
                             <div
                               className="mt-1 cursor-grab active:cursor-grabbing text-on-surface-variant/40 hover:text-primary transition-colors flex items-center justify-center shrink-0"
                               title="Drag to prioritize"
                             >
                               <GripVertical size={15} />
                             </div>
-                            <input
+                            {printSelectionMode&&<input
                               type="checkbox"
+                              aria-label={`Select order #${merchantOrderReference(order)} for printing`}
                               checked={isSelected}
                               onChange={(e) => {
                                 if (e.target.checked) {
@@ -3386,18 +3372,18 @@ Notes: "${order.notes || "None"}"
                                   setSelectedPendingOrders(prev => prev.filter(id => id !== order.id));
                                 }
                               }}
-                              className="mt-1 w-3.5 h-3.5 rounded border-outline-variant/30 text-primary focus:ring-primary/50 cursor-pointer"
-                            />
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[10px] font-mono font-black text-primary uppercase">
+                              className="mt-1 w-5 h-5 shrink-0 rounded border-outline-variant/30 text-primary focus:ring-primary/50 cursor-pointer"
+                            />}
+                            <div className="min-w-0">
+                              <div className="flex items-center flex-wrap gap-1.5">
+                                <span className="text-[12px] font-mono font-bold text-primary uppercase break-all">
                                   #{merchantOrderReference(order)}
                                 </span>
-                                <span className="px-1.5 py-0.2 rounded text-[8px] font-black font-mono bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20" title="Priority rank">
+                                <span className="px-1.5 py-0.2 rounded text-[11px] font-bold font-mono bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20" title="Priority rank">
                                   P{index + 1}
                                 </span>
                               </div>
-                              <h4 className="font-bold text-sm text-on-surface mt-0.5">{order.customer_name}</h4>
+                              <h4 className="font-extrabold text-[15px] leading-snug text-on-surface mt-0.5 [overflow-wrap:anywhere]">{order.customer_name}</h4>
                               {/* Custom Tags display */}
                               <div className="flex flex-wrap gap-1 mt-1">
                                 {getOrderTags(order).map((tag) => {
@@ -3411,7 +3397,7 @@ Notes: "${order.notes || "None"}"
                                     <span
                                       key={tag}
                                       className={cn(
-                                        "px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider rounded-md border whitespace-nowrap",
+                                        "px-1.5 py-0.5 text-[10px] font-bold rounded-md border whitespace-nowrap",
                                         colors[tag] || "bg-zinc-100 text-zinc-600 border-zinc-200"
                                       )}
                                     >
@@ -3422,9 +3408,7 @@ Notes: "${order.notes || "None"}"
                               </div>
                             </div>
                           </div>
-                          <span className="text-[9px] font-mono text-on-surface-variant/70 bg-surface-container-high px-2 py-0.5 rounded-md">
-                            {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
+                          <OrderArrival createdAt={order.created_at} status={order.status}/>
                         </div>
 
                         {/* Items list */}
@@ -3438,25 +3422,25 @@ Notes: "${order.notes || "None"}"
                             return (
                               <div key={idx} className="flex justify-between">
                                 <span className="whitespace-pre-wrap break-words pr-2">{qty}x {name}{typeof notes === "string" && notes && <span className="block mt-1 text-sm font-medium text-on-surface-variant">Instructions: {notes}</span>}</span>
-                                <span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>
+                                {!isPickupOrder(order)&&<span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>}
                               </div>
                             );
                           })}
                         </div>
 
                         {/* Order Type Badge & Address */}
-                        <div className="mt-2 flex items-center justify-between gap-1.5 text-[10px] text-on-surface-variant">
+                        {!isPickupOrder(order)&&<div className="mt-2 flex items-center justify-between gap-1.5 text-[12px] font-semibold text-on-surface-variant">
                           <span className={cn(
-                            "px-2 py-0.5 rounded-full font-bold uppercase text-[8px]",
+                            "px-2 py-0.5 rounded-full font-semibold text-[11px]",
                             !isOrderDelivery(order) ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400"
                           )}>
                             {!isOrderDelivery(order) ? "collection" : "delivery"}
                           </span>
-                          {!isPickupOrder(order) && <AddressDisplay address={order.address} city={order.city} className="text-[10px] max-sm:text-[9px] font-medium max-w-[170px]" maxParts={2} />}
-                        </div>
+                          {<AddressDisplay address={order.address} city={order.city} className="text-[10px] max-sm:text-[9px] font-medium max-w-[170px]" maxParts={2} />}
+                        </div>}
 
                         {/* Action buttons with inline input forms */}
-                        {isPickupOrder(order) ? <PickupOrderActions order={order}/> : acceptingOrderId === order.id ? (
+                        {isPickupOrder(order) ? <PickupOrderActions order={order} queueSummary/> : acceptingOrderId === order.id ? (
                           <div className="space-y-2 mt-3 pt-3 border-t border-outline-variant/5">
                             <label className="text-[9px] font-bold uppercase tracking-wider text-on-surface-variant/60 block">Order Notes & Custom Message</label>
                             <input
@@ -3523,9 +3507,9 @@ Notes: "${order.notes || "None"}"
                         )}
 
                         {/* Quick Tag Toggles */}
-                        <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-dashed border-outline-variant/10 pt-2 text-[9px]">
-                          <span className="text-on-surface-variant/40 font-bold uppercase tracking-wider">Quick Tags:</span>
-                          <div className="flex items-center gap-1">
+                        <details className="mt-2 border-t border-outline-variant/10 pt-1 text-xs">
+                          <summary className="min-h-11 content-center cursor-pointer font-semibold text-on-surface-variant">Order tags</summary>
+                          <div className="flex flex-wrap items-center gap-2">
                             {(["Rush", "VIP", "Special"] as const).map((tag) => {
                               const isActive = (orderTags[order.id] || []).includes(tag);
                               const icons = { Rush: "⚡", VIP: "⭐", Special: "📝" };
@@ -3538,7 +3522,7 @@ Notes: "${order.notes || "None"}"
                                   }}
                                   title={`Toggle ${tag}`}
                                   className={cn(
-                                    "px-1.5 py-0.5 rounded-md font-bold transition-all cursor-pointer select-none text-[8px]",
+                                    "px-1.5 py-0.5 rounded-md font-semibold transition-colors cursor-pointer select-none text-[11px]",
                                     isActive
                                       ? tag === "Rush"
                                         ? "bg-rose-500 text-white"
@@ -3553,7 +3537,7 @@ Notes: "${order.notes || "None"}"
                               );
                             })}
                           </div>
-                        </div>
+                        </details>
                       </motion.div>
                     );
                   })}
@@ -3569,18 +3553,18 @@ Notes: "${order.notes || "None"}"
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" />
-                    <h3 className="font-headline font-black text-xs uppercase tracking-wider text-on-surface">Preparing</h3>
+                    <h3 className="font-headline font-bold text-[13px] text-on-surface">Preparing</h3>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 font-bold text-[10px]">
                     {displayedOrders.filter(o => o.status === "accepted" || o.status === "preparing").length}
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="relative flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
                   {canFakeOrders && fakeOrders.filter(order=>order.pickup_status==="preparing").map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
-                  <AnimatePresence mode="popLayout">
+                  <AnimatePresence mode="popLayout" initial={false}>
                   {displayedOrders.filter(o => o.status === "accepted" || o.status === "preparing").map((order) => {
                     const items = safeGetOrderItems(order.items);
                     const isDelivery = isOrderDelivery(order);
@@ -3589,27 +3573,28 @@ Notes: "${order.notes || "None"}"
 
                     return (
                       <motion.div
-                        layoutId={order.id}
+                        {...queueMotion}
+                        data-order-ticket={order.id}
                         key={order.id}
                         className={cn(
-                          "order-card shrink-0 min-w-0 bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2",
+                          "order-card shrink-0 min-w-0 bg-surface-container-lowest border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-colors duration-200 space-y-2",
                           isFindingRider
                             ? "border-2 border-amber-500 ring-2 ring-amber-500/30 animate-pulse bg-gradient-to-b from-amber-500/5 via-transparent to-transparent dark:from-amber-500/10"
                             : isDispatched
                               ? "border-emerald-500/40 bg-emerald-500/5 dark:bg-emerald-950/10"
                               : "border-outline-variant/10"
                         )}
-                        whileHover={{ y: -2 }}
+                        whileHover={undefined}
                       >
                         {/* Rider / Delivery Live Status Indicator */}
                         {!isPickupOrder(order) && <div className="mb-2">{renderRiderStatusBadge(order)}</div>}
                         {/* Top info */}
-                        <div className="flex justify-between items-start gap-2">
-                          <div>
-                            <span className="text-[10px] font-mono font-black text-primary uppercase">
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                          <div className="min-w-0">
+                            <span className="text-[12px] font-mono font-bold text-primary uppercase">
                               #{merchantOrderReference(order)}
                             </span>
-                            <h4 className="font-bold text-sm text-on-surface mt-0.5">{order.customer_name}</h4>
+                            <h4 className="font-extrabold text-[15px] leading-snug text-on-surface mt-0.5 [overflow-wrap:anywhere]">{order.customer_name}</h4>
                             {/* Custom Tags display */}
                             <div className="flex flex-wrap gap-1 mt-1">
                               {getOrderTags(order).map((tag) => {
@@ -3623,7 +3608,7 @@ Notes: "${order.notes || "None"}"
                                   <span
                                     key={tag}
                                     className={cn(
-                                      "px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider rounded-md border whitespace-nowrap",
+                                      "px-1.5 py-0.5 text-[10px] font-bold rounded-md border whitespace-nowrap",
                                       colors[tag] || "bg-zinc-100 text-zinc-600 border-zinc-200"
                                     )}
                                   >
@@ -3633,9 +3618,7 @@ Notes: "${order.notes || "None"}"
                               })}
                             </div>
                           </div>
-                          <span className="text-[9px] font-mono text-on-surface-variant/70 bg-surface-container-high px-2 py-0.5 rounded-md">
-                            {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
+                          <OrderArrival createdAt={order.created_at} status={order.status}/>
                         </div>
 
                         {/* Items list */}
@@ -3649,7 +3632,7 @@ Notes: "${order.notes || "None"}"
                             return (
                               <div key={idx} className="flex justify-between">
                                 <span className="whitespace-pre-wrap break-words pr-2">{qty}x {name}{typeof notes === "string" && notes && <span className="block mt-1 text-sm font-medium text-on-surface-variant">Instructions: {notes}</span>}</span>
-                                <span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>
+                                {!isPickupOrder(order)&&<span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>}
                               </div>
                             );
                           })}
@@ -3685,7 +3668,7 @@ Notes: "${order.notes || "None"}"
                         </div>
 
                         {/* Action buttons with inline input forms */}
-                        {isPickupOrder(order) ? <PickupOrderActions order={order}/> : order.status === "accepted" ? (
+                        {isPickupOrder(order) ? <PickupOrderActions order={order} queueSummary/> : order.status === "accepted" ? (
                           preparingOrderId === order.id ? (
                             <div className="space-y-2 mt-3 pt-3 border-t border-outline-variant/5">
                               <label className="text-[9px] font-bold uppercase tracking-wider text-on-surface-variant/60 block">Prep Time (mins)</label>
@@ -3786,9 +3769,9 @@ Notes: "${order.notes || "None"}"
                         )}
 
                         {/* Quick Tag Toggles */}
-                        <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-dashed border-outline-variant/10 pt-2 text-[9px]">
-                          <span className="text-on-surface-variant/40 font-bold uppercase tracking-wider">Quick Tags:</span>
-                          <div className="flex items-center gap-1">
+                        <details className="mt-2 border-t border-outline-variant/10 pt-1 text-xs">
+                          <summary className="min-h-11 content-center cursor-pointer font-semibold text-on-surface-variant">Order tags</summary>
+                          <div className="flex flex-wrap items-center gap-2">
                             {(["Rush", "VIP", "Special"] as const).map((tag) => {
                               const isActive = (orderTags[order.id] || []).includes(tag);
                               const icons = { Rush: "⚡", VIP: "⭐", Special: "📝" };
@@ -3801,7 +3784,7 @@ Notes: "${order.notes || "None"}"
                                   }}
                                   title={`Toggle ${tag}`}
                                   className={cn(
-                                    "px-1.5 py-0.5 rounded-md font-bold transition-all cursor-pointer select-none text-[8px]",
+                                    "px-1.5 py-0.5 rounded-md font-semibold transition-colors cursor-pointer select-none text-[11px]",
                                     isActive
                                       ? tag === "Rush"
                                         ? "bg-rose-500 text-white"
@@ -3816,7 +3799,7 @@ Notes: "${order.notes || "None"}"
                               );
                             })}
                           </div>
-                        </div>
+                        </details>
                       </motion.div>
                     );
                   })}
@@ -3832,18 +3815,18 @@ Notes: "${order.notes || "None"}"
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    <h3 className="font-headline font-black text-xs uppercase tracking-wider text-on-surface">Ready</h3>
+                    <h3 className="font-headline font-bold text-[13px] text-on-surface">Ready</h3>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-bold text-[10px]">
                     {displayedOrders.filter(o => o.status === "ready").length}
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="relative flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
                   {canFakeOrders && fakeOrders.filter(order=>order.pickup_status==="ready_for_pickup").map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
-                  <AnimatePresence mode="popLayout">
+                  <AnimatePresence mode="popLayout" initial={false}>
                   {displayedOrders.filter(o => o.status === "ready").map((order) => {
                     const items = safeGetOrderItems(order.items);
                     const isDelivery = isOrderDelivery(order);
@@ -3852,27 +3835,28 @@ Notes: "${order.notes || "None"}"
 
                     return (
                       <motion.div
-                        layoutId={order.id}
+                        {...queueMotion}
+                        data-order-ticket={order.id}
                         key={order.id}
                         className={cn(
-                          "order-card shrink-0 min-w-0 bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-all duration-300 space-y-2",
+                          "order-card shrink-0 min-w-0 bg-surface-container-lowest border rounded-2xl p-4 shadow-xs relative overflow-hidden group transition-colors duration-200 space-y-2",
                           isFindingRider
                             ? "border-2 border-amber-500 ring-2 ring-amber-500/30 animate-pulse bg-gradient-to-b from-amber-500/5 via-transparent to-transparent dark:from-amber-500/10"
                             : isDispatched
                               ? "border-emerald-500/40 bg-emerald-500/5 dark:bg-emerald-950/10"
                               : "border-outline-variant/10"
                         )}
-                        whileHover={{ y: -2 }}
+                        whileHover={undefined}
                       >
                         {/* Rider / Delivery Live Status Indicator */}
                         {!isPickupOrder(order) && <div className="mb-2">{renderRiderStatusBadge(order)}</div>}
                         {/* Top info */}
-                        <div className="flex justify-between items-start gap-2">
-                          <div>
-                            <span className="text-[10px] font-mono font-black text-primary uppercase">
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                          <div className="min-w-0">
+                            <span className="text-[12px] font-mono font-bold text-primary uppercase">
                               #{merchantOrderReference(order)}
                             </span>
-                            <h4 className="font-bold text-sm text-on-surface mt-0.5">{order.customer_name}</h4>
+                            <h4 className="font-extrabold text-[15px] leading-snug text-on-surface mt-0.5 [overflow-wrap:anywhere]">{order.customer_name}</h4>
                             {/* Custom Tags display */}
                             <div className="flex flex-wrap gap-1 mt-1">
                               {getOrderTags(order).map((tag) => {
@@ -3886,7 +3870,7 @@ Notes: "${order.notes || "None"}"
                                   <span
                                     key={tag}
                                     className={cn(
-                                      "px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider rounded-md border whitespace-nowrap",
+                                      "px-1.5 py-0.5 text-[10px] font-bold rounded-md border whitespace-nowrap",
                                       colors[tag] || "bg-zinc-100 text-zinc-600 border-zinc-200"
                                     )}
                                   >
@@ -3896,9 +3880,7 @@ Notes: "${order.notes || "None"}"
                               })}
                             </div>
                           </div>
-                          <span className="text-[9px] font-mono text-on-surface-variant/70 bg-surface-container-high px-2 py-0.5 rounded-md">
-                            {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
+                          <OrderArrival createdAt={order.created_at} status={order.status}/>
                         </div>
 
                         {/* Items list */}
@@ -3912,7 +3894,7 @@ Notes: "${order.notes || "None"}"
                             return (
                               <div key={idx} className="flex justify-between">
                                 <span className="whitespace-pre-wrap break-words pr-2">{qty}x {name}{typeof notes === "string" && notes && <span className="block mt-1 text-sm font-medium text-on-surface-variant">Instructions: {notes}</span>}</span>
-                                <span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>
+                                {!isPickupOrder(order)&&<span className="opacity-90 font-mono text-primary font-black shrink-0">R {Number((price || 0) * qty).toFixed(2)}</span>}
                               </div>
                             );
                           })}
@@ -3943,8 +3925,8 @@ Notes: "${order.notes || "None"}"
 
                         {/* Action buttons */}
                         <div className="mt-4 pt-4 border-t-2 border-dashed border-outline-variant/20 flex flex-col items-stretch gap-4">
-                          <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
-                          {isPickupOrder(order) ? <PickupOrderActions order={order}/> : <button
+                          {!isPickupOrder(order)&&<div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>}
+                          {isPickupOrder(order) ? <PickupOrderActions order={order} queueSummary/> : <button
                             onClick={() => onUpdateStatus(order.id, "completed")}
                             className="w-full mt-4 py-5 bg-blue-600 text-white text-lg md:text-xl font-black uppercase tracking-widest rounded-2xl shadow-xl hover:bg-blue-500 active:scale-95 transition-all cursor-pointer text-center block"
                           >
@@ -3953,9 +3935,9 @@ Notes: "${order.notes || "None"}"
                         </div>
 
                         {/* Quick Tag Toggles */}
-                        <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-dashed border-outline-variant/10 pt-2 text-[9px]">
-                          <span className="text-on-surface-variant/40 font-bold uppercase tracking-wider">Quick Tags:</span>
-                          <div className="flex items-center gap-1">
+                        <details className="mt-2 border-t border-outline-variant/10 pt-1 text-xs">
+                          <summary className="min-h-11 content-center cursor-pointer font-semibold text-on-surface-variant">Order tags</summary>
+                          <div className="flex flex-wrap items-center gap-2">
                             {(["Rush", "VIP", "Special"] as const).map((tag) => {
                               const isActive = (orderTags[order.id] || []).includes(tag);
                               const icons = { Rush: "⚡", VIP: "⭐", Special: "📝" };
@@ -3968,7 +3950,7 @@ Notes: "${order.notes || "None"}"
                                   }}
                                   title={`Toggle ${tag}`}
                                   className={cn(
-                                    "px-1.5 py-0.5 rounded-md font-bold transition-all cursor-pointer select-none text-[8px]",
+                                    "px-1.5 py-0.5 rounded-md font-semibold transition-colors cursor-pointer select-none text-[11px]",
                                     isActive
                                       ? tag === "Rush"
                                         ? "bg-rose-500 text-white"
@@ -3983,7 +3965,7 @@ Notes: "${order.notes || "None"}"
                               );
                             })}
                           </div>
-                        </div>
+                        </details>
                       </motion.div>
                     );
                   })}
@@ -3999,32 +3981,33 @@ Notes: "${order.notes || "None"}"
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-zinc-400" />
-                    <h3 className="font-headline font-black text-xs uppercase tracking-wider text-on-surface">Fulfilled</h3>
+                    <h3 className="font-headline font-bold text-[13px] text-on-surface">Fulfilled</h3>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full bg-zinc-500/10 text-zinc-600 font-bold text-[10px]">
                     {fulfilledOrdersToday.length}
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
+                <div className="relative flex flex-col gap-3 min-w-0 lg:overflow-y-auto lg:max-h-[65vh] pr-1 scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-on-surface/15 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-on-surface/30">
                   {canFakeOrders && fakeOrders.filter(order=>["collected","cancelled"].includes(order.pickup_status)).map(order=>(
                     <PreviewFakeOrderCard key={order.id} order={order} onDemoAction={onDemoAction}/>
                   ))}
-                  <AnimatePresence mode="popLayout">
+                  <AnimatePresence mode="popLayout" initial={false}>
                   {fulfilledOrdersToday.map((order) => {
                     const items = safeGetOrderItems(order.items);
                     return (
                       <motion.div
-                        layoutId={order.id}
+                        {...queueMotion}
+                        data-order-ticket={order.id}
                         key={order.id}
-                        className="order-card shrink-0 min-w-0 bg-white dark:bg-zinc-900 border border-outline-variant/10 rounded-2xl p-4 shadow-xs relative overflow-hidden group opacity-75"
+                        className="order-card shrink-0 min-w-0 bg-surface-container-lowest border border-outline-variant/10 rounded-2xl p-4 shadow-xs relative overflow-hidden group opacity-75"
                       >
                         <div className="flex justify-between items-start gap-2">
                           <div>
-                            <span className="text-[10px] font-mono font-black text-primary uppercase">
+                            <span className="text-[12px] font-mono font-bold text-primary uppercase">
                               #{merchantOrderReference(order)}
                             </span>
-                            <h4 className="font-bold text-sm text-on-surface mt-0.5">{order.customer_name}</h4>
+                            <h4 className="font-extrabold text-[15px] leading-snug text-on-surface mt-0.5 [overflow-wrap:anywhere]">{order.customer_name}</h4>
                             {/* Custom Tags display */}
                             <div className="flex flex-wrap gap-1 mt-1">
                               {getOrderTags(order).map((tag) => {
@@ -4038,7 +4021,7 @@ Notes: "${order.notes || "None"}"
                                   <span
                                     key={tag}
                                     className={cn(
-                                      "px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider rounded-md border whitespace-nowrap",
+                                      "px-1.5 py-0.5 text-[10px] font-bold rounded-md border whitespace-nowrap",
                                       colors[tag] || "bg-zinc-100 text-zinc-600 border-zinc-200"
                                     )}
                                   >
@@ -4080,9 +4063,9 @@ Notes: "${order.notes || "None"}"
                         {isPickupOrder(order) && <PickupOrderActions order={order} compact recoveryOnly/>}
 
                         {/* Quick Tag Toggles */}
-                        <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-dashed border-outline-variant/10 pt-2 text-[9px]">
-                          <span className="text-on-surface-variant/40 font-bold uppercase tracking-wider">Quick Tags:</span>
-                          <div className="flex items-center gap-1">
+                        <details className="mt-2 border-t border-outline-variant/10 pt-1 text-xs">
+                          <summary className="min-h-11 content-center cursor-pointer font-semibold text-on-surface-variant">Order tags</summary>
+                          <div className="flex flex-wrap items-center gap-2">
                             {(["Rush", "VIP", "Special"] as const).map((tag) => {
                               const isActive = (orderTags[order.id] || []).includes(tag);
                               const icons = { Rush: "⚡", VIP: "⭐", Special: "📝" };
@@ -4095,7 +4078,7 @@ Notes: "${order.notes || "None"}"
                                   }}
                                   title={`Toggle ${tag}`}
                                   className={cn(
-                                    "px-1.5 py-0.5 rounded-md font-bold transition-all cursor-pointer select-none text-[8px]",
+                                    "px-1.5 py-0.5 rounded-md font-semibold transition-colors cursor-pointer select-none text-[11px]",
                                     isActive
                                       ? tag === "Rush"
                                         ? "bg-rose-500 text-white"
@@ -4110,7 +4093,7 @@ Notes: "${order.notes || "None"}"
                               );
                             })}
                           </div>
-                        </div>
+                        </details>
                       </motion.div>
                     );
                   })}
@@ -4123,21 +4106,6 @@ Notes: "${order.notes || "None"}"
             </div>
           ) : (
             <>
-              {viewMode === "active" && selectedPendingOrders.length > 0 && (
-                <div className="flex justify-end mb-4">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const ordersToPrint = paginatedOrders.filter((o) => selectedPendingOrders.includes(o.id));
-                      handleBulkPrint(ordersToPrint, printingFormat, printingIncludeAddr);
-                      setSelectedPendingOrders([]);
-                    }}
-                    className="px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs rounded-full transition-colors flex items-center gap-2"
-                  >
-                    <Printer size={14} /> Print Selected ({selectedPendingOrders.length})
-                  </button>
-                </div>
-              )}
               <div
                 className={cn(
                   "grid gap-4 sm:gap-6 w-full min-w-0",
@@ -4148,7 +4116,7 @@ Notes: "${order.notes || "None"}"
                       : "grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3"
                 )}
               >
-                <AnimatePresence mode="popLayout">
+                <AnimatePresence mode="popLayout" initial={false}>
                   {paginatedOrders.map((order, i) => renderOrderCard(order, i))}
                 </AnimatePresence>
               </div>
@@ -4166,80 +4134,15 @@ Notes: "${order.notes || "None"}"
             <details className="bg-surface-container-lowest border border-outline-variant/10 rounded-3xl px-4 py-3 shadow-sm">
               <summary className="font-headline text-sm font-bold text-on-surface cursor-pointer flex items-center gap-2">
                 <Bell size={16} className="text-primary" aria-hidden="true" />
-                Notification settings & order limit
+                Order preferences
               </summary>
               <div className="space-y-4 mt-3">
-                <div className="flex flex-col gap-2 p-4 bg-surface-container-low rounded-2xl">
-                  <div className="flex items-center justify-between">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-bold">Sound Alerts</span>
-                      <span className="text-[10px] text-on-surface-variant">
-                        Play sound for new orders
-                      </span>
-                    </div>
-                                  <button
-                onClick={() => toast.info("Notification Center coming soon.")}
-                className="p-2 text-on-surface-variant hover:text-primary transition-colors relative"
-                title="Notification Center"
-              >
-                <Inbox size={18} className="md:w-5 md:h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full border border-white"></span>
-              </button>
-              <button
-                onClick={() => setSoundAlerts(!soundAlerts)}
-                      className={cn(
-                        "w-12 h-6 rounded-full relative transition-all duration-300",
-                        soundAlerts
-                          ? "bg-primary"
-                          : "bg-surface-container-highest",
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "absolute top-1 w-4 h-4 bg-white rounded-full transition-all duration-300",
-                          soundAlerts ? "right-1" : "left-1",
-                        )}
-                      ></div>
-                    </button>
-                  </div>
-                  {soundAlerts && (
-                    <button
-                      onClick={() => {
-                        try {
-                          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-                          if (AudioCtx) {
-                            const ctx = new AudioCtx();
-                            const osc = ctx.createOscillator();
-                            const gain = ctx.createGain();
-                            osc.connect(gain);
-                            gain.connect(ctx.destination);
-                            osc.type = "sine";
-                            osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5 chime
-                            gain.gain.setValueAtTime(0.08, ctx.currentTime);
-                            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
-                            osc.start();
-                            osc.stop(ctx.currentTime + 0.5);
-                            toast.success("Sound test: Speaker alerts are active!");
-                          } else {
-                            toast.info("Web Audio API not supported in this browser.");
-                          }
-                        } catch (err) {
-                          console.error("Audio trigger failed: ", err);
-                        }
-                      }}
-                      className="mt-2 w-full flex items-center justify-center gap-1.5 py-1.5 bg-primary/5 hover:bg-primary/10 text-primary text-[10px] font-black uppercase tracking-wider rounded-lg border border-primary/10 transition-all active:scale-[0.98]"
-                    >
-                      <Volume2 size={12} className="animate-pulse" />
-                      Test Alert Speaker
-                    </button>
-                  )}
-                </div>
-
+                <button type="button" onClick={()=>onTabChange("settings")} className="min-h-11 w-full rounded-xl px-3 text-left text-sm font-semibold bg-surface-container-low">Manage sound and push alerts in Settings</button>
                 <div className="p-4 bg-surface-container-low rounded-2xl space-y-3">
                   <div className="flex flex-col">
                     <span className="text-sm font-bold">Order Limit</span>
                     <span className="text-[10px] text-on-surface-variant">
-                      Max concurrent active orders
+                      Legacy order limit · not applied to pickup
                     </span>
                   </div>
                   <div className="flex items-center gap-4">
@@ -4261,153 +4164,16 @@ Notes: "${order.notes || "None"}"
               </div>
             </details>
 
-            <div className="bg-surface-container-high rounded-3xl p-8 relative overflow-hidden">
-              <div className="relative z-10">
-                <h4 className="font-headline text-lg font-bold text-on-surface mb-6">
-                  Status Overview
-                </h4>
-                <div className="space-y-5">
-                  {[
-                    {
-                      label: "New Orders",
-                      count: orders.filter((o) => o.status === "pending")
-                        .length,
-                      color: "bg-primary-fixed",
-                    },
-                    {
-                      label: "Preparing",
-                      count: orders.filter((o) => o.status === "preparing")
-                        .length,
-                      color: "bg-primary",
-                    },
-                    {
-                      label: "Ready for Pickup",
-                      count: orders.filter((o) => o.status === "ready").length,
-                      color: "bg-tertiary",
-                    },
-                    {
-                      label: "Completed",
-                      count: orders.filter((o) => o.status === "completed")
-                        .length,
-                      color: "bg-secondary",
-                    },
-                    {
-                      label: "Cancelled",
-                      count: orders.filter((o) => o.status === "cancelled")
-                        .length,
-                      color: "bg-error",
-                    },
-                  ].map((stat, i) => (
-                    <div key={i} className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={cn("w-1.5 h-1.5 rounded-full", stat.color)}
-                        ></div>
-                        <span className="text-sm font-semibold text-on-surface-variant">
-                          {stat.label}
-                        </span>
-                      </div>
-                      <span className="font-headline font-bold">
-                        {stat.count}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-8 pt-8 border-t border-on-surface/5">
-                  <div className="text-[11px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
-                    Avg. Prep Time
-                  </div>
-                  <div className="text-3xl font-headline font-extrabold text-primary">
-                    {avgPrepTime} min
-                  </div>
-                  <div className="text-xs text-on-surface-variant mt-1">
-                    Based on current load
-                  </div>
-                </div>
-              </div>
-              <div className="absolute -right-12 -bottom-12 w-48 h-48 bg-primary/5 rounded-full blur-3xl"></div>
-            </div>
-
             <div className="bg-surface-container-lowest border border-outline-variant/10 rounded-3xl p-6">
               <h4 className="font-headline text-base font-bold text-on-surface mb-4">
-                Kitchen Hub
+                Shop controls
               </h4>
               <div className="space-y-3">
-                <button
-                  onClick={() => {
-                    setAlertsEnabled(!alertsEnabled);
-                    toast.success(
-                      `Order alerts ${!alertsEnabled ? "enabled" : "disabled"}`,
-                    );
-                  }}
-                  className="w-full flex items-center justify-between p-4 bg-surface-container-low rounded-2xl hover:bg-surface-container-high transition-colors group"
-                >
-                  <div className="flex items-center gap-3">
-                    <Bell
-                      size={20}
-                      className={
-                        alertsEnabled
-                          ? "text-primary"
-                          : "text-on-surface-variant/40"
-                      }
-                    />
-                    <span className="text-sm font-bold">New Order Alerts</span>
-                  </div>
-                  <div
-                    className={cn(
-                      "w-10 h-6 rounded-full relative transition-colors",
-                      alertsEnabled
-                        ? "bg-primary"
-                        : "bg-surface-container-highest",
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "absolute top-1 w-4 h-4 bg-white rounded-full transition-all",
-                        alertsEnabled ? "right-1" : "left-1",
-                      )}
-                    ></div>
-                  </div>
+                <button type="button" onClick={()=>onTabChange("dashboard")} className="min-h-[44px] w-full flex items-center justify-between gap-3 p-4 bg-surface-container-low rounded-2xl hover:bg-surface-container-high transition-colors">
+                  <span className="flex items-center gap-3 text-sm font-semibold"><PauseCircle size={20} aria-hidden="true"/>Shop availability</span><ChevronRight size={18} aria-hidden="true"/>
                 </button>
-                <button
-                  onClick={() => {
-                    setOrdersPaused(!ordersPaused);
-                    toast.warning(
-                      `Kitchen is now ${!ordersPaused ? "PAUSED" : "ACTIVE"}`,
-                    );
-                  }}
-                  className="w-full flex items-center justify-between p-4 bg-surface-container-low rounded-2xl hover:bg-surface-container-high transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <PauseCircle
-                      size={20}
-                      className={
-                        ordersPaused ? "text-error" : "text-on-surface-variant"
-                      }
-                    />
-                    <span className="text-sm font-bold">
-                      {ordersPaused ? "Resume Orders" : "Pause New Orders"}
-                    </span>
-                  </div>
-                  <ChevronRight
-                    size={20}
-                    className={cn(
-                      "text-on-surface-variant transition-transform",
-                      ordersPaused && "rotate-90",
-                    )}
-                  />
-                </button>
-                <button
-                  onClick={() => console.log("Opening printer settings...")}
-                  className="w-full flex items-center justify-between p-4 bg-surface-container-low rounded-2xl hover:bg-surface-container-high transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <Printer size={20} className="text-on-surface-variant" />
-                    <span className="text-sm font-bold">Printer Settings</span>
-                  </div>
-                  <span className="text-xs font-bold text-tertiary">
-                    Online
-                  </span>
+                <button type="button" onClick={()=>onTabChange("settings")} className="min-h-[44px] w-full flex items-center justify-between gap-3 p-4 bg-surface-container-low rounded-2xl hover:bg-surface-container-high transition-colors">
+                  <span className="flex items-center gap-3 text-sm font-semibold"><Bell size={20} aria-hidden="true"/>Settings</span><ChevronRight size={18} aria-hidden="true"/>
                 </button>
               </div>
             </div>
