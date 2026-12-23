@@ -145,3 +145,19 @@ test("unverified pickup discounts and additional VAT cannot affect server prices
  for(const fields of [{promo_code:"LOCAL10"},{discount_amount:5},{vat:3.75},{service_fee:2.5}])
   assert.throws(()=>parsePickupInput({...raw(),...fields},false));
 });
+
+test("confirmed new pickup or command invalidates process-local Admin aggregate, replay and rejected command do not",async()=>{
+ const {ownerOverviewCache}=await import("../lib/adminOverviewCache.js");
+ ownerOverviewCache.invalidate();let reads=0;const load=()=>ownerOverviewCache.read("fixture-owner",7,false,async()=>++reads);
+ assert.equal(await load(),1);
+ const input=await request();
+ await createPickup(rpc(async()=>({data:{order:{id},replayed:false},error:null})),repo(),"customer",input);
+ assert.equal(await load(),2);
+ const body={command_id:id,expected_revision:2};
+ await commandPickup(rpc(async()=>({data:{order:{id},replayed:true},error:null})),"merchant",id,"accept",body);
+ assert.equal(await load(),2);
+ await assert.rejects(()=>commandPickup(rpc(async()=>{throw Error("not called")}),"merchant",id,"collect",body),/HANDOVER_CONFIRMATION_REQUIRED/);
+ assert.equal(await load(),2);
+ await commandPickup(rpc(async()=>({data:{order:{id},replayed:false},error:null})),"merchant",id,"accept",body);
+ assert.equal(await load(),3);ownerOverviewCache.invalidate();
+});

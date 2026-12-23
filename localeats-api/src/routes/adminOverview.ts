@@ -3,6 +3,7 @@ import {authenticateAdminFirebase} from "../middleware/authenticateAdminFirebase
 import {authorizeSuperAdmin,type SuperAdminRequest} from "../middleware/authorizeSuperAdmin.js";
 import {supabaseAdmin} from "../lib/supabaseAdmin.js";
 import {createProviderBudget} from "../lib/providerDeadline.js";
+import {ownerOverviewCache} from "../lib/adminOverviewCache.js";
 
 type Period=7|30;
 type OverviewProvider=(uid:string,days:Period)=>Promise<unknown>;
@@ -55,29 +56,35 @@ const safeOverview=(value:unknown,days:Period)=>{
 };
 export function createAdminOverviewRouter(provider:OverviewProvider=readOverview,
  authenticate:RequestHandler=authenticateAdminFirebase,authorize:RequestHandler=authorizeSuperAdmin,
- owner:()=>string|null=configuredOwner){
+ owner:()=>string|null=configuredOwner,
+ cacheEnabled:()=>boolean=()=>process.env.ADMIN_OWNER_OVERVIEW_CACHE_ENABLED==="true",
+ cache=ownerOverviewCache){
  const router=Router();
  router.use((_req,res,next)=>{res.set("Cache-Control","no-store");next()});
  const gate:RequestHandler=(req,res,next)=>{
    const r=req as SuperAdminRequest,uid=r.authUser?.uid;
    if(!uid||r.adminUser?.firebase_uid!==uid||r.adminUser.role!=="super_admin"){res.status(403).json({success:false,error:"Forbidden"});return}
    const expected=owner();
-   if(!expected){res.status(503).json({success:false,code:"ADMIN_OVERVIEW_DISABLED",error:"Owner overview is not enabled."});return}
+   if(!expected){cache.invalidate();res.status(503).json({success:false,code:"ADMIN_OVERVIEW_DISABLED",error:"Owner overview is not enabled."});return}
    if(uid!==expected){res.status(403).json({success:false,error:"Forbidden"});return}
    next();
  };
  router.head("/",authenticate,authorize,gate,(_req,res)=>{res.status(405).end()});
  router.get("/",authenticate,authorize,gate,async(req,res)=>{
    const days=req.query.days??"7";
-   if(Object.keys(req.query).some(x=>x!=="days")||(days!=="7"&&days!=="30")){
+   const refresh=req.query.refresh;
+   if(Object.keys(req.query).some(x=>x!=="days"&&x!=="refresh")||(days!=="7"&&days!=="30")||(refresh!==undefined&&refresh!=="1")){
      res.status(400).json({success:false,error:"Select a 7 or 30 day period."});return;
    }
    const r=req as SuperAdminRequest,period=Number(days) as Period;
-   const budget=createProviderBudget(5000);
-   try{const data=await budget.run(()=>provider(r.authUser!.uid,period));
-    res.json({success:true,overview:safeOverview(data,period)});
+   const load=async()=>{const budget=createProviderBudget(5000);try{return safeOverview(await budget.run(()=>provider(r.authUser!.uid,period)),period)}finally{budget.close()}};
+   try{
+    // Auth and active role checks precede every cache read, even warm ones.
+    const enabled=cacheEnabled();
+    if(!enabled)cache.invalidate();
+    const data=enabled?await cache.read(r.authUser!.uid,period,refresh==="1",load):await load();
+    res.json({success:true,overview:data});
    }catch{res.status(503).json({success:false,error:"Overview unavailable. Try again."});}
-   finally{budget.close()}
  });
  return router;
 }

@@ -24,3 +24,22 @@ test("malformed/mismatched provider result or failure cannot masquerade as zero 
  for(const value of [{profile_records:-1},{registered_auth_accounts:5},{order_series:[]},{orders:{...payload.orders,total:9}},{order_series:payload.order_series.map(x=>({...x,date:"2026-12-24"}))}]){const r=await run("","owner","owner",value);assert.equal(r.status,503);assert.doesNotMatch(r.body,/PRIVATE/);}
  assert.equal((await run("","owner","owner",{},true)).status,503);
 });
+test("warm aggregate hits preserve per-request auth, force refresh, and local invalidation",async()=>{
+ const {createOverviewCache}=await import("../lib/adminOverviewCache.js");
+ let reads=0,checks=0,enabled=true,configured:string|null="owner";
+ const authCount:RequestHandler=(req,res,next)=>{checks++;auth(req,res,next)};
+ const cache=createOverviewCache<unknown>();
+ const app=express();app.use("/overview",createAdminOverviewRouter(async()=>{reads++;return payload},authCount,role,()=>configured,()=>enabled,cache));
+ const s=app.listen(0,"127.0.0.1");await once(s,"listening");
+ try{const base="http://127.0.0.1:"+(s.address() as AddressInfo).port+"/overview";
+  const call=async(q="",uid="owner")=>fetch(base+q,{headers:{"x-test-uid":uid}});
+  for(let i=0;i<3;i++){const r=await call();assert.equal(r.status,200);assert.equal(r.headers.get("cache-control"),"no-store")}
+  assert.equal(reads,1);assert.equal(checks,3);
+  assert.equal((await call("","other-admin")).status,403);assert.equal(reads,1);
+  assert.equal((await call("?refresh=1")).status,200);assert.equal(reads,2);
+  assert.equal((await call("?refresh=2")).status,400);assert.equal(reads,2);
+  cache.invalidate();assert.equal((await call()).status,200);assert.equal(reads,3);
+  configured=null;assert.equal((await call()).status,503);assert.equal(reads,3);
+  configured="owner";enabled=false;assert.equal((await call()).status,200);assert.equal(reads,4);
+ }finally{s.close();await once(s,"close")}
+});

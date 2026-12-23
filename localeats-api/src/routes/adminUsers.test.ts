@@ -38,3 +38,14 @@ test("provider failures sanitize details; no mutation routes",async()=>{
  const r=await exercise("",{fail:true});assert.equal(r.status,503);assert.doesNotMatch(r.body,/PRIVATE/);
  const p=await exercise("/test-customer",{method:"PATCH",body:{disabled:true}});assert.equal(p.status,404);assert.equal(p.calls.length,0);
 });
+test("summary projection and on-demand exact details are owner gated and backward compatible",async()=>{
+ const result=await exercise("?limit=2&view=summary");assert.equal(result.status,200);const j=JSON.parse(result.body);
+ assert.deepEqual(j.users,[{uid:"test-customer",email:"sample@example.invalid",name:"Sample customer",disabled:false}]);
+ assert.deepEqual(result.calls,[["list",2,null]].map(([a,b,c])=>[a,b,c===null?undefined:c]));
+ const search=await exercise("/search",{method:"POST",body:{kind:"email",value:"sample@example.invalid",view:"summary"}});assert.equal(search.status,200);assert.equal(JSON.parse(search.body).users[0].created_at,undefined);
+ const d=await exercise("/details",{method:"POST",body:{uid:"test-customer"}});assert.equal(d.status,200);assert.equal(JSON.parse(d.body).user.created_at,"2026-12-23T10:00:00.000Z");assert.deepEqual(d.calls,[["uid","test-customer"]]);assert.doesNotMatch(d.body,/NEVER|password/);
+ const bad=await exercise("/details",{uid:"other-admin",method:"POST",body:{uid:"test-customer"}});assert.equal(bad.status,403);assert.equal(bad.calls.length,0);
+ const invalid=await exercise("/details",{method:"POST",body:{uid:"test-customer",role:"super_admin"}});assert.equal(invalid.status,400);assert.equal(invalid.calls.length,0);
+ const missing=await exercise("/details",{method:"POST",body:{uid:"missing"}});assert.equal(missing.status,404);assert.doesNotMatch(missing.body,/PRIVATE/);
+ const invalidView=await exercise("?view=all");assert.equal(invalidView.status,400);assert.equal(invalidView.calls.length,0);
+});
