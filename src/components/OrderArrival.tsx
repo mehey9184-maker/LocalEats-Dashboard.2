@@ -1,4 +1,4 @@
-import React,{memo,useSyncExternalStore} from "react";
+import React,{memo,useState,useSyncExternalStore} from "react";
 import {Clock} from "lucide-react";
 import {orderArrival} from "../services/orderArrival";
 
@@ -31,9 +31,10 @@ function subscribe(listener:()=>void){
 const snapshot=()=>now;
 const noSubscribe=()=>()=>{};
 export const OrderArrival=memo(function OrderArrival({createdAt,status}:{createdAt:string|undefined;status:string}){
+ const [mountedAt]=useState(()=>Date.now());
  const terminal=status==="completed"||status==="cancelled";
  const clock=useSyncExternalStore(terminal?noSubscribe:subscribe,snapshot,snapshot);
- const details=orderArrival(createdAt,status,terminal?Date.now():clock);
+ const details=orderArrival(createdAt,status,terminal?mountedAt:clock);
  return <div className="min-w-0 max-w-[6.5rem] text-right text-on-surface-variant text-[11px] font-semibold tabular-nums leading-4" data-testid="order-arrival">
   <span className="flex items-start justify-end gap-1 [overflow-wrap:anywhere]"><Clock size={12} className="shrink-0" aria-hidden="true"/>{details?<time dateTime={createdAt}>Arrived {details.arrival}</time>:"Time unavailable"}</span>
   {details?.elapsed&&<span className="block font-bold text-on-surface">{details.elapsed}</span>}

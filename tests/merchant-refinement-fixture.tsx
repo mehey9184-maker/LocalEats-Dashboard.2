@@ -16,11 +16,11 @@ const user={id:"demo-owner",user_metadata:{full_name:"Demo owner"}} as User;
 registerVerifiedShopId(user.id,shop.id);
 const menu=sampleMenu as MenuItem[];
 const initial=Array.from({length:10},(_,i)=>({id:String(i+1).padStart(8,"0")+"-synthetic",shop_id:1,user_id:"fixture",product_name:i===0?"Extra cheese, polony and Russian with crispy chips":"Kota",total_price:25+i*5,service_fee:0,status:"pending",pickup_status:"pending",payment_status:"unpaid",revision:0,delivery_type:"collection",order_type:"pickup",created_at:new Date(Date.now()-(i*3+1)*60_000).toISOString(),customer_name:i===0?"Long customer name for narrow screen review":"Customer "+(i+1),phone:"",email:"",address:"",city:"",items:[{name:"Cheese and polony kota",price:25+i*5,quantity:1}]})) as Order[];
-function Fixture(){
- const archived:Order[]=[
+const archived:Order[]=[
  {...initial[0],id:"00000098-synthetic",customer_name:"Sample collected",status:"completed",pickup_status:"collected",payment_status:"paid",created_at:new Date(Date.now()-60*60_000).toISOString(),completed_at:new Date(Date.now()-30*60_000).toISOString()},
  {...initial[0],id:"00000099-synthetic",customer_name:"Sample cancelled",status:"cancelled",pickup_status:"cancelled",created_at:new Date(Date.now()-90*60_000).toISOString(),completed_at:new Date(Date.now()-45*60_000).toISOString()}
  ];
+function Fixture(){
  const [tab,setTab]=useState("dashboard"),[orders,setOrders]=useState([...initial,...archived]),[nextId,setNextId]=useState(11),[kitchen,setKitchen]=useState(false),[more,setMore]=useState(false),[dark,setDark]=useState(false);
  useEffect(()=>{const listener=(e:Event)=>{const id=(e as CustomEvent).detail.id;setOrders(prev=>prev.map(o=>o.id===id?{...o,status:"preparing",pickup_status:"preparing",revision:1}:o))};window.addEventListener("fixture-accept",listener);return()=>window.removeEventListener("fixture-accept",listener)},[]);
  const nav:MerchantNavItem[]=[{id:"dashboard",label:"Dashboard",icon:LayoutDashboard},{id:"menu",label:"Menu",icon:UtensilsCrossed},{id:"orders",label:"Orders",icon:ReceiptText,badge:orders.filter(o=>o.status==="pending").length},{id:"riders",label:"Riders",icon:Bike},{id:"marketing",label:"Marketing",icon:Megaphone},{id:"payments",label:"Payments",icon:CreditCard},{id:"settings",label:"Settings",icon:Settings}];

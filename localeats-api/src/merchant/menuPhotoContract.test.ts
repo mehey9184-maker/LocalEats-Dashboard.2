@@ -12,8 +12,8 @@ const fixture=()=>{const calls:string[]=[];let owner=true,old:string|null=null;c
   countVersions:async()=>0,
 });return {calls,save,setOwner:(v:boolean)=>owner=v}};
 test('verified owner upload is bounded, validated and authoritative; removal is explicit',async()=>{
- const f=fixture();const res=await f.save({uid:'owner'},input);assert.equal(res.status,200);assert.deepEqual(f.calls,['lookup','upload','commit']);const url=(res.body.item as any).image_url;assert.match(url,/\/shop-a\/item-a\/[0-9a-f-]+\.jpg$/);
- const removed=await f.save({uid:'owner'},{...input,expected_image_url:url,photo_base64:null});assert.equal(removed.status,200);assert.equal((removed.body.item as any).image_url,null);
+ const f=fixture();const res=await f.save({uid:'owner'},input);assert.equal(res.status,200);assert.deepEqual(f.calls,['lookup','upload','commit']);const url=(res.body.item as {image_url:unknown}).image_url;assert.equal(typeof url,"string");assert.match(url as string,/\/shop-a\/item-a\/[0-9a-f-]+\.jpg$/);
+ const removed=await f.save({uid:'owner'},{...input,expected_image_url:url as string,photo_base64:null});assert.equal(removed.status,200);assert.equal((removed.body.item as {image_url:unknown}).image_url,null);
 });
 test('anonymous, malformed data, foreign owner and stale image cannot upload',async()=>{
  const f=fixture();assert.equal((await f.save({uid:'anon',isAnonymous:true},input)).status,401);

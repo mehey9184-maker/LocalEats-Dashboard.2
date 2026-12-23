@@ -60,7 +60,6 @@ import {
   Circle,
   Loader2,
   ArrowRight,
-  MoreHorizontal,
   Heart,
   QrCode,
   Download

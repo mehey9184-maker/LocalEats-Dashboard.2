@@ -22,15 +22,12 @@ import {
   TrendingUp,
   Store,
   Send,
-  Trash2,
   Bell,
   MapPin,
   Zap,
   Calendar,
   Eye,
   AlertTriangle,
-  Inbox,
-  Volume2,
   PauseCircle,
   ChevronRight,
   Activity,
@@ -302,7 +299,6 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   onUpdateStatus,
   onDispatchToRider,
   onConvertOrderToPickup,
-  onDeleteAllOrders,
   loading,
   orderReadState="fresh",
   onRefresh,
@@ -1447,7 +1443,7 @@ Notes: "${order.notes || "None"}"
     onRequestRider(orderId, rider.rider_id!);
   };
 
-  const renderOrderCard = (order: Order, i: number) => {
+  const renderOrderCard = (order: Order) => {
 
                   const orderCount = customerOrderCounts[order.user_id] || 0;
                   const isReturning = orderCount > 1;
@@ -4117,7 +4113,7 @@ Notes: "${order.notes || "None"}"
                 )}
               >
                 <AnimatePresence mode="popLayout" initial={false}>
-                  {paginatedOrders.map((order, i) => renderOrderCard(order, i))}
+                  {paginatedOrders.map(order => renderOrderCard(order))}
                 </AnimatePresence>
               </div>
             <Pagination
