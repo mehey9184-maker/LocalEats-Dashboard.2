@@ -37,3 +37,8 @@ export function thumbnailRows(rows,heroId,enabled,template){return enabled&&temp
 
 export function bistroColumns(format,count){return format==='a4'&&count>=18?2:1}
 export function bistroLeaderBounds(left,nameWidth,right,priceWidth){const from=left+nameWidth+2,to=right-priceWidth-2;return to-from>=4?{from,to}:null}
+export function bistroInk(hex){
+ const color=safeAccent(hex),linear=color.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ const luminance=.2126*linear[0]+.7152*linear[1]+.0722*linear[2];
+ return 1.05/(luminance+.05)>=4.5?color:'#27231F';
+}

@@ -1,6 +1,6 @@
 import * as h from 'react/jsx-runtime';
 import * as R from 'react';
-import {MENU_TEMPLATES,menuDefaults,safeAccent,loadDesign,money,groupRows,accentText,paginate,selectHeroItem,printShopDetails,thumbnailRows,bistroColumns} from './menu-studio-model.mjs';
+import {MENU_TEMPLATES,menuDefaults,safeAccent,loadDesign,money,groupRows,accentText,paginate,selectHeroItem,printShopDetails,thumbnailRows,bistroColumns,bistroInk} from './menu-studio-model.mjs';
 import {makeBistroPdf} from './bistro-print.js';
 const x=h.jsx,y=h.jsxs;
 const glyph=(label)=>x('span',{'aria-hidden':true,children:label});
@@ -8,7 +8,7 @@ function cleanName(s){return String(s||'').trim().slice(0,100)}
 const textColor='#252118', muted='#57534E';
 function BistroPaper({shop,design,rows,qr,photo,url}){
  const groups=groupRows(rows),cols=bistroColumns(design.format,rows.length),details=printShopDetails(shop,design.includeDetails);
- return y('article',{className:'le-menu-paper le-menu-bistro le-menu-'+design.format,style:{'--menu-accent':safeAccent(design.accent)},'aria-label':'Printable menu preview',children:[
+ return y('article',{className:'le-menu-paper le-menu-bistro le-menu-'+design.format,style:{'--menu-accent':safeAccent(design.accent),'--bistro-ink':bistroInk(design.accent)},'aria-label':'Printable menu preview',children:[
  y('header',{className:'le-bistro-header',children:[design.hero&&photo?x('img',{className:'le-bistro-watermark',src:photo.imageUrl,alt:'','aria-hidden':true,onError:e=>{e.currentTarget.hidden=true}}):null,x('h2',{children:shop.name}),x('h3',{children:design.title.trim()||'MENU'}),design.tagline.trim()?x('p',{children:design.tagline}):null,...details.map((v,i)=>x('p',{children:v},i))]}),
  x('div',{className:'le-bistro-list '+(cols===2?'le-bistro-two':''),children:groups.map(g=>y('section',{children:[x('h3',{children:g.name}),...g.items.map(item=>y('div',{className:'le-bistro-item',children:[y('div',{className:'le-bistro-price-row',children:[x('strong',{children:item.name}),x('span',{className:'le-bistro-leader','aria-hidden':true}),x('b',{children:money(item.price)})]}),design.descriptions&&item.description?x('p',{children:item.description}):null]},item.id))]},g.name))}),
  y('footer',{className:'le-bistro-footer',children:[y('div',{children:[y('strong',{className:'le-menu-partner',children:[x('img',{src:'/icon.svg',alt:'',width:18,height:18}),'In partnership with LocalEats']}),x('p',{children:design.qr?'Scan or visit the link for this shop’s menu.':'Visit this shop’s online menu.'}),x('p',{children:'Find local food. Order ahead. Pick up. Pickup · Pay at the shop (where available).'}),x('b',{children:url.replace(/^https?:\/\//,'')})]}),design.qr&&qr?x('img',{className:'le-menu-qr',src:qr,alt:'Small online-menu QR code',width:72,height:72}):null]})

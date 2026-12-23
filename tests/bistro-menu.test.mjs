@@ -15,3 +15,7 @@ test('50 rows paginate into balanced printable columns without omissions',()=>{
  assert.deepEqual(columns.flat().filter(r=>r.type==='item').map(r=>r.item.id),rows.map(r=>r.id));
  assert.ok(columns.every(col=>col.reduce((s,r)=>s+(r.type==='heading'?9:r.height),0)<=180));
 });
+test('classic accent ink remains readable on white for arbitrary merchant selection',async()=>{
+ const {bistroInk}=await import('../src/components/marketing/studio/menu-studio-model.mjs');
+ assert.equal(bistroInk('#ffffff'),'#27231F');assert.equal(bistroInk('#9A3412'),'#9A3412');assert.equal(bistroInk('#ffff00'),'#27231F');
+});
