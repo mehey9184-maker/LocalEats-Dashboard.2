@@ -52,8 +52,8 @@ export async function drainPickupReadyBatch(client:RpcClient,uid:string,orderId:
  }catch{/* Never roll back a committed Ready. Recovery remains available. */}finally{budget.close();}
 }
 
-// Internal recovery candidate. Deliberately NOT mounted or scheduled: the
-// separate migration, trusted trigger and activation gate require review.
+// Internal recovery candidate. The private trigger is default-off; the
+// separate migration, trusted scheduler and activation gate require review.
 // Reuse the recipient-scoped lease/token/Ready check and shared provider budget.
 // Result counts eligible recipient slots, never device delivery.
 export async function drainScheduledPickupPush(client:RpcClient,sender?:PushSender):
