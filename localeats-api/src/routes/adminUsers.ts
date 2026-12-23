@@ -19,6 +19,8 @@ const configuredOwner = (env: NodeJS.ProcessEnv = process.env): string | null =>
 };
 export const canReadAdminUsers = (uid: string, env: NodeJS.ProcessEnv = process.env) =>
   configuredOwner(env) === uid;
+// Preserve the existing ASCII control-character boundary without a control-character regex.
+const hasAsciiControl=(value:string)=>[...value].some(char=>{const code=char.charCodeAt(0);return code<32||code===127;});
 const date = (value: string): string | null => {
   const time = Date.parse(value);
   return Number.isFinite(time) && time > 0 ? new Date(time).toISOString() : null;
@@ -78,7 +80,7 @@ export function createAdminUserRouter(
        Object.keys(b).some(k=>!["kind","value","view"].includes(k)) || !["uid","email"].includes(b.kind) ||
        (b.view!==undefined&&b.view!=="summary"&&b.view!=="full") ||
        typeof b.value!=="string" || b.value!==b.value.trim() || b.value.length<1 ||
-       b.value.length>(b.kind==="uid"?128:254) || /[\x00-\x1f\x7f]/.test(b.value) ||
+       b.value.length>(b.kind==="uid"?128:254) || hasAsciiControl(b.value) ||
        (b.kind==="email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.value))){
       res.status(400).json({success:false,error:"Enter an exact account email or ID."});return;
     }
@@ -98,7 +100,7 @@ export function createAdminUserRouter(
     const b=req.body;
     if(Object.keys(req.query).length || !b || typeof b!=="object" || Array.isArray(b) ||
        Object.keys(b).length!==1 || typeof b.uid!=="string" || b.uid.length<1 || b.uid.length>128 ||
-       b.uid!==b.uid.trim() || /[\x00-\x1f\x7f]/.test(b.uid)){
+       b.uid!==b.uid.trim() || hasAsciiControl(b.uid)){
       res.status(400).json({success:false,error:"Enter an exact account ID."});return;
     }
     try {const user=await provider.getUser(b.uid);res.json({success:true,user:view(user)});}

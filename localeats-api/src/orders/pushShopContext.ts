@@ -4,7 +4,7 @@ const MEDIA=/^https:\/\/res\.cloudinary\.com\/qar6mljr\/image\/upload\/(?:w_400,
 export type ShopPushContext={shop_name?:unknown;shop_cover_url?:unknown};
 export function publicShopPushContext(context:ShopPushContext):Record<string,string>{
   const result:Record<string,string>={};
-  if(typeof context.shop_name==="string"&&!/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(context.shop_name)){
+  if(typeof context.shop_name==="string"&&!/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(context.shop_name)){
     const name=context.shop_name.trim();
     if(name&&[...name].length<=48)result.shop_name=name;
   }
