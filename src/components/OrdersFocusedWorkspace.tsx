@@ -1,4 +1,5 @@
 import React, {useMemo, useState} from "react";
+import {motion, useReducedMotion} from "framer-motion";
 import {Bell, ChevronDown, ClipboardList, Clock3, MoreHorizontal, RefreshCw, Search, ShieldCheck, X} from "lucide-react";
 import type {Order} from "../types";
 import {PreviewFakeOrderTrigger, type PreviewTestPickupOrder, type PreviewTestPickupAction} from "./PreviewFakeOrders";
@@ -12,6 +13,7 @@ type SortMode = "priority" | "newest" | "oldest" | "highest";
 type Entry = BoardEntry;
 
 interface OrdersFocusedWorkspaceProps {
+  fixedCompact?:boolean;
   realOrders: Order[];
   fakeOrders: PreviewTestPickupOrder[];
   onDemoAction: PreviewTestPickupAction;
@@ -61,9 +63,11 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
   const [sort,setSort]=useState<SortMode>("priority");
   const [search,setSearch]=useState("");
   const [showSearch,setShowSearch]=useState(false);
+  const reduceMotion=useReducedMotion();
+  const segTransition=reduceMotion?{duration:0}:{type:"spring" as const,stiffness:420,damping:32};
   const isTestPreview=isMerchantPreviewSimulatorEnabled();
   const [styleChoice,setStyleChoice]=useState<{key:string;value:OrderBoardStyle}>(()=>({key:styleStorageKey,value:readBoardStyle(styleStorageKey)}));
-  const boardStyle=styleChoice.key===styleStorageKey?styleChoice.value:readBoardStyle(styleStorageKey);
+  const boardStyle=props.fixedCompact?"compact":styleChoice.key===styleStorageKey?styleChoice.value:readBoardStyle(styleStorageKey);
   const chooseBoardStyle=(choice:OrderBoardStyle)=>{
     setStyleChoice({key:styleStorageKey,value:choice});
     // Only a harmless style enum is stored; no order, customer, payment or login data.
@@ -134,32 +138,36 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {!props.fixedCompact&&<div className="flex flex-wrap items-center justify-between gap-2">
           <div role="group" aria-label="Choose your Orders style" className="flex items-center gap-1 rounded-xl bg-surface-container-low p-1">
             <button type="button" aria-pressed={boardStyle==="expediter"} onClick={()=>chooseBoardStyle("expediter")}
-              className={`min-h-9 px-3 rounded-lg text-xs font-bold ${boardStyle==="expediter"?"bg-surface-container-lowest shadow-sm text-primary":"text-on-surface-variant"}`}>
+              className={`relative z-10 min-h-9 px-3 rounded-lg text-xs font-bold transition-colors motion-reduce:transition-none ${boardStyle==="expediter"?"text-primary":"text-on-surface-variant hover:text-on-surface"}`}>
+              {boardStyle==="expediter"&&<motion.span layoutId={reduceMotion?undefined:"le-merchant-style-pill"} transition={segTransition} aria-hidden="true" className="absolute inset-0 -z-10 rounded-lg bg-surface-container-lowest shadow-sm"/>}
               A · Expediter
             </button>
             <button type="button" aria-pressed={boardStyle==="compact"} onClick={()=>chooseBoardStyle("compact")}
-              className={`min-h-9 px-3 rounded-lg text-xs font-bold ${boardStyle==="compact"?"bg-surface-container-lowest shadow-sm text-primary":"text-on-surface-variant"}`}>
+              className={`relative z-10 min-h-9 px-3 rounded-lg text-xs font-bold transition-colors motion-reduce:transition-none ${boardStyle==="compact"?"text-primary":"text-on-surface-variant hover:text-on-surface"}`}>
+              {boardStyle==="compact"&&<motion.span layoutId={reduceMotion?undefined:"le-merchant-style-pill"} transition={segTransition} aria-hidden="true" className="absolute inset-0 -z-10 rounded-lg bg-surface-container-lowest shadow-sm"/>}
               B · Compact
             </button>
           </div>
-        </div>
+        </div>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center rounded-xl bg-surface-container-low p-1 gap-1">
             <button type="button" onClick={()=>enterView("active")} aria-pressed={viewMode==="active"}
-              className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors ${viewMode==="active"?"bg-surface-container-lowest text-primary shadow-sm":"text-on-surface-variant"} ${commonFocus}`}>
-              Current <span className="opacity-75">{viewMode==="active"?realActive:""}</span>
+              className={`relative z-10 min-h-9 rounded-lg px-3 text-xs font-bold transition-colors motion-reduce:transition-none ${viewMode==="active"?"text-primary":"text-on-surface-variant hover:text-on-surface"} ${commonFocus}`}>
+              {viewMode==="active"&&<motion.span layoutId={reduceMotion?undefined:"le-merchant-view-pill"} transition={segTransition} aria-hidden="true" className="absolute inset-0 -z-10 rounded-lg bg-surface-container-lowest shadow-sm"/>}
+              Current <span className="opacity-75 tabular-nums">{viewMode==="active"?realActive:""}</span>
             </button>
             <button type="button" onClick={()=>enterView("history")} aria-pressed={viewMode==="history"}
-              className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors ${viewMode==="history"?"bg-surface-container-lowest text-primary shadow-sm":"text-on-surface-variant"} ${commonFocus}`}>
+              className={`relative z-10 min-h-9 rounded-lg px-3 text-xs font-bold transition-colors motion-reduce:transition-none ${viewMode==="history"?"text-primary":"text-on-surface-variant hover:text-on-surface"} ${commonFocus}`}>
+              {viewMode==="history"&&<motion.span layoutId={reduceMotion?undefined:"le-merchant-view-pill"} transition={segTransition} aria-hidden="true" className="absolute inset-0 -z-10 rounded-lg bg-surface-container-lowest shadow-sm"/>}
               History
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5 items-center text-[11px]">
-            {viewMode==="history"&&<span className="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-bold">{realActive} archived</span>}
-            {fakeActive>0&&<span className="px-2.5 py-1 rounded-full border border-amber-300 bg-amber-100 text-amber-900 font-bold">{fakeActive} test</span>}
+            {viewMode==="history"&&<span className="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-bold tabular-nums">{realActive} archived</span>}
+            {fakeActive>0&&<span className="px-2.5 py-1 rounded-full border border-amber-300 bg-amber-100 text-amber-900 font-bold tabular-nums">{fakeActive} test</span>}
             <details className="relative group">
               <summary className={`list-none cursor-pointer min-h-9 inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/20 px-2.5 text-xs font-bold text-on-surface select-none ${commonFocus}`}>
                 <MoreHorizontal size={16} aria-hidden="true"/> Tools <ChevronDown size={12} aria-hidden="true"/>
@@ -222,8 +230,8 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
             {([{key:"all",label:"All"},{key:"pending",label:"New"},{key:"preparing",label:"Preparing"},{key:"ready",label:"Ready"}] as const).map(item=>(
               <button key={item.key} type="button" aria-pressed={stage===item.key}
                 onClick={()=>{setStage(item.key);}}
-                className={`shrink-0 min-h-9 rounded-full px-3 text-xs font-bold border transition-colors ${stage===item.key?"bg-primary text-on-primary border-primary":"bg-surface-container-low text-on-surface-variant border-transparent"} ${commonFocus}`}>
-                {item.label} <span className={`ml-1 ${stage===item.key?"opacity-80":"opacity-60"}`}>{stageCounts[item.key]}</span>
+                className={`shrink-0 min-h-9 rounded-full px-3 text-xs font-bold border transition-colors motion-reduce:transition-none ${stage===item.key?"bg-primary text-on-primary border-primary":"bg-surface-container-low text-on-surface-variant border-transparent"} ${commonFocus}`}>
+                {item.label} <span className={`ml-1 tabular-nums ${stage===item.key?"opacity-80":"opacity-60"}`}>{stageCounts[item.key]}</span>
               </button>
             ))}
           </div>:<div className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-variant">

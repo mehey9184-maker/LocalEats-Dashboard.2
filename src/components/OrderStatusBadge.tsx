@@ -73,7 +73,7 @@ export const OrderStatusBadge: React.FC<OrderStatusBadgeProps> = ({ status, clas
       {showDot && (
         isLive ? (
           <span className="relative flex h-2 w-2">
-            <span className={cn("animate-ping absolute inline-flex h-full w-full rounded-full opacity-75", dotColor)}></span>
+            <span className={cn("motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full opacity-75", dotColor)}></span>
             <span className={cn("relative inline-flex rounded-full h-2 w-2", dotColor)}></span>
           </span>
         ) : (

@@ -18,9 +18,8 @@ export function isMerchantOrdersFocusedEnabled(): boolean {
   const onApprovedMerchantProduction =
     import.meta.env.PROD &&
     typeof window !== "undefined" &&
-    window.location.hostname === "dashboard.localeatssa.co.za" &&
-    // A later pickup activation must have its own explicit review.
-    import.meta.env.VITE_PICKUP_ORDERING_ENABLED !== "true";
+    window.location.hostname === "dashboard.localeatssa.co.za";
+  // Choosing a layout never activates fake orders or real pickup writes.
 
   return inReviewPreview || onApprovedMerchantProduction;
 }
