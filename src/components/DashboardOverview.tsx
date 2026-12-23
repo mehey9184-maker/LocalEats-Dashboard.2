@@ -215,14 +215,14 @@ const OnboardingChecklist = ({
             </div>
           </div>
           <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-primary/60">Setup Progress</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Setup Progress</p>
             <p className="text-sm font-black text-on-surface">{completedCount}/{tasks.length} Steps Confirmed</p>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {tasks.map((task) => {
+        {tasks.filter(task => !task.completed).map((task) => {
           const IconComponent = task.icon;
           const isCompleted = task.completed;
 
@@ -668,7 +668,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         <button type="button" onClick={()=>onNavigate("orders")} className="min-h-11 mt-2 px-3 font-bold underline">Open Orders</button>
       </div>}
       {/* Storefront Ownership Sync & Repair Card */}
-      <div className="bg-surface-container-low border border-outline-variant/10 rounded-3xl p-4 md:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+      <details open={!currentShop ? true : undefined} className="bg-surface-container-low border border-outline-variant/10 rounded-2xl p-4 shadow-sm">
+        <summary className="cursor-pointer text-sm font-bold text-on-surface">{currentShop ? "Store linked · Ownership settings" : "Verify store ownership"}</summary>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4">
         <div className="flex items-center gap-4">
           <div className="p-3 bg-emerald-500/10 text-emerald-600 rounded-2xl shrink-0">
             <ShieldCheck size={24} />
@@ -684,7 +686,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 </span>
               )}
             </div>
-            <p className="text-xs text-on-surface-variant/80 mt-1 max-w-xl">
+            <p className="text-xs font-medium text-on-surface-variant mt-1 max-w-xl">
               Refreshes the API-verified shop already linked to your authenticated merchant account.
             </p>
           </div>
@@ -698,10 +700,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           <RefreshCw size={16} className={isSyncing ? "animate-spin" : ""} />
           <span>{isSyncing ? "Verifying..." : "Sync & Verify"}</span>
         </button>
-      </div>
+        </div>
+      </details>
 
       {/* Bulk Storefront Status Switch */}
-      {shops.length > 0 && (
+      {shops.length > 1 && (
         <div className="bg-surface-container-low border border-outline-variant/10 rounded-3xl p-4 md:p-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="p-3 bg-primary/10 text-primary rounded-full shrink-0">
@@ -709,7 +712,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             </div>
             <div>
               <h3 className="text-sm font-black text-on-surface uppercase tracking-wider">Bulk Storefront Switch</h3>
-              <p className="text-xs text-on-surface-variant/80 mt-1 max-w-xl">
+              <p className="text-xs font-medium text-on-surface-variant mt-1 max-w-xl">
                 Instantly toggle the online availability of all your registered storefronts with a single click.
               </p>
             </div>
@@ -1025,7 +1028,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
               {currentShop.availability_override_until && currentShop.is_active && <p className="text-xs text-on-surface-variant">Open outside hours until {new Intl.DateTimeFormat("en-ZA",{timeZone:"Africa/Johannesburg",hour:"2-digit",minute:"2-digit"}).format(new Date(currentShop.availability_override_until))} SAST. You can close early.</p>}
               {currentShop.opening_time && currentShop.closing_time && (
-                <p className="text-[10px] font-mono font-black text-on-surface-variant/60 uppercase tracking-widest flex items-center gap-1.5 pt-1">
+                <p className="text-xs font-mono font-semibold text-on-surface-variant uppercase tracking-wide flex items-center gap-1.5 pt-1">
                   <Clock size={12} /> Standard hours: {currentShop.opening_time} - {currentShop.closing_time}
                 </p>
               )}
@@ -1046,7 +1049,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
           <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row items-center gap-3 justify-center shrink-0 min-w-[200px] relative z-10 border-t md:border-t-0 md:border-l border-outline-variant/10 pt-4 md:pt-0 md:pl-6">
             <div className="text-center md:text-right lg:text-center w-full">
-              <span className="text-[9px] font-black text-on-surface-variant/40 uppercase tracking-widest block mb-1.5">
+              <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide block mb-1.5">
                 Shop Status Control
               </span>
               <button
@@ -1308,20 +1311,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
           {orders.length > 0 && statusDistribution.length > 0 && (
             <div className="mt-6 pt-6 border-t border-outline-variant/10">
-              <h3 className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/40 mb-3.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant mb-3.5">
                 Current Kitchen Flow Status
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 {statusDistribution.map((item) => (
                   <div key={item.name} className="bg-on-surface/5 border border-outline-variant/5 rounded-2xl p-3 flex flex-col justify-between">
-                    <span className="text-[9px] font-black text-on-surface-variant/60 uppercase tracking-wider block mb-1">
+                    <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide block mb-1">
                       {item.name}
                     </span>
                     <div className="flex items-baseline gap-2">
                       <span className="text-xl font-headline font-black text-on-surface">
                         {item.value}
                       </span>
-                      <span className="text-[9px] text-on-surface-variant/40 font-bold">
+                      <span className="text-xs text-on-surface-variant font-medium">
                         ({((item.value / orders.length) * 100).toFixed(0)}%)
                       </span>
                     </div>
@@ -1546,7 +1549,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                       Order <span className="text-primary font-mono tracking-tighter">#{merchantOrderReference(order)}</span>{" "}
                       {order.status === "completed" ? "Completed" : order.status === "cancelled" ? "Cancelled" : "Received"}
                     </p>
-                    <p className="text-[10px] md:text-xs text-on-surface-variant/80 font-medium mt-0.5">
+                    <p className="text-xs text-on-surface-variant font-medium mt-0.5">
                       {order.product_name} •{" "}
                       {format(new Date(order.created_at), "h:mm a")}
                     </p>
@@ -1607,7 +1610,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                     <p className="text-sm font-bold text-on-surface truncate">
                       New Follower
                     </p>
-                    <p className="text-[10px] text-on-surface-variant/60 font-medium">
+                    <p className="text-xs text-on-surface-variant font-medium">
                       {format(new Date(follower.created_at), "MMM d, h:mm a")}
                     </p>
                   </div>
@@ -1622,7 +1625,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 <p className="text-on-surface-variant text-sm font-medium italic">
                   No followers yet.
                 </p>
-                <p className="text-[10px] text-on-surface-variant/60 leading-tight">
+                <p className="text-xs font-medium text-on-surface-variant leading-tight">
                   Share your shop link to get more followers!
                 </p>
               </div>

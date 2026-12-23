@@ -3249,7 +3249,7 @@ Notes: "${order.notes || "None"}"
           ) : viewMode === "active" && layoutMode === "kanban" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 min-[1600px]:grid-cols-4 gap-4 items-start pb-4 xl:pb-0">
               {/* Column 1: New Orders */}
-              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0">
+              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -3558,14 +3558,14 @@ Notes: "${order.notes || "None"}"
                     );
                   })}
                   {prioritizedPendingOrders.length === 0 && !fakeOrders.some(order=>order.pickup_status==="pending") && (
-                    <div className="text-center py-8 text-xs text-on-surface-variant/50 font-bold">No new orders</div>
+                    <div className="text-center py-2 text-xs text-on-surface-variant font-medium">No new orders</div>
                   )}
                   </AnimatePresence>
                 </div>
               </div>
 
               {/* Column 2: Preparing */}
-              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0">
+              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" />
@@ -3821,14 +3821,14 @@ Notes: "${order.notes || "None"}"
                     );
                   })}
                   {displayedOrders.filter(o => o.status === "accepted" || o.status === "preparing").length === 0 && !fakeOrders.some(order=>order.pickup_status==="preparing") && (
-                    <div className="text-center py-8 text-xs text-on-surface-variant/50 font-bold">None in prep</div>
+                    <div className="text-center py-2 text-xs text-on-surface-variant font-medium">None in prep</div>
                   )}
                   </AnimatePresence>
                 </div>
               </div>
 
               {/* Column 3: Ready for Pickup */}
-              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0">
+              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
@@ -3988,14 +3988,14 @@ Notes: "${order.notes || "None"}"
                     );
                   })}
                   {displayedOrders.filter(o => o.status === "ready").length === 0 && !fakeOrders.some(order=>order.pickup_status==="ready_for_pickup") && (
-                    <div className="text-center py-8 text-xs text-on-surface-variant/50 font-bold">None ready</div>
+                    <div className="text-center py-2 text-xs text-on-surface-variant font-medium">None ready</div>
                   )}
                   </AnimatePresence>
                 </div>
               </div>
 
               {/* Column 4: Picked Up / Completed */}
-              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 lg:min-h-[420px] w-full min-w-0">
+              <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-zinc-400" />
@@ -4115,7 +4115,7 @@ Notes: "${order.notes || "None"}"
                     );
                   })}
                   {fulfilledOrdersToday.length === 0 && !fakeOrders.some(order=>["collected","cancelled"].includes(order.pickup_status)) && (
-                    <div className="text-center py-8 text-xs text-on-surface-variant/50 font-bold">None fulfilled today</div>
+                    <div className="text-center py-2 text-xs text-on-surface-variant font-medium">None fulfilled today</div>
                   )}
                   </AnimatePresence>
                 </div>

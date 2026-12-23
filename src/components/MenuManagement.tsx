@@ -282,25 +282,12 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     });
   }, [items, searchTerm, fuseIndex, filterCategory]);
 
-  const categories = useMemo(() => {
-    const defaultCats = [
-      "All",
-      "Breakfast Menu",
-      "Eggs Menu",
-      "Toast Bread",
-      "Sandwiches",
-      "Main Course",
-      "Appetizers",
-      "Desserts",
-      "Beverages",
-    ];
-    items.forEach((item) => {
-      if (item.category && !defaultCats.includes(item.category)) {
-        defaultCats.push(item.category);
-      }
-    });
-    return defaultCats;
-  }, [items]);
+  const categories = useMemo(() => ["All", ...Array.from(new Set(
+    items.map(item => item.category).filter(category => Boolean(category) && category !== "All")
+  ))], [items]);
+  React.useEffect(() => {
+    if (!categories.includes(filterCategory)) setFilterCategory("All");
+  }, [categories, filterCategory]);
 
   const selectedMenuShopId=String((selectedShopId==="all"?userOwnedShops[0]:findVerifiedShop(selectedShopId))?.id??"");
   const selectedMenuScope=user?.id && selectedMenuShopId ? `${user.id}:${selectedMenuShopId}` : null;
@@ -555,7 +542,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
             </div>
 
             <h4 className="font-extrabold text-sm text-on-surface line-clamp-1">{item.name}</h4>
-            <p className="text-xs text-on-surface-variant/80 line-clamp-2 mt-0.5">
+            <p className="text-xs font-medium text-on-surface-variant line-clamp-2 mt-0.5">
               {item.dietary_tags && item.dietary_tags.length > 0
                 ? (item.description || "No description provided.")
                 : (parseDescriptionAndTags(item.description).description || item.description || "No description provided.")}
@@ -574,7 +561,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
             )}
 
             {userOwnedShops.length > 1 && (
-              <div className="flex items-center gap-1 mt-2 text-[10px] font-bold text-on-surface-variant/80 bg-surface-container-high/60 px-2 py-0.5 rounded-md w-fit">
+              <div className="flex items-center gap-1 mt-2 text-xs font-semibold text-on-surface-variant bg-surface-container-high/60 px-2 py-0.5 rounded-md w-fit">
                 <Store size={10} className="text-primary" />
                 <span>{shops.find((s) => String(s.id) === String(item.shop_id))?.name || `Store #${item.shop_id}`}</span>
               </div>
@@ -712,14 +699,10 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Instant Fuse.js Search by item name, ingredient, tag or category..."
-                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-surface-container-low border border-outline-variant/20 text-xs font-medium text-on-surface outline-none focus:ring-2 focus:ring-primary/40"
+                aria-label="Search menu items"
+                placeholder="Search by name, description or category"
+                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-surface-container-low border border-outline-variant/20 text-sm font-medium text-on-surface outline-none focus:ring-2 focus:ring-primary/40"
               />
-              {searchTerm && (
-                <span className="absolute right-3.5 top-3.5 text-[10px] font-bold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                  Fuse Indexed
-                </span>
-              )}
             </div>
 
             {/* Category Pills */}
