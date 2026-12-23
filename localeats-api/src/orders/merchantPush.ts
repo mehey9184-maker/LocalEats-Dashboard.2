@@ -1,5 +1,6 @@
 import {getApps} from "firebase-admin/app";
 import {getMessaging} from "firebase-admin/messaging";
+import {publicShopPushContext,type ShopPushContext} from "./pushShopContext.js";
 import {createProviderBudget} from "../lib/providerDeadline.js";
 
 /** Best-effort wake-up after a committed, first-time pickup creation.
@@ -9,18 +10,18 @@ import {createProviderBudget} from "../lib/providerDeadline.js";
 export interface CommittedPickup {
   id:string;shop_id:string;status:string;delivery_type:string;
 }
-export type MerchantPushSender=(token:string,orderId:string)=>Promise<unknown>;
+export type MerchantPushSender=(token:string,orderId:string,context:Record<string,string>)=>Promise<unknown>;
 export interface MerchantPushLookup {
-  findOwner(shopId:string):Promise<string|null>;
+  findOwner(shopId:string):Promise<string|({uid:string}&ShopPushContext)|null>;
   findTokens(ownerUid:string):Promise<string[]>;
 }
 export async function tryMerchantPickupPush(
   lookup:MerchantPushLookup,order:CommittedPickup,replayed:boolean,
-  sender:MerchantPushSender=async(token,orderId)=>{
+  sender:MerchantPushSender=async(token,orderId,context)=>{
     if(!getApps().length)throw Error("FCM_NOT_CONFIGURED");
     // data-only: the registered merchant worker displays exactly one alert.
     await getMessaging().send({
-      token,data:{type:"pickup_new_order",order_id:orderId},
+      token,data:{type:"pickup_new_order",order_id:orderId,...context},
       android:{ttl:600_000,priority:"high"},
       webpush:{headers:{TTL:"600",Urgency:"high"}},
     });
@@ -32,11 +33,13 @@ export async function tryMerchantPickupPush(
   }
   const budget=createProviderBudget(5000);
   try{
-    const owner=await budget.run(()=>lookup.findOwner(order.shop_id));
+    const shop=await budget.run(()=>lookup.findOwner(order.shop_id));
+    const owner=typeof shop==="string"?shop:shop?.uid;
+    const context=shop&&typeof shop==="object"?publicShopPushContext(shop):{};
     if(!owner)return {attempted:0,accepted:0};
     const tokens=(await budget.run(()=>lookup.findTokens(owner))).filter(t=>typeof t==="string" && t.length>=20).slice(0,5);
     if(!tokens.length)return {attempted:0,accepted:0};
-    const results=await Promise.allSettled(tokens.map(t=>budget.run(()=>sender(t,order.id))));
+    const results=await Promise.allSettled(tokens.map(t=>budget.run(()=>sender(t,order.id,context))));
     const accepted=results.filter(r=>r.status==="fulfilled").length;
     // No order IDs, tokens or customer PII in provider diagnostics.
     console.info(`[pickup-push] Merchant provider result attempted=${tokens.length} accepted=${accepted}`);

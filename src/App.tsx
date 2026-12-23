@@ -1,3 +1,4 @@
+import {syncNotificationDataSaver} from "./services/notificationDataSaver";
 import {createMerchantAlertAudio,merchantAlertStyle} from "./services/merchantAlertAudio";
 import {verifiedMenuRevision} from "./services/menuReadCache";
 import {pickupOrderingEnabled} from "./services/merchantPickupPolicy";
@@ -239,6 +240,7 @@ function App() {
   const [showHelp, setShowHelp] = useState(false);
   const [showLegal, setShowLegal] = useState(false);
   const [dataSaverMode] = useState<boolean>(() => localStorage.getItem("localeats_data_saver") === "true");
+  useEffect(()=>syncNotificationDataSaver(dataSaverMode),[dataSaverMode]);
   const [darkMode, setDarkMode] = useState<boolean>(() => localStorage.getItem("darkMode") === "true");
   const [showOfflineInfoModal, setShowOfflineInfoModal] = useState<boolean>(false);
   const [testingConnection, setTestingConnection] = useState<boolean>(false);
@@ -820,7 +822,7 @@ function App() {
       const tag="localeats-local-windows-check-"+Date.now();
       await registration.showNotification("LocalEats Windows check",{
         body:"Browser-only test; Firebase was not contacted. No order or payment was created.",
-        icon:"/logo.png",tag,data:{type:"merchant_push_test"}
+        icon:"/pwa-icon-192.png",badge:"/notification-badge.png",tag,data:{type:"merchant_push_test"}
       });
       const visible=await registration.getNotifications({tag});
       setLocalPushTestStatus(visible.length>0

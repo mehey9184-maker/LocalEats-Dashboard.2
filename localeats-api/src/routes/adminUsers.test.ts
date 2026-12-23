@@ -49,3 +49,12 @@ test("summary projection and on-demand exact details are owner gated and backwar
  const missing=await exercise("/details",{method:"POST",body:{uid:"missing"}});assert.equal(missing.status,404);assert.doesNotMatch(missing.body,/PRIVATE/);
  const invalidView=await exercise("?view=all");assert.equal(invalidView.status,400);assert.equal(invalidView.calls.length,0);
 });
+
+test("embedded ASCII control characters are rejected before exact lookup or details",async()=>{
+ for(const code of [0,9,10,31,127]){
+  const value="test"+String.fromCharCode(code)+"customer";
+  for(const [path,body] of [["/search",{kind:"uid",value}],["/details",{uid:value}]] as const){
+   const r=await exercise(path,{method:"POST",body});assert.equal(r.status,400);assert.equal(r.calls.length,0);
+  }
+ }
+});

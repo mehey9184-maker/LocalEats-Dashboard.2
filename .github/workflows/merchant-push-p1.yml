@@ -15,6 +15,17 @@ on:
       - 'src/App.tsx'
       - 'public/firebase-messaging-sw.js'
       - 'tests/merchant-push-p1.test.mjs'
+      - 'tests/notification-branding.test.mjs'
+      - 'public/pwa-icon-*.png'
+      - 'public/notification-badge.png'
+      - 'src/services/notificationDataSaver.ts'
+      - 'supabase/drafts/pickup_notification_shop_context.sql'
+      - 'supabase/drafts/tests/pickup_notification_shop_context.pglite.mjs'
+      - 'src/contracts/pickupNotificationTiming*'
+      - 'localeats-api/src/contracts/pickupNotificationTiming*'
+      - 'supabase/drafts/pickup_meal_reviews_15min.sql'
+      - 'tests/review/pickup-review-timing-rehearsal.mjs'
+      - 'tests/timing/**'
       - '.github/workflows/merchant-push-p1.yml'
   workflow_dispatch:
 permissions:
@@ -39,8 +50,17 @@ jobs:
           cache: npm
           cache-dependency-path: localeats-api/package-lock.json
       - name: Test merchant PWA and verified alert contracts
-        run: node --test tests/merchant-push-p1.test.mjs
+        run: node --test tests/merchant-push-p1.test.mjs tests/merchant-push-visibility.test.mjs tests/notification-branding.test.mjs
       - name: Test compiled API push and pickup routes with no cloud credentials
         run: |
           npm ci --prefix localeats-api --no-audit --no-fund
           npm test --prefix localeats-api
+      - name: Rehearse the unactivated SQL claim changes locally
+        run: |
+          npm install --prefix "$RUNNER_TEMP/push-sql" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.6.4
+          ln -s "$RUNNER_TEMP/push-sql/node_modules" supabase/drafts/tests/node_modules
+          node supabase/drafts/tests/pickup_notification_shop_context.pglite.mjs --candidate
+          export PGLITE_MODULE="$RUNNER_TEMP/push-sql/node_modules/@electric-sql/pglite/dist/index.js"
+          node tests/review/pickup-review-timing-rehearsal.mjs
+          node tests/review/pickup-review-rehearsal.mjs
+          node tests/timing/pending-expiry-rehearsal.mjs

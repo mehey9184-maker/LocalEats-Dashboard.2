@@ -34,7 +34,7 @@ for(const visible of [true,false]){
  });
  test("order alert contains no private order info and is shown once, visible="+visible,async()=>{
    const f=fixture(visible);await f.send(orderPush);assert.equal(f.alerts.length,1);
-   assert.equal(f.alerts[0].title,"New pickup order received");
+   assert.equal(f.alerts[0].title,"LocalEats · New pickup order");
    assert.equal(f.alerts[0].options.data.type,"pickup_new_order");
    assert.doesNotMatch(f.alerts[0].options.body,/fixture-order/);
  });
