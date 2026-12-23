@@ -323,6 +323,17 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   const reduceOrderMotion=useReducedMotion();
   const queueMotion={layout:reduceOrderMotion?false:"position" as const,initial:reduceOrderMotion?false:{opacity:0,y:6},animate:{opacity:1,y:0},exit:reduceOrderMotion?{opacity:0,transition:{duration:0}}:{opacity:0,y:-4,transition:{duration:0.18}},transition:{layout:{duration:reduceOrderMotion?0:0.5,ease:[0.4,0,0.2,1] as [number,number,number,number]},opacity:{duration:reduceOrderMotion?0:0.18},y:{duration:reduceOrderMotion?0:0.22}}};
   const [viewMode, setViewMode] = useState<"active" | "history">("active");
+  // Separate presentation preference from orders, payment and authorization.
+  const ordersViewKey = `localeats.merchant.orders.view.v2.shop.${currentShop?.id ?? "unlinked"}`;
+  const readOrdersView = ():"original"|"compact" => {
+    try { return localStorage.getItem(ordersViewKey)==="compact"?"compact":"original"; }
+    catch { return "original"; }
+  };
+  const [ordersViewPreference,setOrdersViewPreference]=useState(()=>({key:ordersViewKey,value:readOrdersView()}));
+  const ordersView=ordersViewPreference.key===ordersViewKey?ordersViewPreference.value:readOrdersView();
+  const compactAvailable=isMerchantOrdersFocusedEnabled();
+  const compactView=compactAvailable&&ordersView==="compact";
+
   // Keep the original Kanban layout by default; the existing Switch must work.
   const [layoutMode, setLayoutMode] = useState<"kanban" | "list">("kanban");
   
@@ -2717,12 +2728,31 @@ Notes: "${order.notes || "None"}"
     );
   }
 
-  // L1C-3: The owner-approved layout is available on the exact live Merchant domain,
-  // while the fake-order simulator remains strictly isolated to no-write Preview.
-  // This only changes presentation; it never activates real pickup or payment writes.
-  if (isMerchantOrdersFocusedEnabled()) {
-    return (
+  const chooseOrdersView=(choice:"original"|"compact")=>{
+    if(choice===ordersView || (choice==="compact"&&!compactAvailable))return;
+    setOrdersViewPreference({key:ordersViewKey,value:choice});
+    try { localStorage.setItem(ordersViewKey,choice); } catch {
+      // Storage may be blocked; the current-session layout choice still works.
+    }
+    // Reset filters that may differ between the two layouts. Keep Current/History
+    // and the same verified orders, action handlers, payment and print authority.
+    setFilterStatus("All");setOrderTypeFilter("All");setSearchTerm("");
+    setCustomerSearch("");setPhoneSearch("");setStartDate("");setEndDate("");
+    setOrdersPage(1);setPrintSelectionMode(false);setSelectedPendingOrders([]);
+  };
+  return (
+    <div className="space-y-3 md:space-y-4">
+      {compactAvailable&&<div role="group" aria-label="Choose Orders layout" className="flex w-fit max-w-full gap-1 rounded-2xl border border-outline-variant/15 bg-surface-container-low p-1">
+        {([{id:"original",label:"A · Original",description:"Full order cards"},{id:"compact",label:"B · Compact",description:"Quick kitchen view"}] as const).map(option=>
+          <button key={option.id} type="button" aria-pressed={ordersView===option.id} onClick={()=>chooseOrdersView(option.id)}
+            className="relative isolate min-h-11 min-w-0 rounded-xl px-3 py-2 text-left font-bold text-sm transition-colors text-on-surface-variant aria-pressed:text-primary">
+            {ordersView===option.id&&<motion.span aria-hidden="true" layoutId={reduceOrderMotion?undefined:"merchant-orders-view-selector"} transition={reduceOrderMotion?{duration:0}:{type:"spring",stiffness:300,damping:28}} className="absolute inset-0 -z-10 rounded-xl bg-surface-container-lowest shadow-sm"/>}
+            <span className="block">{option.label}</span><span className="block text-[11px] font-semibold text-on-surface-variant">{option.description}</span>
+          </button>)}
+      </div>}
+      {compactView ? (
       <OrdersFocusedWorkspace
+        fixedCompact
         realOrders={displayedOrders}
         fakeOrders={fakeOrders}
         completedRealOrders={fulfilledOrdersToday}
@@ -2749,11 +2779,7 @@ Notes: "${order.notes || "None"}"
         setStartDate={setStartDate}
         setEndDate={setEndDate}
       />
-    );
-  }
-
-  return (
-    <div className="space-y-3 md:space-y-4">
+      ) : <>
       <p role="status" className="text-xs text-on-surface-variant rounded-lg bg-surface-container-low/50 px-3 py-2">{pickupOrderingEnabled() ? "Pickup actions are API-authorized. Confirm actual payment before food handover and Collected. Historical delivery records remain available." : "Pickup order, payment and collection changes are disabled pending separately approved database activation. Existing management and historical delivery records remain available."}</p>
       <section className="flex flex-col gap-2 md:gap-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -4176,6 +4202,9 @@ Notes: "${order.notes || "None"}"
           </div>
         )}
 
+      </div>
+      </>}
+      <div>
         {/* Cancellation reasons Modal */}
         <AnimatePresence>
           {cancellingOrder && (

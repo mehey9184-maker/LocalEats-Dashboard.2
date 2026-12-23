@@ -134,7 +134,7 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
         aria-label={reject ? (simulated ? "Reject fake order (reason required)" : "Reject order (reason required)") : label}
         aria-describedby={!canAct ? disabledHintId : undefined}
         title={reject ? "Reject — requires a reason" : simulated ? "TEST ONLY: local sample, no real order" : pickupOrderingEnabled() ? "Confirm actual order facts" : "Requires separately approved pickup database activation"}
-        className={`${!confirmed?"disabled:opacity-50":""} min-h-11 rounded-xl inline-flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm shadow-sm disabled:cursor-not-allowed motion-safe:active:scale-[0.98] transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
+        className={`${!confirmed?"disabled:opacity-50":""} min-h-11 rounded-xl inline-flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm shadow-sm disabled:cursor-not-allowed motion-safe:active:scale-[0.98] transition-transform motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
           ${confirmed ? "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : reject
             ? "w-11 shrink-0 border border-slate-200 bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
             : ready

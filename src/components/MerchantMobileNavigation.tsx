@@ -50,7 +50,7 @@ export function MerchantMobileNavigation({navItems,activeTab,setActiveTab,navAtt
                           </span>
                           {item.badge && (
                             <span className={cn(
-                              "absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold border-2 border-white dark:border-zinc-950",
+                              "absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold tabular-nums border-2 border-white dark:border-zinc-950",
                               isActive ? "bg-white text-[#9a3412]" : "bg-[#c2410c] text-white"
                             )}>
                               {item.badge}
@@ -94,7 +94,7 @@ export function MerchantMobileNavigation({navItems,activeTab,setActiveTab,navAtt
                       </span>
                       {secondaryMobileNavItems.some(item => item.badge) && (
                         <span className={cn(
-                          "absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold border-2 border-white",
+                          "absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold tabular-nums border-2 border-white",
                           isMoreActive ? "bg-white text-[#9a3412]" : "bg-[#c2410c] text-white"
                         )}>
                           {secondaryMobileNavItems.reduce((acc, curr) => acc + (typeof curr.badge === 'number' ? curr.badge : curr.badge ? 1 : 0), 0)}
