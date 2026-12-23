@@ -2731,7 +2731,9 @@ Notes: "${order.notes || "None"}"
   const chooseOrdersView=(choice:"original"|"compact")=>{
     if(choice===ordersView || (choice==="compact"&&!compactAvailable))return;
     setOrdersViewPreference({key:ordersViewKey,value:choice});
-    try { localStorage.setItem(ordersViewKey,choice); } catch {}
+    try { localStorage.setItem(ordersViewKey,choice); } catch {
+      // Storage may be blocked; the current-session layout choice still works.
+    }
     // Reset filters that may differ between the two layouts. Keep Current/History
     // and the same verified orders, action handlers, payment and print authority.
     setFilterStatus("All");setOrderTypeFilter("All");setSearchTerm("");
