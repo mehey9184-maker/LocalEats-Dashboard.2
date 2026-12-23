@@ -347,3 +347,52 @@ test("PG3 fallback preserves absent, empty, large and unsupported publication be
  const app=express();app.use("/api/v1/catalog",makeCatalogRouter(legacy,new Set(["allowed"])));
  await runWithServer(app,async base=>assert.deepEqual((await (await fetch(base+"/api/v1/catalog/shops")).json()).shops.map((x:{id:string})=>x.id),["allowed"]));
 });
+
+test("Menu reads verify approved/nonarchived shops using only four guard fields; listing/detail remain full",async()=>{
+ const fullShop={id:"a",name:"Fixture Kitchen",description:"Synthetic description",location:"Fixture",category:"Kota",logo_url:"https://example.invalid/logo",rating:4,opening_time:"09:00",closing_time:"18:00",is_active:true,effective_is_active:true,availability_revision:0,availability_override_until:null,latitude:-26,longitude:28,lat:-26,lng:28,story:"Synthetic story",menu_revision:5};
+ const menu=[{id:"m",shop_id:"a",name:"Meal",price:25}];
+ const queries:Array<{table:string,fields:string,bytes:number,filters:string[]} >=[];
+ let brokenAvailability=false,approved=true;
+ const repository=new SupabaseCatalogRepository({
+  from(table:string){
+   let fields="",single=false;const filters:string[]=[];
+   const query={
+    select(columns:string){fields=columns;return this;},
+    eq(column:string,value:unknown){filters.push(column+"="+value);return this;},
+    is(column:string,value:unknown){filters.push(column+"="+value);return this;},
+    in(column:string,values:string[]){filters.push(column+"="+values.join(","));return this;},
+    limit(){return this;},maybeSingle(){single=true;return this;},
+    then(resolve:(value:{data:unknown,error:null,count?:number})=>void){
+     const project=(row:Record<string,unknown>)=>Object.fromEntries(fields.split(",").map(field=>[field,row[field]]));
+     const rows=table==="shops_with_availability"?(approved?[project({...fullShop,effective_is_active:brokenAvailability?null:true})]:[]):menu;
+     const data=single?(rows[0]??null):rows;
+     queries.push({table,fields,bytes:Buffer.byteLength(JSON.stringify(data)),filters});
+     resolve({data,error:null,count:rows.length});
+    }
+   };return query;
+  }
+ });
+ const app=express();app.use("/api/v1/catalog",makeCatalogRouter(repository,new Set(["a"])));
+ await runWithServer(app,async base=>{
+  const prefix=base+"/api/v1/catalog";
+  assert.equal((await fetch(prefix+"/shops/a")).status,200);
+  assert.equal((await fetch(prefix+"/shops/a/menu")).status,200);
+  assert.equal((await fetch(prefix+"/menus?ids=a")).status,200);
+  const guards=queries.filter(q=>q.table==="shops_with_availability");
+  assert.equal(guards.length,3);
+  assert.equal(guards[0].fields.split(",").length,19);
+  for(const guard of guards.slice(1)){
+   assert.deepEqual(guard.fields.split(",").sort(),["availability_revision","effective_is_active","id","is_active"]);
+   assert.ok(guard.filters.includes("approval_status=approved")&&guard.filters.includes("archived_at=null")&&guard.filters.includes("id=a"));
+  }
+  assert.equal(queries.filter(q=>q.table==="menu_items").length,2);
+  console.log("Synthetic shop guard projection bytes:",guards.map(q=>q.bytes));
+  brokenAvailability=true;
+  assert.equal((await fetch(prefix+"/shops/a/menu")).status,500);
+  assert.equal((await fetch(prefix+"/menus?ids=a")).status,503);
+  approved=false;
+  assert.equal((await fetch(prefix+"/shops/a/menu")).status,404);
+  assert.deepEqual(await (await fetch(prefix+"/menus?ids=a")).json(),{success:true,menus:[]});
+  assert.equal(queries.filter(q=>q.table==="menu_items").length,2,"invalid and nonapproved shops must not trigger menu reads");
+ });
+});
