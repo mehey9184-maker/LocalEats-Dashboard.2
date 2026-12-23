@@ -51,3 +51,25 @@ export async function drainPickupReadyBatch(client:RpcClient,uid:string,orderId:
   await Promise.allSettled(jobs.map(job=>deliverJob(client,uid,job,budget,sender??sendFcm)));
  }catch{/* Never roll back a committed Ready. Recovery remains available. */}finally{budget.close();}
 }
+
+// Internal recovery candidate. The private trigger is default-off; the
+// separate migration, trusted scheduler and activation gate require review.
+// Reuse the recipient-scoped lease/token/Ready check and shared provider budget.
+// Result counts eligible recipient slots, never device delivery.
+export async function drainScheduledPickupPush(client:RpcClient,sender?:PushSender):
+ Promise<{status:"processed"|"unavailable";recipients:number}>{
+ if(!sender&&!getApps().length)return {status:"unavailable",recipients:0};
+ const budget=createProviderBudget(5000);
+ let recipients=0;
+ try{
+  const due=await budget.run(()=>pickupRpc(client,"pickup_due_push_recipients",{})) as unknown;
+  if(!Array.isArray(due)||due.length>5||due.some(uid=>typeof uid!=="string"||!uid.trim()||uid.length>128)||new Set(due).size!==due.length)
+   return {status:"unavailable",recipients:0};
+  recipients=due.length;
+  const results=await Promise.allSettled(due.map(async(uid:string)=>{
+   const job=await budget.run(()=>pickupRpc(client,"pickup_claim_push",{p_uid:uid})) as PushJob|null;
+   if(job)await deliverJob(client,uid,job,budget,sender??sendFcm);
+  }));
+  return {status:results.some(result=>result.status==="rejected")?"unavailable":"processed",recipients};
+ }catch{return {status:"unavailable",recipients};}finally{budget.close();}
+}
