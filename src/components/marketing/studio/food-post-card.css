@@ -1,0 +1,42 @@
+.le-food-card{border:1px solid #e5e3df;background:white;color:#25201e;border-radius:22px;overflow:hidden;box-shadow:0 9px 28px #34201412;font-family:inherit;min-width:0}
+.le-food-head{display:flex;align-items:center;gap:10px;padding:15px 16px;min-width:0}
+.le-food-head strong{display:block;font-weight:800;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.le-food-head span{display:block;font-size:12px;color:#6b615b;margin-top:3px}
+.le-food-avatar{height:42px;width:42px;display:grid;place-items:center;border-radius:50%;background:#fff1e6;color:#bc3b0a;flex:none}
+.le-food-photo{position:relative;aspect-ratio:4/4.1;background:#f8ede4;overflow:hidden}
+.le-food-photo img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 29%}
+.le-food-price{position:absolute;right:12px;bottom:12px;font-weight:900;font-size:clamp(25px,5vw,34px);letter-spacing:-1px;line-height:1;background:#fff9f2;color:#9f2e06;padding:12px 16px;border-radius:15px;box-shadow:0 5px 20px #0004}
+.le-food-poster{isolation:isolate;position:relative;overflow:hidden;padding:24px 20px;background:#fff0dc;color:#382919;min-height:236px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px}
+.le-food-poster-orb{position:absolute;z-index:-1;width:210px;height:210px;border:30px solid #f5bd87;border-radius:50%;bottom:-108px;right:-68px;opacity:.65}
+.le-food-eyebrow{letter-spacing:.16em;font-size:10px;font-weight:900;color:#9a3509}
+.le-food-poster h4{font-size:clamp(28px,7vw,37px);line-height:1.07;letter-spacing:-1.3px;font-weight:900;overflow-wrap:anywhere;max-width:100%;margin:0}
+.le-food-poster-price{font-size:48px;line-height:1.03;letter-spacing:-2px;font-weight:900;color:#b53205}
+.le-food-poster-caption{font-size:12px;font-weight:650}
+.le-food-bold{background:#9e2d08;color:#fff4e7}.le-food-bold .le-food-poster-price,.le-food-bold .le-food-eyebrow{color:#fff4e7}.le-food-bold .le-food-poster-orb{border-color:#e8773c;opacity:.55}
+.le-food-update{background:#e9efdf;color:#263d28}.le-food-update .le-food-eyebrow{color:#426849}.le-food-update .le-food-poster-orb{border-color:#b7cf99}
+.le-food-body{padding:16px}.le-food-body h4{font-size:20px;font-weight:850;line-height:1.25;overflow-wrap:anywhere;letter-spacing:-.4px;margin:0 0 8px;text-transform:capitalize}
+.le-food-body p{font-size:14px;line-height:1.5;color:#645952;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px}
+.le-food-actions{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:10px}
+.le-food-like{display:flex;align-items:center;gap:4px;color:#635a52;font-weight:600;font-size:12px}
+.le-food-cta{display:flex;justify-content:center;align-items:center;gap:8px;min-height:44px;border-radius:13px;background:#c53c08;color:#fff;padding:10px 13px;font-size:13px;font-weight:800;white-space:nowrap}
+.le-food-partner{margin-top:15px;border-top:1px solid #f0ede8;padding-top:12px;display:flex;align-items:center;justify-content:center;gap:6px;color:#6b615b;font-size:10px;font-weight:650;text-align:center}
+@media(max-width:360px){.le-food-head,.le-food-body{padding:12px}.le-food-poster{padding:18px 14px}.le-food-cta{padding:8px 10px}.le-food-poster-price{font-size:40px}}
+@media(prefers-reduced-motion:no-preference){.le-food-card{animation:leAppear .22s ease-out}@keyframes leAppear{from{opacity:.85;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}
+/* Independent art directions inside the quiet editor. */
+.le-food-card{--post-ink:#29231f;--post-muted:#625a54;--post-action:#c2410c;--post-paper:#fffaf5}
+.le-food-head{padding:15px 16px}.le-food-head strong{color:var(--post-ink)}
+.le-food-cta{background:var(--post-action)}.le-food-body h4{text-transform:none}
+.le-food-feature{aspect-ratio:4/4.6;background:radial-gradient(ellipse at 95% 75%,#7d3318 0%,transparent 65%),linear-gradient(145deg,#211610,#432012 70%,#93421f);display:grid;grid-template-rows:auto minmax(0,1fr);padding:20px 18px 16px;gap:12px;isolation:isolate}
+.le-food-feature:before{content:"";position:absolute;right:-70px;bottom:-40px;width:245px;height:245px;border:28px solid #f6a96726;border-radius:50%;z-index:-1}
+.le-food-feature-copy{display:grid;gap:5px;grid-template-columns:minmax(0,1fr) auto;align-items:end;color:#fff6e8}
+.le-food-feature-copy span{grid-column:1/-1;color:#ffd4a5;font-size:11px;letter-spacing:.12em;font-weight:800}
+.le-food-feature-copy h4{margin:0;font-size:clamp(20px,4vw,30px);line-height:1.05;font-weight:850;letter-spacing:-.6px;overflow-wrap:anywhere}
+.le-food-feature-copy strong{font-size:clamp(29px,6vw,44px);line-height:1;font-weight:900;background:#fbd795;color:#352013;border-radius:12px;padding:8px 10px;white-space:nowrap;box-shadow:0 4px 12px #0003}
+.le-food-feature img{min-height:0;border-radius:44% 44% 18px 18px;object-position:center 40%;box-shadow:0 12px 25px #0006;border:1px solid #fbd79535}
+.le-food-update{min-height:0;padding:29px 20px;background:linear-gradient(135deg,#f3f1e2,#dce8cc);gap:14px}
+.le-food-update .le-food-poster-orb{width:155px;height:155px;border-width:20px;opacity:.55;bottom:-95px}
+.le-food-update h4{font-size:clamp(20px,4vw,30px);line-height:1.3;letter-spacing:-.5px;white-space:pre-wrap;font-weight:750}
+.le-food-update .le-food-eyebrow{color:#315638}
+.le-food-bold{background:radial-gradient(ellipse at bottom right,#9d4d25,#2b1c14 76%);color:#fff4e7}
+.le-food-bold .le-food-poster-price{color:#fbd795}
+@media(max-width:360px){.le-food-feature{padding:15px 12px 12px;gap:9px}.le-food-feature-copy strong{padding:6px 8px;font-size:30px}.le-food-feature-copy h4{font-size:20px}.le-food-update{padding:20px 16px}}
