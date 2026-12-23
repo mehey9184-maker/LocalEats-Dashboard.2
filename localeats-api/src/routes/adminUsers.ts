@@ -1,0 +1,94 @@
+import { Router, type RequestHandler } from "express";
+import { getAuth } from "firebase-admin/auth";
+import { authenticateAdminFirebase } from "../middleware/authenticateAdminFirebase.js";
+import { authorizeSuperAdmin, type SuperAdminRequest } from "../middleware/authorizeSuperAdmin.js";
+
+type DirectoryRecord = {
+  uid: string; email?: string; displayName?: string; disabled: boolean;
+  emailVerified: boolean; metadata: { creationTime: string; lastSignInTime: string };
+};
+export interface DirectoryProvider {
+  listUsers(limit: number, cursor?: string): Promise<{users: DirectoryRecord[]; pageToken?: string}>;
+  getUser(uid: string): Promise<DirectoryRecord>;
+  getUserByEmail(email: string): Promise<DirectoryRecord>;
+}
+const configuredOwner = (env: NodeJS.ProcessEnv = process.env): string | null => {
+  const owner = env.ADMIN_USER_DIRECTORY_OWNER_UID;
+  return env.ADMIN_USER_DIRECTORY_ENABLED === "true" && typeof owner === "string" &&
+    owner.length > 0 && owner.length <= 128 && owner === owner.trim() ? owner : null;
+};
+export const canReadAdminUsers = (uid: string, env: NodeJS.ProcessEnv = process.env) =>
+  configuredOwner(env) === uid;
+const date = (value: string): string | null => {
+  const time = Date.parse(value);
+  return Number.isFinite(time) && time > 0 ? new Date(time).toISOString() : null;
+};
+// Never spread a Firebase UserRecord: it may contain password hashes, salt,
+// phone, provider details and custom claims. Plan has no authoritative live source yet.
+const view = (u: DirectoryRecord) => ({
+  uid: u.uid, email: u.email ?? null, name: u.displayName ?? null,
+  disabled: u.disabled, email_verified: u.emailVerified,
+  created_at: date(u.metadata.creationTime), last_sign_in_at: date(u.metadata.lastSignInTime), plan: null,
+});
+const directoryProvider: DirectoryProvider = {
+  listUsers: (n, token) => getAuth().listUsers(n, token),
+  getUser: (uid) => getAuth().getUser(uid),
+  getUserByEmail: (email) => getAuth().getUserByEmail(email),
+};
+export function createAdminUserRouter(
+  provider: DirectoryProvider = directoryProvider,
+  authenticate: RequestHandler = authenticateAdminFirebase,
+  authorize: RequestHandler = authorizeSuperAdmin,
+  owner: () => string | null = configuredOwner,
+) {
+  const router = Router();
+  router.use((_req,res,next)=>{res.set("Cache-Control","no-store");next()});
+  const gate: RequestHandler = (req,res,next) => {
+    const request = req as SuperAdminRequest;
+    const uid = request.authUser?.uid;
+    if (!uid || request.adminUser?.firebase_uid !== uid || request.adminUser.role !== "super_admin") {
+      res.status(403).json({success:false,error:"Forbidden"}); return;
+    }
+    const expected = owner();
+    if (!expected) {
+      res.status(503).json({success:false,code:"ADMIN_DIRECTORY_DISABLED",error:"Account directory is not enabled."});return;
+    }
+    if (uid !== expected) {res.status(403).json({success:false,error:"Forbidden"});return;}
+    next();
+  };
+  router.head("/",authenticate,authorize,gate,(_req,res)=>{res.status(405).end()});
+  router.get("/",authenticate,authorize,gate,async(req,res)=>{
+    const {limit="25",cursor}=req.query;
+    if(Object.keys(req.query).some(key=>!["limit","cursor"].includes(key)) ||
+       typeof limit!=="string" || !/^\d{1,2}$/.test(limit) || Number(limit)<1 || Number(limit)>50 ||
+       (cursor!==undefined && (typeof cursor!=="string" || cursor.length<1 || cursor.length>2048 || cursor.trim()!==cursor))){
+      res.status(400).json({success:false,error:"Invalid account page."});return;
+    }
+    try {
+      const page=await provider.listUsers(Number(limit),cursor as string|undefined);
+      res.json({success:true,users:page.users.map(view),next_cursor:page.pageToken??null});
+    } catch {res.status(503).json({success:false,error:"Account directory unavailable. Try again."});}
+  });
+  // Search body avoids putting email/UID in URL access logs. This is read-only,
+  // but the existing strictly read-only preview POST gate is unchanged.
+  router.post("/search",authenticate,authorize,gate,async(req,res)=>{
+    const b=req.body;
+    if(Object.keys(req.query).length || !b || typeof b!=="object" || Array.isArray(b) ||
+       Object.keys(b).length!==2 || !["uid","email"].includes(b.kind) ||
+       typeof b.value!=="string" || b.value!==b.value.trim() || b.value.length<1 ||
+       b.value.length>(b.kind==="uid"?128:254) || /[\x00-\x1f\x7f]/.test(b.value) ||
+       (b.kind==="email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.value))){
+      res.status(400).json({success:false,error:"Enter an exact account email or ID."});return;
+    }
+    try {
+      const user=b.kind==="email"?await provider.getUserByEmail(b.value):await provider.getUser(b.value);
+      res.json({success:true,users:[view(user)],next_cursor:null});
+    } catch(e){
+      if(e && typeof e==="object" && "code" in e && e.code==="auth/user-not-found"){
+        res.json({success:true,users:[],next_cursor:null});return;
+      }
+      res.status(503).json({success:false,error:"Account search unavailable. Try again."});
+    }
+  });
+  return router;
+}

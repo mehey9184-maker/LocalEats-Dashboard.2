@@ -6,9 +6,11 @@ import {
 } from "../middleware/authorizeSuperAdmin.js";
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
 import { adminRiderRouter } from "./adminRiders.js";
+import { createAdminUserRouter, canReadAdminUsers } from "./adminUsers.js";
 
 const router = Router();
 router.use("/riders", adminRiderRouter);
+router.use("/users", createAdminUserRouter());
 
 const ADMIN_SHOP_LIST_FIELDS = [
   "id",
@@ -248,6 +250,7 @@ router.get(
         uid: req.authUser.uid,
         email: req.authUser.email,
         role: req.adminUser.role,
+        user_directory_enabled: canReadAdminUsers(req.authUser.uid),
       },
     });
   }
