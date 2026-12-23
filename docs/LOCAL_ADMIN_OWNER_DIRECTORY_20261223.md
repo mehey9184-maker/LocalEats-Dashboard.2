@@ -1,0 +1,12 @@
+# Local Admin upgrade — owner-only directory (Step 3A)
+
+Scope agreed in Super-LocalAdmin issue #8: extend, not replace, existing Control Center. Keep shop reviews and pickup-only rider restriction. This first slice is read-only and default-off.
+
+- Authorization: verified non-revoked Firebase ID token, active `admin_users` super-admin row, and exact server-only configured owner UID. `ADMIN_USER_DIRECTORY_ENABLED=true` and `ADMIN_USER_DIRECTORY_OWNER_UID` must both be set deliberately after isolated staging review. No browser permission changes.
+- List GET /api/v1/admin/users, default 25 records, max 50, opaque provider cursor. Exact identifier lookup POST /api/v1/admin/users/search uses body (not PII in URL). No polling, persistent/exported cache or broad list scans on search. Existing shared admission limits and preview write gate unchanged.
+- Explicit projection: UID, name, email, enabled status, email verification, creation and last sign-in, plan nullable. Never return password hash/salt, tokens, phone, custom claims or provider details. Last sign-in does not mean current activity.
+- Schema-only production inspection found no subscription_plan/status/expiry/plan identifiers in the checked Shops/Profiles/Subscriptions tables. Plan stays null (Not recorded); do not infer Free or a financial entitlement. Verify authoritative billing schema separately.
+- No live accounts retrieved, no secrets configured; no migration, new service, billing or account mutation. Password reset, block/unblock, support view, refunds, error explorer, feature switches and append-only action audit are separate slices pending security and staging review.
+- Verify owner identity, role, actual staging provider permissions, no client credentials, response/log hygiene, authorized and unauthorized requests, session revocation, no data retention and rollback by flag off before activation. No real owner data in public preview. API uses existing Firebase project; staging must be isolated or test with fictional provider only.
+- Firebase reference: https://firebase.google.com/docs/auth/admin/manage-users and https://firebase.google.com/docs/reference/admin/node/firebase-admin.auth.usermetadata
+- Tests: full API suite 260/260; HTTP fixtures cover unauthenticated and other admin, default-off, bounded page, exact lookup, no sensitive fields, invalid params, missing user, upstream failure and no mutation API. Frontend companion draft preserves shell and uses fake records for interaction checks.
