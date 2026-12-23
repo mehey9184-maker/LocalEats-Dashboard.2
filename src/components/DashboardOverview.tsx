@@ -1370,7 +1370,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           ].map((action, i) => (
             <motion.button
               whileHover={{ x: 4 }}
-              whileTap={{ scale: 0.98 }}
               key={i}
               onClick={() => onNavigate(action.id)}
               className="w-full flex items-center justify-between p-5 rounded-xl bg-surface-container-lowest border border-outline-variant/10 hover:bg-primary/5 transition-colors group"

@@ -13,7 +13,8 @@ import React, {
 } from "react";
 import L from "leaflet";
 import type { LucideIcon } from "lucide-react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion, useDragControls } from "framer-motion";
+import { useScreenScrollMemory } from "./hooks/useScreenScrollMemory";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toast, Toaster } from "sonner";
@@ -225,7 +226,13 @@ function App() {
     onConfirm: () => {},
   });
 
-  const { activeTab, setActiveTab } = useAppNavigation("dashboard");
+  const { activeTab, setActiveTab: navigateTab } = useAppNavigation("dashboard");
+  const rememberBeforeNavigation = useScreenScrollMemory(activeTab);
+  const setActiveTab = useCallback((tab: string) => {
+    rememberBeforeNavigation(tab);
+    navigateTab(tab);
+  }, [rememberBeforeNavigation, navigateTab]);
+  const moreDragControls = useDragControls();
   const reduceNavMotion=useReducedMotion();
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -2160,7 +2167,6 @@ function App() {
                       onClick={() => setActiveTab(item.id)}
                       aria-label={item.label}
                       aria-current={isActive ? "page" : undefined}
-                      whileTap={reduceNavMotion?undefined:{scale:0.98}}
                       className={cn(
                         "le-merchant-desktop-tab min-h-[44px] px-4 py-2.5 rounded-full font-semibold text-[13px] flex items-center gap-2 relative isolate shrink-0 overflow-hidden cursor-pointer",
                         isActive
@@ -4123,11 +4129,25 @@ function App() {
               initial={{ y: "100%", opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: "100%", opacity: 0 }}
-              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              drag="y"
+              dragControls={moreDragControls}
+              dragListener={false}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.6 }}
+              onDragEnd={(_event, info) => {
+                if (info.offset.y > 100 || info.velocity.y > 500) setIsMobileMoreOpen(false);
+              }}
               className="relative w-full bg-surface-container-lowest rounded-t-[32px] border-t border-outline-variant/10 p-6 pb-12 shadow-2xl max-h-[75vh] overflow-y-auto pointer-events-auto text-on-surface"
             >
               {/* Handle bar for native feeling */}
-              <div className="w-12 h-1.5 bg-on-surface-variant/20 rounded-full mx-auto mb-6" />
+              <div
+                aria-hidden="true"
+                onPointerDown={(event) => moreDragControls.start(event)}
+                style={{ marginTop: -24, paddingTop: 24, touchAction: "none", cursor: "grab" }}
+              >
+                <div className="w-12 h-1.5 bg-on-surface-variant/20 rounded-full mx-auto mb-6" />
+              </div>
 
               <h3 className="font-headline font-black text-xl text-on-surface mb-1.5 flex items-center gap-2">
                 <span>More Features</span>
