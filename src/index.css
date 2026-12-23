@@ -148,6 +148,19 @@ body {
   background-position: center;
 }
 
+/* One press effect for every button. Unlayered, so it overrides the mixed
+   active:scale-* utilities without editing approved component classes. */
+button, a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:not(:disabled):not([class*="active:scale-100"]):active {
+  scale: 0.98;
+}
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active { scale: 1 !important; }
+}
+
 /* Hide scrollbar for Chrome, Safari and Opera */
 .scrollbar-hide::-webkit-scrollbar,
 .hide-scrollbar::-webkit-scrollbar {

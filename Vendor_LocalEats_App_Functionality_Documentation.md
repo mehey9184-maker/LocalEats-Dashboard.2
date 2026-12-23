@@ -713,3 +713,8 @@ Separate optional Classic restaurant style, not a replacement for the existing f
 
 ### Owner refinement: simple print and scan invitation
 The visible website on all printable menus and counter artwork is the short www.localeatssa.co.za; place it directly under the scan-or-visit invitation. QR and PDF clickable annotations still point to the verified exact shop URL. Individual menu-item photos are removed from all printable designs, including older stored preferences. An optional single hero or faint watermark may remain, and the separate food-post tools retain their photos. This avoids extra photo processing/ink and keeps price rows clear. Browser visually confirmed sign URL placement, full sign QR decode to demo shop, zero per-item images, and both classic and expressive PDF exports.
+
+## Merchant app-feel polish (2026-12-23, review branch)
+Buttons shrink once (0.98) when pressed; disabled buttons and reduced motion do not. Dashboard, Orders, Menu and Payments reopen at their last scroll position; other tabs start at the top. The mobile More drawer also closes by dragging its handle down. No order, availability, payment or data changes. Physical Android acceptance is still outstanding.
+
+Navigation records the outgoing scroll position before replacing a tab and keeps transient layout clamping from overwriting it, with a bounded restoration window interrupted by user interaction. Isolated Cloudflare fixture (fictional orders/menu, no live writes): exact Orders scroll restoration on visible tab clicks (1424→1424 and 488→488px); 390px mobile More drawer drag handle closes; 257/257 source/unit tests, TypeScript and full build passed. Physical-phone and actual authenticated production acceptance remain separate from this fixture.

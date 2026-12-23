@@ -26,7 +26,6 @@ export function MerchantMobileNavigation({navItems,activeTab,setActiveTab,navAtt
                         onClick={() => setActiveTab(item.id)}
                     aria-label={item.label}
                     aria-current={isActive ? "page" : undefined}
-                        whileTap={reduceNavMotion?undefined:{scale:0.98}}
                         className={cn(
                           "le-merchant-mobile-tab flex flex-col items-center justify-center min-w-0 min-h-[52px] px-0.5 py-2 rounded-full relative isolate group",
                           isActive
@@ -71,7 +70,6 @@ export function MerchantMobileNavigation({navItems,activeTab,setActiveTab,navAtt
                   {/* More Button */}
                   <motion.button
                     onClick={() => onMore()}
-                    whileTap={reduceNavMotion?undefined:{scale:0.98}}
                     aria-expanded={isMobileMoreOpen}
                     aria-label="More"
                     aria-current={isMoreActive?"page":undefined}
