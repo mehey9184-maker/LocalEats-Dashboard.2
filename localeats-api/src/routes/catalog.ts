@@ -5,6 +5,11 @@ import {calculateDistanceKm} from "../orders/orderContract.js";
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
 
 const PUBLIC_SHOP_FIELDS = "effective_is_active,availability_revision,availability_override_until,id,name,description,location,category,logo_url,rating,opening_time,closing_time,is_active,latitude,longitude,lat,lng,story,menu_revision";
+// Menu endpoints verify publication and the same effective availability schema,
+// but never return the shop record. Keep version hints on listing/detail only.
+const MENU_ACCESS_SHOP_FIELDS = "id,is_active,effective_is_active,availability_revision";
+type ShopReadPurpose = "catalog" | "menu-access";
+const shopFields = (purpose:ShopReadPurpose) => purpose==="menu-access"?MENU_ACCESS_SHOP_FIELDS:PUBLIC_SHOP_FIELDS;
 const PUBLIC_MENU_FIELDS = "id,shop_id,name,price,description,image_url,category,is_available,popularity_score,customizations,created_at";
 
 type CatalogRow = Record<string, unknown>;
@@ -36,9 +41,9 @@ const catalogRow = (value: unknown): CatalogRow | null => {
 };
 export interface CatalogRepository {
   getApprovedShops(): Promise<CatalogRow[]>;
-  getApprovedShopById(shopId: string): Promise<CatalogRow | null>;
+  getApprovedShopById(shopId: string, purpose?: ShopReadPurpose): Promise<CatalogRow | null>;
   getMenuByShopId(shopId: string): Promise<CatalogRow[]>;
-  getApprovedShopsByIds?(ids: string[]): Promise<CatalogRow[]>;
+  getApprovedShopsByIds?(ids: string[], purpose?: ShopReadPurpose): Promise<CatalogRow[]>;
   getMenusByShopIds?(ids: string[]): Promise<CatalogRow[]>;
 }
 
@@ -53,16 +58,16 @@ export class SupabaseCatalogRepository implements CatalogRepository {
     if (error) throw error;
     return catalogRows(data ?? []).map(effectiveShop);
   }
-  async getApprovedShopById(shopId: string): Promise<CatalogRow | null> {
+  async getApprovedShopById(shopId: string, purpose:ShopReadPurpose="catalog"): Promise<CatalogRow | null> {
     const { data, error } = await this.from("shops_with_availability")
-      .select(PUBLIC_SHOP_FIELDS).eq("id", shopId).eq("approval_status", "approved")
+      .select(shopFields(purpose)).eq("id", shopId).eq("approval_status", "approved")
       .is("archived_at", null).maybeSingle();
     if (error) throw error;
     const shop = catalogRow(data);
     return shop ? effectiveShop(shop) : null;
   }
-  async getApprovedShopsByIds(ids: string[]): Promise<CatalogRow[]> {
-    const {data,error}=await this.from("shops_with_availability").select(PUBLIC_SHOP_FIELDS)
+  async getApprovedShopsByIds(ids: string[], purpose:ShopReadPurpose="catalog"): Promise<CatalogRow[]> {
+    const {data,error}=await this.from("shops_with_availability").select(shopFields(purpose))
       .in("id",ids).eq("approval_status","approved").is("archived_at",null);
     if(error)throw error;
     return catalogRows(data ?? []).map(effectiveShop);
@@ -169,7 +174,7 @@ export const makeCatalogRouter = (
     }
     try{
       const requested=ids.filter(isPublished);
-      const approved=requested.length?await repository.getApprovedShopsByIds(requested):[];
+      const approved=requested.length?await repository.getApprovedShopsByIds(requested,"menu-access"):[];
       const allowed=requested.filter(id=>approved.some(shop=>shop.id===id));
       const items=allowed.length?await repository.getMenusByShopIds(allowed):[];
       // A repository must never return items outside the verified ownership set.
@@ -222,7 +227,7 @@ export const makeCatalogRouter = (
       }
 
       // First, verify the shop exists and is public
-      const shop = isPublished(shopId.trim()) ? await repository.getApprovedShopById(shopId.trim()) : null;
+      const shop = isPublished(shopId.trim()) ? await repository.getApprovedShopById(shopId.trim(),"menu-access") : null;
 
       if (!shop) {
         res.status(404).json({
