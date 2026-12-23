@@ -28,7 +28,7 @@ test("merchant FCM worker uses complete public configuration and one browser not
   assert.ok(seen.config[key]);assert.equal(seen.config[key],cfg[key]);
  }
  await send({data:{type:"pickup_new_order",order_id:"synthetic-id"}});
- assert.equal(seen.alert.title,"New pickup order received");
+ assert.equal(seen.alert.title,"LocalEats · New pickup order");
  assert.equal(seen.alert.options.data.type,"pickup_new_order");
  assert.ok(!seen.alert.options.body.includes("synthetic-id"));
  seen.alert=null;

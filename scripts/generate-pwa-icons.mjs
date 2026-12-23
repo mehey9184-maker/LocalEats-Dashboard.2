@@ -1,5 +1,5 @@
 // Build properly sized square PWA icons from existing approved LocalEats artwork.
-// Uses Node built-ins only; source logo and PWA identity stay unchanged.
+// Uses Node built-ins only; the 512px in-app brand mark is the canonical source.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { inflateSync, deflateSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -105,5 +105,5 @@ function squareIcon(src, size) {
   }
   return encodePng(size, output);
 }
-const source = decodeRgbPng(readFileSync(join(root, 'public/logo.png')));
-for (const size of [192, 512]) writeFileSync(join(root, 'public/pwa-icon-' + size + '.png'), squareIcon(source, size));
+const source = decodeRgbPng(readFileSync(join(root, 'public/pwa-icon-512.png')));
+for (const size of [192]) writeFileSync(join(root, 'public/pwa-icon-' + size + '.png'), squareIcon(source, size));

@@ -1,12 +1,13 @@
 import { getApps } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 import { pickupRpc, type RpcClient } from "./pickupService.js";
+import {publicShopPushContext,type ShopPushContext} from "./pushShopContext.js";
 import {createProviderBudget,ProviderDeadlineError} from "../lib/providerDeadline.js";
 
-export interface PushJob {id:string;attempts:number;lease_until:string;event_id:string;order_id:string;token:string;}
+export interface PushJob extends ShopPushContext {id:string;attempts:number;lease_until:string;event_id:string;order_id:string;token:string;}
 export type PushSender = (job:PushJob)=>Promise<void>;
 const sendFcm:PushSender=async job=>{
-  await getMessaging().send({token:job.token,data:{type:"pickup_ready",event_id:job.event_id,order_id:job.order_id},
+  await getMessaging().send({token:job.token,data:{type:"pickup_ready",event_id:job.event_id,order_id:job.order_id,...publicShopPushContext(job)},
     android:{ttl:600_000,priority:"high"},webpush:{headers:{TTL:"600",Urgency:"high"}}});
 };
 // Each send is lease/token-checked immediately before FCM; a timeout is

@@ -31,8 +31,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: '/logo.png',
-    badge: '/logo.png',
+    icon: '/pwa-icon-192.png',
+    badge: '/notification-badge.png',
     vibrate: [200, 100, 200, 100, 200, 100, 200],
     data: {
       url: data.url || '/',

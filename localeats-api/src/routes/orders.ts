@@ -106,8 +106,8 @@ router.post("/", authenticateFirebase, async (req: AuthenticatedRequest, res: Re
     if (!result.replayed) {
       await tryMerchantPickupPush({
         findOwner: async(shopId)=>{
-          const {data,error}=await supabaseAdmin.from("shops").select("owner_id").eq("id",shopId).maybeSingle();
-          return error ? null : typeof data?.owner_id==="string" ? data.owner_id : null;
+          const {data,error}=await supabaseAdmin.from("shops").select("owner_id,name,logo_url").eq("id",shopId).maybeSingle();
+          return error ? null : typeof data?.owner_id==="string" ? {uid:data.owner_id,shop_name:data.name,shop_cover_url:data.logo_url} : null;
         },
         findTokens: async(ownerUid)=>{
           const {data,error}=await supabaseAdmin.from("pickup_push_subscriptions")
