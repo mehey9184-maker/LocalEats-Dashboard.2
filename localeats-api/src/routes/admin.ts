@@ -7,10 +7,14 @@ import {
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
 import { adminRiderRouter } from "./adminRiders.js";
 import { createAdminUserRouter, canReadAdminUsers } from "./adminUsers.js";
+import { createAdminOverviewRouter, canReadAdminOverview } from "./adminOverview.js";
+import { createAdminAccountGrowthRouter, canReadAdminAccountGrowth } from "./adminAccountGrowth.js";
 
 const router = Router();
 router.use("/riders", adminRiderRouter);
 router.use("/users", createAdminUserRouter());
+router.use("/overview", createAdminOverviewRouter());
+router.use("/account-growth", createAdminAccountGrowthRouter());
 
 const ADMIN_SHOP_LIST_FIELDS = [
   "id",
@@ -251,6 +255,8 @@ router.get(
         email: req.authUser.email,
         role: req.adminUser.role,
         user_directory_enabled: canReadAdminUsers(req.authUser.uid),
+        owner_overview_enabled: canReadAdminOverview(req.authUser.uid),
+        account_growth_enabled: canReadAdminAccountGrowth(req.authUser.uid),
       },
     });
   }
