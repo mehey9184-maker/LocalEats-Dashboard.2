@@ -8,8 +8,8 @@ export type MerchantNavItem={id:string;label:string;icon:LucideIcon;badge?:numbe
 export function MerchantMobileNavigation({navItems,activeTab,setActiveTab,navAttention,isMobileMoreOpen,onMore}:{navItems:MerchantNavItem[];activeTab:string;setActiveTab:(id:string)=>void;navAttention:Readonly<Record<string,number|undefined>>;isMobileMoreOpen:boolean;onMore:()=>void}){
  const reduceNavMotion=useReducedMotion();
  return (
-        <nav className="md:hidden fixed bottom-0 left-0 w-full z-[100] bg-white/80 dark:bg-surface-container-lowest/80 backdrop-blur-2xl rounded-t-3xl border-t border-outline-variant/10 shadow-[0_-10px_30px_rgba(0,0,0,0.08)]">
-          <div className="grid grid-cols-5 items-stretch gap-1 px-2 pb-[max(env(safe-area-inset-bottom),12px)] pt-2 min-w-0">
+        <nav className="md:hidden fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-16px)] max-w-[360px] z-[100] bg-white/95 dark:bg-surface-container-lowest/95 backdrop-blur-2xl rounded-le-capsule border border-outline-variant/20 shadow-[0_4px_22px_rgba(0,0,0,0.12)]">
+          <div className="grid grid-cols-5 items-stretch gap-1 p-1.5 min-w-0">
             {(() => {
               const primaryMobileTabIds = ["dashboard", "orders", "menu", "riders"];
               const primaryMobileNavItems = navItems.filter((item) => primaryMobileTabIds.includes(item.id));

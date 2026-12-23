@@ -3,6 +3,14 @@
 @import "leaflet/dist/leaflet.css";
 
 @theme {
+  /* LocalEats shape hierarchy: capsules are reserved for silhouette/choice controls,
+     larger surfaces frame smaller bounded components. */
+  --radius-le-capsule: 9999px;
+  --radius-le-surface: 24px;
+  --radius-le-card: 20px;
+  --radius-le-compact: 16px;
+  --radius-le-inner: 12px;
+  --radius-le-tag: 8px;
   --font-headline: "Quicksand", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-body: "Nunito", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   
@@ -210,7 +218,7 @@ button:not(:disabled):not([class*="active:scale-100"]):active {
 .dark .bg-emerald-600.text-white{background-color:#047857}
 .dark .le-merchant-mobile-tab:focus-visible,.dark .le-merchant-desktop-tab:focus-visible,.dark .le-merchant-filter:focus-visible{outline-color:#ffad73}
 /* Menu typing: visible focus and a stable border, no size shift. */
-.le-menu-input{width:100%;min-height:46px;background:var(--color-surface-container-low);color:var(--color-on-surface);border:1px solid var(--color-outline-variant);border-radius:12px;padding:11px 13px;font-size:16px;font-weight:600;line-height:1.5;outline:none;transition:border-color 180ms ease-out,box-shadow 180ms ease-out;caret-color:var(--color-primary)}
+.le-menu-input{width:100%;min-height:46px;background:var(--color-surface-container-low);color:var(--color-on-surface);border:1px solid var(--color-outline-variant);border-radius:var(--radius-le-inner);padding:11px 13px;font-size:16px;font-weight:600;line-height:1.5;outline:none;transition:border-color 180ms ease-out,box-shadow 180ms ease-out;caret-color:var(--color-primary)}
 .le-menu-input::placeholder{color:var(--color-on-surface-variant);opacity:.82;font-weight:500}
 .le-menu-input:focus{border-color:#c2410c;box-shadow:0 0 0 2px #c2410c40}
 .dark .le-menu-input{background:#303640;border-color:#8793a3}
@@ -226,3 +234,14 @@ button:not(:disabled):not([class*="active:scale-100"]):active {
 .dark .bg-emerald-50{background-color:#24443a}
 .dark .bg-amber-50{background-color:#473a25}
 .dark .bg-amber-50.text-amber-950{color:#ffe0a6}
+
+/* Compact visual pills: the capsule is 28px, while the actual button remains 44px.
+   A 2px inset keyboard outline covers the complete target without clipping in scrollers. */
+.le-compact-target{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 2px;border-radius:9999px;cursor:pointer;max-width:100%}
+.le-compact-visual{display:inline-flex;align-items:center;justify-content:center;min-height:28px;max-width:100%;padding:0 10px;border-radius:9999px;line-height:1.3;transition:background-color 180ms ease-out,color 180ms ease-out,transform 180ms ease-out}
+.le-compact-static{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:9999px}
+.le-compact-target:focus-visible,.le-merchant-desktop-tab:focus-visible{outline:2px solid #c2410c;outline-offset:-2px}
+.dark .le-compact-target:focus-visible,.dark .le-merchant-desktop-tab:focus-visible{outline-color:#ffad73}
+.le-compact-target:active:not(:disabled) .le-compact-visual{transform:scale(.96);filter:brightness(.94)}
+.le-compact-target:disabled{cursor:default}
+@media(prefers-reduced-motion:reduce){.le-compact-visual{transition:none}.le-compact-target:active:not(:disabled) .le-compact-visual{transform:none}}

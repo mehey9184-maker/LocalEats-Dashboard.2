@@ -19,6 +19,7 @@ import {
   MerchantShopCreateInput,
 } from "../services/MerchantApi";
 import { Shop } from "../types";
+import { shopCategoryOptions as categoryOptions } from "../utils/shopCategories";
 import { LeafletMap } from "./LeafletMap";
 
 interface CreateShopOnboardingProps {
@@ -29,20 +30,7 @@ interface CreateShopOnboardingProps {
 type OnboardingStep = 1 | 2 | 3;
 type FieldErrors = Partial<Record<"name" | "category" | "phone" | "location" | "coordinates" | "hours" | "image", string>>;
 
-const categoryOptions = [
-  "Fast Food & Takeaway",
-  "Restaurant",
-  "Kota / Street Food",
-  "Bakery",
-  "Café",
-  "Home Kitchen",
-  "Catering",
-  "Food Truck / Mobile Vendor",
-  "Grocery / Convenience",
-  "Butchery",
-  "Desserts & Sweets",
-  "Other",
-] as const;
+
 
 const hourPresets = [
   { id: "08-20", label: "08:00 – 20:00", opening: "08:00", closing: "20:00" },

@@ -30,6 +30,7 @@ interface LocationSyncIndicatorProps {
   onOpenStorefrontMap?: () => void;
   className?: string;
   compact?: boolean;
+  pickupOnly?: boolean;
 }
 
 export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
@@ -43,6 +44,7 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
   onOpenStorefrontMap,
   className = "",
   compact = false,
+  pickupOnly = false,
 }) => {
   const [showDetails, setShowDetails] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -54,7 +56,9 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
     }, 600);
   };
 
+  const pickupPinMissing = pickupOnly && (!Number.isFinite(locationState.lat) || !Number.isFinite(locationState.lng) || !locationState.lat || !locationState.lng || Math.abs(locationState.lat) > 90 || Math.abs(locationState.lng) > 180);
   const getStatusBadge = () => {
+    if (pickupPinMissing) return {bg: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20", dot: "bg-rose-500", icon: AlertTriangle, title: "Shop pin missing", tag: "Action required"};
     switch (syncAnalysis.status) {
       case "synced":
         return {
@@ -69,8 +73,8 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
           bg: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
           dot: "bg-amber-500",
           icon: Compass,
-          title: "Active Radius Coverage",
-          tag: "Multi-Zone Coverage Active",
+          title: pickupOnly ? "Check shop area" : "Active Radius Coverage",
+          tag: pickupOnly ? "Area differs" : "Multi-Zone Coverage Active",
         };
       case "mismatch":
         return {
@@ -165,7 +169,7 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
               type="button"
               onClick={onDetectGPS}
               disabled={isLocating}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-bold transition-all border border-outline-variant/10 active:scale-95 disabled:opacity-50"
+              className="flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-bold transition-all border border-outline-variant/10 active:scale-95 disabled:opacity-50"
               title="Detect current device GPS location"
             >
               <Navigation
@@ -180,7 +184,7 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
             type="button"
             onClick={handleVerify}
             disabled={isVerifying}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant text-xs font-bold transition-all border border-outline-variant/10"
+            className="flex items-center gap-1 min-h-11 px-2.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant text-xs font-bold transition-all border border-outline-variant/10"
             title="Re-verify sync diagnostics"
           >
             <RefreshCw size={12} className={cn(isVerifying ? "animate-spin text-primary" : "")} />
@@ -213,8 +217,8 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
             )}
           />
           <div className="space-y-1 flex-1">
-            <p className="font-medium">{syncAnalysis.message}</p>
-            {syncAnalysis.recommendation && (
+            <p className="font-medium">{pickupPinMissing ? "Choose the shop location on the map or use Auto-Detect GPS." : pickupOnly && syncAnalysis.status !== "synced" ? `Your pin points to ${syncAnalysis.closestHubName}; the saved area is ${locationState.city}. Check both before saving.` : pickupOnly ? "Customers use the shop pin and address to find you for pickup." : syncAnalysis.message}</p>
+            {!pickupOnly && syncAnalysis.recommendation && (
               <p className="text-[11px] font-bold text-primary flex items-center gap-1.5 pt-1">
                 <Sparkles size={13} className="shrink-0" />
                 <span>{syncAnalysis.recommendation}</span>
@@ -224,7 +228,7 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
         </div>
 
         {/* Action Button for Mismatches */}
-        {syncAnalysis.status !== "synced" && onAutoAlign && (
+        {!pickupPinMissing && syncAnalysis.status !== "synced" && onAutoAlign && (
           <div className="flex items-center justify-between pt-2 border-t border-outline-variant/10">
             <span className="text-[11px] text-on-surface-variant">
               Reconcile area to <span className="font-bold text-on-surface">{syncAnalysis.closestHubName}</span>?
@@ -255,7 +259,7 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
             Detected GPS Hub
           </span>
           <p className="text-xs font-bold text-primary truncate">
-            {syncAnalysis.closestHubName} ({syncAnalysis.distanceFromHubKm.toFixed(1)} km)
+            {pickupPinMissing ? "Not set" : `${syncAnalysis.closestHubName} (${syncAnalysis.distanceFromHubKm.toFixed(1)} km)`}
           </p>
         </div>
 
@@ -264,10 +268,11 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
             Coordinates
           </span>
           <p className="text-xs font-mono font-bold text-on-surface truncate" title={`${locationState.lat}, ${locationState.lng}`}>
-            {locationState.lat.toFixed(4)}, {locationState.lng.toFixed(4)}
+            {pickupPinMissing ? "Not set" : `${locationState.lat.toFixed(4)}, ${locationState.lng.toFixed(4)}`}
           </p>
         </div>
 
+        {!pickupOnly && (
         <div className="p-3 bg-surface-container rounded-xl border border-outline-variant/10 space-y-1">
           <span className="text-[10px] font-black uppercase tracking-wider text-on-surface-variant/70 block">
             Delivery Radius
@@ -276,9 +281,10 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
             {locationState.deliveryRadiusEnabled ? `${locationState.deliveryRadiusKm} KM Active` : "Disabled (Open)"}
           </p>
         </div>
+        )}
       </div>
 
-      {/* Expandable Area Coverage Details */}
+      {!pickupOnly && (
       <div className="border-t border-outline-variant/10 pt-3">
         <button
           type="button"
@@ -335,6 +341,7 @@ export const LocationSyncIndicator: React.FC<LocationSyncIndicatorProps> = ({
         )}
       </div>
 
+      )}
       {/* Save Button if onSave provided */}
       {onSave && (
         <div className="flex justify-end pt-2">

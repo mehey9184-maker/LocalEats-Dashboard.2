@@ -2741,15 +2741,18 @@ Notes: "${order.notes || "None"}"
     setOrdersPage(1);setPrintSelectionMode(false);setSelectedPendingOrders([]);
   };
   return (
-    <div className="space-y-3 md:space-y-4">
+    <div className="space-y-2 md:space-y-3">
+      <div className="flex flex-col md:flex-row md:items-center gap-2">
       {compactAvailable&&<div role="group" aria-label="Choose Orders layout" className="flex w-fit max-w-full gap-1 rounded-2xl border border-outline-variant/15 bg-surface-container-low p-1">
         {([{id:"original",label:"A · Original",description:"Full order cards"},{id:"compact",label:"B · Compact",description:"Quick kitchen view"}] as const).map(option=>
           <button key={option.id} type="button" aria-pressed={ordersView===option.id} onClick={()=>chooseOrdersView(option.id)}
-            className="relative isolate min-h-11 min-w-0 rounded-xl px-3 py-2 text-left font-bold text-sm transition-colors text-on-surface-variant aria-pressed:text-primary">
+            className="relative isolate min-h-11 min-w-0 rounded-xl px-3 py-1 text-left font-bold text-sm transition-colors text-on-surface-variant aria-pressed:text-primary">
             {ordersView===option.id&&<motion.span aria-hidden="true" layoutId={reduceOrderMotion?undefined:"merchant-orders-view-selector"} transition={reduceOrderMotion?{duration:0}:{type:"spring",stiffness:300,damping:28}} className="absolute inset-0 -z-10 rounded-xl bg-surface-container-lowest shadow-sm"/>}
             <span className="block">{option.label}</span><span className="block text-[11px] font-semibold text-on-surface-variant">{option.description}</span>
           </button>)}
       </div>}
+      {!compactView&&<p role="status" className="text-xs text-on-surface-variant rounded-lg bg-surface-container-low/50 px-3 py-2 w-fit max-w-full md:max-w-[42rem] self-start md:self-center">{pickupOrderingEnabled() ? "Confirm actual payment before handover and Collected. Pickup actions require server confirmation." : "Pickup order, payment and collection changes are disabled pending separately approved database activation. Existing management and historical delivery records remain available."}{viewMode==="history"&&!compactView&&<span> Historical delivery records remain available.</span>}</p>}
+      </div>
       {compactView ? (
       <OrdersFocusedWorkspace
         fixedCompact
@@ -2780,14 +2783,13 @@ Notes: "${order.notes || "None"}"
         setEndDate={setEndDate}
       />
       ) : <>
-      <p role="status" className="text-xs text-on-surface-variant rounded-lg bg-surface-container-low/50 px-3 py-2">{pickupOrderingEnabled() ? "Pickup actions are API-authorized. Confirm actual payment before food handover and Collected. Historical delivery records remain available." : "Pickup order, payment and collection changes are disabled pending separately approved database activation. Existing management and historical delivery records remain available."}</p>
       <section className="flex flex-col gap-2 md:gap-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="max-w-2xl space-y-0.5">
             <h2 className="font-headline text-xl md:text-2xl font-bold text-on-surface tracking-tight">
               Orders Management
             </h2>
-            <p className="text-xs text-on-surface-variant font-medium">Current orders first. Extra tools are tucked away.</p>
+
           </div>
           
           <div className="hidden md:flex items-center gap-2 shrink-0 relative">
@@ -2858,7 +2860,7 @@ Notes: "${order.notes || "None"}"
         </div>
 
         {/* MOBILE COMPACT ACTIONS CONSOLE */}
-          <div className="flex md:hidden flex-col gap-2.5 w-full bg-surface-container-lowest/40 dark:bg-zinc-900/40 p-3 rounded-2xl border border-outline-variant/5">
+          <div className="flex md:hidden flex-col gap-2.5 w-full bg-surface-container-lowest/40 dark:bg-zinc-900/40 p-2 rounded-2xl border border-outline-variant/5">
             <div className="flex items-center gap-2 w-full justify-between">
               {/* Core viewMode switch */}
               <div className="flex p-1 bg-surface-container-low rounded-full flex-1">
@@ -2901,8 +2903,10 @@ Notes: "${order.notes || "None"}"
               {/* More tools console toggle */}
               <button
                 onClick={() => setShowMobileActions(!showMobileActions)}
+                aria-label="Order tools and sorting"
+                aria-expanded={showMobileActions}
                 className={cn(
-                  "w-10 h-10 rounded-full flex items-center justify-center transition-all border",
+                  "w-11 h-11 shrink-0 rounded-full flex items-center justify-center transition-all border",
                   showMobileActions
                     ? "bg-primary text-white border-primary shadow-md shadow-primary/20"
                     : "bg-surface-container-high text-on-surface border-transparent"
@@ -2958,6 +2962,7 @@ Notes: "${order.notes || "None"}"
                     </div>
                   )}
 
+                  <p className="text-xs text-on-surface-variant">Sort controls are displayed beneath the kitchen queue heading.</p>
                   {/* Exports Row */}
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -2998,7 +3003,7 @@ Notes: "${order.notes || "None"}"
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2 mb-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-bold text-on-surface-variant/60 uppercase tracking-widest mr-2">
+                <span className="sr-only sm:not-sr-only text-xs font-bold text-on-surface-variant/60 uppercase tracking-widest sm:mr-2">
                   Filter Status:
                 </span>
                 {orderStatuses.map((status) => (
@@ -3007,13 +3012,11 @@ Notes: "${order.notes || "None"}"
                     onClick={() => setFilterStatus(status)}
                     aria-pressed={filterStatus === status}
                     className={cn(
-                      "min-h-11 px-3 rounded-full text-xs font-bold transition-all border",
-                      filterStatus === status
-                        ? "bg-primary/10 text-primary border-primary"
-                        : "bg-surface-container-low text-on-surface-variant border-transparent hover:border-primary/20",
+                      "le-compact-target text-xs font-bold",
+                      filterStatus === status ? "text-[#9a3412] dark:text-orange-200" : "text-on-surface-variant",
                     )}
                   >
-                    {status.charAt(0).toUpperCase() + status.slice(1)}
+                    <span className={cn("le-compact-visual border",filterStatus === status ? "bg-primary/10 border-primary dark:bg-primary/20" : "bg-surface-container-low border-transparent")}>{status.charAt(0).toUpperCase() + status.slice(1)}</span>
                   </button>
                 ))}
               </div>
@@ -3030,10 +3033,10 @@ Notes: "${order.notes || "None"}"
                       setCustomerSearch("");
                       setPhoneSearch("");
                     }}
-                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-black text-white bg-error shadow-lg shadow-error/20 hover:scale-105 active:scale-95 transition-all"
+                    className="inline-flex min-h-11 items-center gap-1.5 px-3 rounded-full text-xs font-semibold text-on-surface-variant bg-surface-container-low border border-outline-variant/30 hover:bg-surface-container-high transition-colors motion-reduce:transition-none"
                   >
                     <RefreshCw size={12} />
-                    RESET FILTERS
+                    Reset filters
                   </button>
                 )}
               </div>
@@ -3105,24 +3108,25 @@ Notes: "${order.notes || "None"}"
               </motion.div>
             )}
 
-            <div className="flex items-center justify-between mb-0">
-              <h3 className="font-headline text-lg font-bold flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 mb-0">
+              <h3 className="font-headline text-base sm:text-lg min-w-0 font-bold flex items-center gap-1 sm:gap-2">
                 {viewMode === "active" ? "Kitchen queue" : "Order History"}
-                <span className="bg-primary-fixed text-on-primary-fixed text-xs px-2.5 py-1 rounded-full">
+                <span className="bg-primary-fixed text-on-primary-fixed text-xs px-2 sm:px-2.5 py-1 rounded-full whitespace-nowrap">
                   {displayedOrders.length} Real
                 </span>
                 {canFakeOrders && fakeOrders.length>0 && <span className="rounded-full bg-amber-100 text-amber-900 text-[10px] font-black px-2 py-1">+{fakeOrders.length} FAKE</span>}
               </h3>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                 {viewMode==="active" && <PreviewFakeOrderTrigger
                   incoming={incoming} count={fakeOrders.length}
                   onSimulate={()=>simulateIncoming(soundAlerts)}
                   onClear={clearFakeOrders}/>}
+                {viewMode==="active"&&displayedOrders.some(o=>o.status==="pending")&&!printSelectionMode&&<button type="button" onClick={()=>setPrintSelectionMode(true)} aria-label="Print orders" className="inline-flex items-center gap-1.5 min-h-11 min-w-11 rounded-full px-3 text-xs font-semibold bg-surface-container-low border border-outline-variant/20"><Printer size={15}/> <span className="hidden sm:inline">Print orders</span></button>}
                 <button
                   onClick={() => setShowSearch(!showSearch)}
                   aria-label={showSearch?"Close order search":"Search orders"}
                   className={cn(
-                    "p-2 rounded-full transition-colors",
+                    "min-w-11 min-h-11 flex items-center justify-center rounded-full transition-colors",
                     showSearch
                       ? "bg-primary text-on-primary"
                       : "hover:bg-surface-container-low text-on-surface-variant",
@@ -3133,7 +3137,7 @@ Notes: "${order.notes || "None"}"
               </div>
             </div>
 
-            <div className="flex items-center gap-2 mb-0 overflow-x-auto pb-1 scrollbar-hide">
+            <div className={cn("items-center gap-2 mb-0 overflow-x-auto pb-1 scrollbar-hide md:flex",showMobileActions?"flex":"hidden")}>
               <span className="text-xs font-bold text-on-surface-variant/60 uppercase tracking-widest shrink-0">
                 Sort by:
               </span>
@@ -3147,13 +3151,10 @@ Notes: "${order.notes || "None"}"
                   onClick={() =>
                     handleSort(field.id as "id" | "total_price" | "created_at")
                   }
-                  className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 border",
-                    sortField === field.id
-                      ? "bg-primary text-on-primary border-primary shadow-[0_4px_12px_rgba(167,52,0,0.3)] scale-105 ring-2 ring-primary/20"
-                      : "bg-surface-container-low text-on-surface-variant border-transparent hover:border-primary/20",
-                  )}
+                  aria-pressed={sortField === field.id}
+                  className="le-compact-target shrink-0 text-xs font-bold"
                 >
+                  <span className={cn("le-compact-visual gap-1.5 border",sortField === field.id?"bg-primary text-on-primary border-primary":"bg-surface-container-low text-on-surface-variant border-transparent")}>
                   <field.icon
                     size={14}
                     className={cn(
@@ -3174,6 +3175,7 @@ Notes: "${order.notes || "None"}"
                       )}
                     </motion.span>
                   )}
+                  </span>
                 </button>
               ))}
             </div>
@@ -3233,12 +3235,12 @@ Notes: "${order.notes || "None"}"
             )}
           </AnimatePresence>
 
-          {viewMode==="active"&&displayedOrders.some(o=>o.status==="pending")&&<div className="flex flex-wrap gap-2 items-center">
-            {!printSelectionMode?<button type="button" onClick={()=>setPrintSelectionMode(true)} className="inline-flex items-center gap-2 min-h-11 rounded-full px-4 text-xs font-semibold bg-surface-container-low border border-outline-variant/20"><Printer size={15}/> Print orders</button>:<>
+          {viewMode==="active"&&displayedOrders.some(o=>o.status==="pending")&&printSelectionMode&&<div className="flex flex-wrap gap-2 items-center">
+            <>
               <p className="text-xs font-semibold text-on-surface-variant">Choose tickets to print.</p>
               <button type="button" disabled={!printableSelection.length} onClick={printSelection} className="inline-flex items-center gap-2 min-h-11 rounded-full px-4 text-xs font-bold bg-primary text-on-primary disabled:opacity-50"><Printer size={15}/> Print selected ({printableSelection.length})</button>
               <button type="button" onClick={()=>{setPrintSelectionMode(false);setSelectedPendingOrders([]);}} className="min-h-11 rounded-full px-4 text-xs font-semibold bg-surface-container-low">Cancel selection</button>
-            </>}
+            </>
           </div>}
           {displayedOrders.length === 0 && (viewMode !== "active" || fakeOrders.length===0) ? (
             <div className="bg-surface-container-low rounded-[2rem] p-6 flex flex-col items-center text-center space-y-6 border-2 border-dashed border-outline-variant/20">
@@ -3269,8 +3271,9 @@ Notes: "${order.notes || "None"}"
               )}
             </div>
           ) : viewMode === "active" && layoutMode === "kanban" ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 min-[1600px]:grid-cols-4 gap-4 items-start pb-4 xl:pb-0">
+            <div className={cn("grid grid-cols-1 gap-4 items-start pb-4 xl:pb-0", filterStatus === "All" ? "md:grid-cols-2 min-[1600px]:grid-cols-4" : "md:max-w-[640px]")} data-order-stage={filterStatus}>
               {/* Column 1: New Orders */}
+              {(filterStatus === "All" || filterStatus === "pending") && (
               <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
@@ -3569,8 +3572,10 @@ Notes: "${order.notes || "None"}"
                   </AnimatePresence>
                 </div>
               </div>
+              )}
 
               {/* Column 2: Preparing */}
+              {(filterStatus === "All" || filterStatus === "preparing") && (
               <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
@@ -3831,8 +3836,10 @@ Notes: "${order.notes || "None"}"
                   </AnimatePresence>
                 </div>
               </div>
+              )}
 
               {/* Column 3: Ready for Pickup */}
+              {(filterStatus === "All" || filterStatus === "ready") && (
               <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
@@ -3997,8 +4004,10 @@ Notes: "${order.notes || "None"}"
                   </AnimatePresence>
                 </div>
               </div>
+              )}
 
               {/* Column 4: Picked Up / Completed */}
+              {(filterStatus === "All") && (
               <div className="bg-surface-container-low/60 rounded-[24px] p-3 sm:p-4 border border-outline-variant/15 flex flex-col gap-3 min-h-0 w-full min-w-0">
                 <div className="flex items-center justify-between px-2 pb-2 border-b border-outline-variant/10">
                   <div className="flex items-center gap-2">
@@ -4125,6 +4134,7 @@ Notes: "${order.notes || "None"}"
                   </AnimatePresence>
                 </div>
               </div>
+              )}
             </div>
           ) : (
             <>

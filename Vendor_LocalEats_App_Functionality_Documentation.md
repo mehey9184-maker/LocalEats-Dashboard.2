@@ -721,3 +721,27 @@ Navigation records the outgoing scroll position before replacing a tab and keeps
 
 ### Orders A · Original / B · Compact (owner-directed 2026-12-23)
 A defaults to the existing full cards and tools; B uses the compact kitchen board and animated filter tabs. The shop-scoped preference remembers only the display choice. Current/History is shared; switching layouts clears incompatible filters and ticket selection. Both use the same authoritative order actions and shared dialogs, while fake-order eligibility and pickup-write permission remain independent. A remains available to switch back at any time. Preview d7cf0104 tested two fictional accept actions across both views, Current/History continuity, 375px content without overflow, and choice persistence after reload. No real order or payment was created, and no live gate was changed by this test.
+
+### 23 December 2026 – shared UX and pattern review (local candidate; not deployed)
+- Orders A: selected Pending, Preparing or Ready stage displays only its matching lane; All retains the original stages and fulfilled-today lane. B remains the optional Compact presentation with the same source order records and verified transitions. Stage controls use a 44px minimum height. No order/payment/collection authority changes.
+- Shared layout spacing reduces unused header rows and avoids diagnostics/help overlap without replacing the existing navigation or cards.
+- Storefront uses the same category options as shop onboarding, keeps existing custom/legacy choices, and prevents saving an empty Other. Pickup storefront displays shop availability separately from ordering acceptance and does not promise delivery coverage. A missing/invalid shop pin is explicitly flagged and requires a real map selection instead of saving a fallback centre.
+- Contact setup asks for the required phone only; WhatsApp is optional. Sign-in uses merchant wording.
+- The changes are subject to owner visual review of six deliberate layout fingerprint differences. API/build checks and browser fixture evidence are recorded separately; no live data, deployment, or policy changes.
+
+### 23 December 2026 – shape hierarchy follow-up (local candidate; not deployed)
+- Menu product card uses a consistent 20px radius on phone and desktop, a 12px image radius and an actual 8px outer-to-image inset (concentric relationship). Previously phone outer radius 16px and desktop 32px both used 12px photos at a 17px inset. Text margin remains visually 16px; card content and menu actions are unchanged.
+- Mobile navigation is an actual floating capsule with 8px lateral and safe-area-aware bottom spacing and at least 44px interactive targets. Filters stay capsule shaped, primary Add item stays a bounded 14px control, menu editor uses a 24px surface and its 12px inputs, and More sheet retains a 28px top radius.
+- Shape hierarchy follows Uber Base 2.0 corner-radius/nesting principles and Material 3 card hierarchy, adapted to LocalEats rather than copying reference values. No authority, live menu operation or API changes.
+
+### 23 December 2026 – compact visual pill follow-up (local candidate)
+- Product price, availability and menu categories keep a 44px minimum clickable area separate from their 28px painted shapes (static prices 24px). Desktop selected tab uses a 28px painted highlight over a 44px minimum button. Order A/B stages and compact lane choices use the same pattern; operational order actions retain their existing sizes.
+- Full-target inset keyboard outline, restrained press feedback and reduced-motion behavior remain; dark labels retain meaningful contrast. The change affects presentation only, not menu writes or order status authority.
+- Isolated fixture tests at 320/390/1440px verify sizes, containment, keyboard category/price editing, long price, dark contrast and stage selection with zero external calls. Source fingerprints remain unchanged pending owner visual review.
+
+### 23 December 2026 – contextual notice width follow-up (local candidate)
+- The closed-store warning is an in-flow, content-fit notice under the header, with full warning meaning and a 44px minimum Go online now action. No fixed full-width bar or overlapping navigation. The existing verified availability callback remains authoritative; opening a shop does not claim pickup is enabled when its flag is off.
+- Order safety guidance is content-fit, capped at 42rem on desktop, wraps on phones, and retains its full safety wording; dashboard unverified read notice uses the same max width. Header availability and connectivity retain 44px minimum targets with 28px inner visuals.
+- The five-destination floating mobile capsule is capped at 360px with at least 8px lateral gutters. All labels and 44px minimum targets are maintained; desktop navigation is unchanged in structure.
+- Fictional closed/open flow and order guidance verified at 320/390/768/1440px with no outside calls; no live writes or authorization changes.
+- Order sort Date, Price and Order ID controls also use the 28px painted/44px hit-target pattern; sorting and direction stay intact, with a clear pressed state and no oversized active scale.

@@ -163,12 +163,12 @@ export function ConnectivityMonitor({ supabase, onOpenDiagnostics, className }: 
   // Color mappings based on connection health stability
   const getBadgeStyles = () => {
     if (!isOnline || healthStatus === "offline") {
-      return "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/20";
+      return "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/20";
     }
     if (healthStatus === "degraded" || healthStatus === "connecting") {
-      return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 hover:bg-amber-500/20";
+      return "bg-amber-500/10 text-amber-800 dark:text-amber-400 border-amber-500/20 hover:bg-amber-500/20";
     }
-    return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20";
+    return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20";
   };
 
   const getDotStyles = () => {
@@ -183,24 +183,22 @@ export function ConnectivityMonitor({ supabase, onOpenDiagnostics, className }: 
       {pendingSyncs > 0 && (
         <button
           onClick={handleTriggerSync}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-amber-500 text-white shadow-md hover:bg-amber-600 active:scale-95 transition-all cursor-pointer border border-amber-400/30"
+          className="le-compact-target text-[11px] font-bold text-amber-950 dark:text-amber-200"
           title="Legacy offline records require review and will not be automatically replayed"
         >
-          <Layers size={12} />
-          <span>{pendingSyncs} REVIEW</span>
+          <span className="le-compact-visual gap-1.5 border border-amber-400/30 bg-amber-100 dark:bg-amber-950/50"><Layers size={12} /><span>{pendingSyncs} REVIEW</span></span>
         </button>
       )}
 
       {/* 2. Persistent Connectivity Status Indicator */}
       <button
         onClick={onOpenDiagnostics}
-        className={cn(
-          "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer select-none shadow-xs active:scale-95",
-          getBadgeStyles()
-        )}
+        className="le-compact-target shrink-0 text-xs font-bold select-none"
+        aria-label={`Connection ${!isOnline || healthStatus==="offline"?"offline":healthStatus} — open diagnostics`}
         title={`Realtime WS: ${wsStatus} | Gateway: ${latencyMs ?? 0}ms (Click for Diagnostics)`}
       >
-        <div className={cn("w-2 h-2 rounded-full shrink-0", getDotStyles())} />
+        <span className={cn("le-compact-visual gap-1 border",getBadgeStyles())}>
+        <span className={cn("w-2 h-2 rounded-full shrink-0", getDotStyles())} />
 
         {/* Icon */}
         {!isOnline || healthStatus === "offline" ? (
@@ -226,10 +224,11 @@ export function ConnectivityMonitor({ supabase, onOpenDiagnostics, className }: 
 
         {/* Latency badge */}
         {isOnline && latencyMs !== null && healthStatus !== "offline" && (
-          <span className="text-[10px] font-mono opacity-80 hidden sm:inline border-l border-current/20 pl-1.5">
+          <span className="text-[10px] font-mono opacity-80 hidden xl:inline border-l border-current/20 pl-1.5">
             {latencyMs}ms
           </span>
         )}
+        </span>
       </button>
     </div>
   );

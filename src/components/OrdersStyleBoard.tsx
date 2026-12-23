@@ -126,8 +126,8 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
    {stageFilter==="all"&&<div role="tablist" aria-label="Mobile kitchen lane" className="flex md:hidden gap-1.5 overflow-x-auto pb-2 max-w-full">
      {LANES.map(lane=><button key={lane.key} type="button" role="tab"
        aria-selected={mobileStage===lane.key} onClick={()=>setMobileStage(lane.key)}
-       className={`shrink-0 min-h-10 rounded-full border px-3 text-xs font-bold tabular-nums transition-colors motion-reduce:transition-none ${mobileStage===lane.key?"bg-primary text-on-primary border-primary":"bg-surface-container-low border-outline-variant/10 text-on-surface"}`}>
-       {lane.short} {counts[lane.key].real+counts[lane.key].fake}
+       className="le-compact-target shrink-0 text-xs font-bold tabular-nums">
+       <span className={`le-compact-visual border ${mobileStage===lane.key?"bg-primary text-on-primary border-primary":"bg-surface-container-low border-outline-variant/10 text-on-surface"}`}>{lane.short} {counts[lane.key].real+counts[lane.key].fake}</span>
      </button>)}
    </div>}
    <div className={`grid min-w-0 items-start grid-cols-1 ${shownLanes.length===1?"":"md:grid-cols-2 2xl:grid-cols-4"} ${compact?"gap-2 lg:gap-3":"gap-3 lg:gap-4"}`}>

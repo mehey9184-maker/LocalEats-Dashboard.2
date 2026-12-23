@@ -122,6 +122,7 @@ import { SignIn } from "./components/SignIn";
 import { SignUp } from "./components/SignUp";
 import { VerificationPending } from "./components/VerificationPending";
 import { EditProfile, ProfileData } from "./components/EditProfile";
+import { MerchantAvailabilityNotice, MerchantHeaderAvailability } from "./components/MerchantAvailabilityNotice";
 import {MerchantMobileNavigation} from "./components/MerchantMobileNavigation";
 import { NotificationCenterSidePanel } from "./components/NotificationCenterSidePanel";
 import {
@@ -2129,14 +2130,14 @@ function App() {
         {/* TopAppBar */}
         {!kitchenMode && (
           <header className="fixed top-0 w-full z-50 bg-white/70 dark:bg-surface-container-lowest/70 backdrop-blur-xl shadow-sm shadow-orange-900/5">
-          <div className="flex justify-between items-center px-4 md:px-6 h-16 max-w-7xl mx-auto">
+          <div className="flex justify-between items-center px-2.5 sm:px-4 md:px-6 h-16 max-w-[1600px] mx-auto">
             <div className="flex items-center gap-2 md:gap-3 shrink-0">
               <button
                 onClick={() => setActiveTab("dashboard")}
-                className="focus:outline-none cursor-pointer hover:opacity-85 active:scale-95 transition-all duration-200 flex items-center"
+                className="focus:outline-none cursor-pointer hover:opacity-85 active:scale-95 transition-all duration-200 flex items-center min-h-11"
                 title="Go to Dashboard"
               >
-                <LocalEatsLogo width={160} height={42} />
+                <span className="block w-[112px] min-[360px]:w-[148px] md:w-[140px]"><LocalEatsLogo width="100%" height={42} /></span>
               </button>
 
             </div>
@@ -2149,7 +2150,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => topNavScrollRef.current?.scrollBy({ left: -160, behavior: reduceNavMotion ? 'auto' : 'smooth' })}
-                className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
+                className="relative shrink-0 z-10 w-11 h-11 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Left"
               >
                 <ChevronLeft size={14} className="stroke-[2.5px]" />
@@ -2157,7 +2158,7 @@ function App() {
 
               <nav
                 ref={topNavScrollRef}
-                className="flex-1 min-w-0 flex items-center justify-start gap-2 overflow-x-auto hide-scrollbar px-1 whitespace-nowrap scroll-smooth"
+                className="flex-1 min-w-0 flex items-center justify-start gap-1 overflow-x-auto hide-scrollbar px-1 whitespace-nowrap scroll-smooth"
               >
                 {navItems.map((item) => {
                   const isActive = activeTab === item.id;
@@ -2168,16 +2169,16 @@ function App() {
                       aria-label={item.label}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "le-merchant-desktop-tab min-h-[44px] px-4 py-2.5 rounded-full font-semibold text-[13px] flex items-center gap-2 relative isolate shrink-0 overflow-hidden cursor-pointer",
+                        "le-merchant-desktop-tab min-h-[44px] min-w-11 px-3 rounded-full font-semibold text-[13px] flex items-center justify-center gap-1.5 relative isolate shrink-0 cursor-pointer",
                         isActive
                           ? "text-[#9a3412] dark:text-orange-200 font-bold"
-                          : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/50 dark:hover:bg-surface-container-high/50",
+                          : "text-on-surface-variant hover:text-on-surface",
                       )}
                     >
                       {isActive && (
                         <motion.div
                           layoutId="activeTabBackgroundMain"
-                          className="absolute inset-0 bg-primary/10 dark:bg-primary/20 rounded-full -z-10"
+                          className="absolute inset-x-0.5 inset-y-2 bg-primary/10 dark:bg-primary/20 rounded-full -z-10"
                           transition={reduceNavMotion?{duration:0}:{duration:0.18,ease:"easeOut"}}
                         />
                       )}
@@ -2200,21 +2201,21 @@ function App() {
               <button
                 type="button"
                 onClick={() => topNavScrollRef.current?.scrollBy({ left: 160, behavior: reduceNavMotion ? 'auto' : 'smooth' })}
-                className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
+                className="relative shrink-0 z-10 w-11 h-11 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Right"
               >
                 <ChevronRight size={14} className="stroke-[2.5px]" />
               </button>
             </div>
 
-            <div className="flex items-center gap-1 md:gap-4 shrink-0">
+            <div className="flex items-center gap-0 sm:gap-1 md:gap-2 shrink-0">
               <ConnectivityMonitor
                 supabase={supabase}
                 onOpenDiagnostics={() => setIsDiagnosticOpen(true)}
               />
               {currentShop && (
-                <button
-                  onClick={async () => {
+                <MerchantHeaderAvailability available={currentShop.is_active} orderingEnabled={pickupOrderingEnabled()} holidayMode={localStorage.getItem(`localeats_holiday_mode_${currentShop.id}`) === "true"}
+                  onToggle={async () => {
                     if (!currentShop) return;
                     const newStatus = !currentShop.is_active;
 
@@ -2242,29 +2243,7 @@ function App() {
                       toast.error(typeof error === "string" ? error : "Failed to update shop status");
                     }
                   }}
-                  className={cn(
-                    "hidden sm:flex items-center gap-2 px-3 py-1.5 md:px-4 md:py-2 rounded-full text-xs font-bold transition-all border",
-                    currentShop.is_active
-? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:border-emerald-800"
-                      : "bg-error/10 text-error border-error/20 hover:bg-error/20 shadow-lg shadow-error/10",
-                    localStorage.getItem(`localeats_holiday_mode_${currentShop.id}`) === "true" && "animate-pulse ring-2 ring-error/50 ring-offset-2 ring-offset-surface"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "w-2 h-2 rounded-full",
-                      currentShop.is_active
-? "bg-emerald-500 animate-pulse"
-                        : "bg-error",
-                    )}
-                  />
-                  <span className="hidden xs:inline">
-                    {currentShop.is_active ? "Open" : "Closed"}
-                  </span>
-                  <span className="hidden sm:inline ml-1 opacity-70">
-                    {currentShop.is_active ? pickupOrderingEnabled() ? "• Shop available · Pickup pilot" : "• Shop available · Pickup checkout disabled" : "• Shop unavailable"}
-                  </span>
-                </button>
+                />
               )}
 
               {canOfferPwaInstall && isPwaInstallAvailable && !isPwaInstalled && (
@@ -2286,7 +2265,7 @@ function App() {
                   if (!soundAlerts) playNotificationSound();
                 }}
                 className={cn(
-                  "p-2 transition-colors relative group",
+                  "min-h-11 min-w-11 inline-flex items-center justify-center p-2 transition-colors relative group",
                   soundAlerts ? "text-primary" : "text-on-surface-variant/40",
                 )}
                 title={
@@ -2302,7 +2281,7 @@ function App() {
 
               <button
                 onClick={() => setDarkMode(!darkMode)}
-                className="p-2 text-on-surface-variant hover:text-primary transition-colors"
+                className="min-h-11 min-w-11 inline-flex items-center justify-center p-2 text-on-surface-variant hover:text-primary transition-colors"
                 title={
                   darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"
                 }
@@ -2313,7 +2292,7 @@ function App() {
                   <Moon size={18} className="md:w-5 md:h-5" />
                 )}
               </button>
-              <button onClick={() => setActiveTab("settings")} className="w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center overflow-hidden border-2 border-primary/10 shadow-sm cursor-pointer hover:border-primary/30 transition-all focus:outline-none focus:ring-2 focus:ring-primary/50" title="Profile Settings">
+              <button onClick={() => {setSettingsCategory("account");setActiveTab("settings");}} className="w-11 h-11 rounded-full flex items-center justify-center overflow-hidden border-2 border-primary/10 shadow-sm cursor-pointer hover:border-primary/30 transition-all focus:outline-none focus:ring-2 focus:ring-primary/50" title="My Account">
                 {user?.user_metadata?.avatar_url ? (
                   <img
                     alt="Profile"
@@ -2342,14 +2321,15 @@ function App() {
         </header>
       )}
 
-      {currentShop && !currentShop.is_active && !kitchenMode && (
-        <div className="fixed top-16 left-0 w-full bg-error/95 backdrop-blur-md text-white py-2 px-4 z-40 flex flex-wrap items-center justify-center gap-3 shadow-md border-b border-error shadow-error/20">
-           <div className="flex items-center gap-2 font-black uppercase tracking-widest text-[10px] md:text-xs">
-             <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-white animate-pulse" />
-             Store Offline - Not Receiving Orders
-           </div>
-           <button
-             onClick={async () => {
+      <main
+        className={cn(
+          "px-4 md:px-6 max-w-7xl mx-auto",
+          kitchenMode ? "pt-4 pb-6" : "pt-[72px] md:pt-20 pb-28 md:pb-10",
+        )}
+      >
+        {currentShop && !currentShop.is_active && !kitchenMode && (
+          <MerchantAvailabilityNotice
+             onOpen={async () => {
                 const newStatus = true;
 
                 const { success, error, freshShop } = await syncShopAvailability({
@@ -2357,7 +2337,7 @@ function App() {
                   isOpen: newStatus,
                 });
                 if (success) {
-                  toast.success("Shop is now Open and accepting customer orders!");
+                  toast.success(pickupOrderingEnabled() ? "Shop is now open." : "Shop is open. Pickup ordering remains disabled.");
                   // Force a re-fetch of the current state immediately after success
                   try {
                     const verifiedShop = freshShop;
@@ -2373,19 +2353,8 @@ function App() {
                   toast.error(typeof error === "string" ? error : "Failed to go online");
                 }
              }}
-             className="px-4 py-1 bg-white text-error rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-zinc-100 transition-colors ml-2 shadow-xs cursor-pointer active:scale-95 border border-white"
-           >
-             Go Online Now
-           </button>
-        </div>
-      )}
-
-      <main
-        className={cn(
-          "px-4 md:px-6 max-w-7xl mx-auto",
-          kitchenMode ? "pt-6 pb-6" : (currentShop && !currentShop.is_active) ? "pt-28 md:pt-32 pb-32" : "pt-20 md:pt-24 pb-32",
+          />
         )}
-      >
         <div className="w-full">
             <React.Suspense fallback={<DashboardSkeleton />}>
               {activeTab === "dashboard" && (
@@ -3906,25 +3875,12 @@ function App() {
               </div>
             )}
           </div>
+        <footer aria-label="Support and privacy" className="mt-4 flex flex-wrap items-center justify-center gap-x-4 border-t border-outline-variant/15 pt-2 text-xs font-semibold text-on-surface-variant">
+          <button type="button" className="min-h-11 px-2 inline-flex items-center gap-1.5" onClick={() => setShowHelp(true)}><HelpCircle size={16}/> Help & Tips</button>
+          <button type="button" className="min-h-11 px-2 inline-flex items-center gap-1.5" onClick={() => setShowLegal(true)}>Legal & Privacy (POPIA)</button>
+          <button type="button" className="min-h-11 px-2 inline-flex items-center gap-1.5" onClick={() => setIsDiagnosticOpen(true)}><Activity size={16}/> Diagnostics</button>
+        </footer>
       </main>
-
-      {/* Floating Help Button */}
-      <button
-        onClick={() => setShowHelp(true)}
-        className={cn(
-          "fixed z-[60] w-14 h-14 bg-primary text-on-primary rounded-full shadow-2xl shadow-primary/40 flex items-center justify-center hover:scale-110 active:scale-95 transition-all group",
-          kitchenMode ? "bottom-8 right-6" : "bottom-24 md:bottom-8 right-6"
-        )}
-        title="Help & Tips"
-      >
-        <HelpCircle
-          size={28}
-          className="group-hover:rotate-12 transition-transform"
-        />
-        <span className="absolute right-full mr-4 px-3 py-1.5 bg-surface-container-highest text-on-surface text-xs font-bold rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-xl border border-outline-variant/10">
-          Need help?
-        </span>
-      </button>
 
       {/* Help Modal */}
       <AnimatePresence>
@@ -4138,7 +4094,7 @@ function App() {
               onDragEnd={(_event, info) => {
                 if (info.offset.y > 100 || info.velocity.y > 500) setIsMobileMoreOpen(false);
               }}
-              className="relative w-full bg-surface-container-lowest rounded-t-[32px] border-t border-outline-variant/10 p-6 pb-12 shadow-2xl max-h-[75vh] overflow-y-auto pointer-events-auto text-on-surface"
+              className="relative w-full bg-surface-container-lowest rounded-t-[28px] border-t border-outline-variant/10 p-6 pb-12 shadow-2xl max-h-[75vh] overflow-y-auto pointer-events-auto text-on-surface"
             >
               {/* Handle bar for native feeling */}
               <div
@@ -4198,9 +4154,14 @@ function App() {
                 })}
               </div>
 
+              <div className="mt-3 flex flex-wrap gap-x-3 border-t border-outline-variant/15 pt-2 text-xs font-semibold">
+                <button type="button" className="min-h-11 px-2" onClick={() => {setIsMobileMoreOpen(false);setShowHelp(true);}}>Help & Tips</button>
+                <button type="button" className="min-h-11 px-2" onClick={() => {setIsMobileMoreOpen(false);setShowLegal(true);}}>Legal & Privacy (POPIA)</button>
+                <button type="button" className="min-h-11 px-2" onClick={() => {setIsMobileMoreOpen(false);setIsDiagnosticOpen(true);}}>Diagnostics</button>
+              </div>
               <button
                 onClick={() => setIsMobileMoreOpen(false)}
-                className="w-full mt-6 py-4 bg-surface-container-high text-on-surface font-black rounded-2xl text-xs uppercase tracking-widest hover:bg-surface-container-highest transition-colors min-h-[44px]"
+                className="w-full mt-3 py-4 bg-surface-container-high text-on-surface font-black rounded-2xl text-xs uppercase tracking-widest hover:bg-surface-container-highest transition-colors min-h-[44px]"
               >
                 Close Panel
               </button>
@@ -4268,31 +4229,7 @@ function App() {
         )}
       </AnimatePresence>
       
-      {/* Legal & Privacy POPIA Trigger */}
-      <div className="fixed bottom-2 left-2 z-[9900]">
-        <button 
-          onClick={() => setShowLegal(true)}
-          className="text-[9px] text-zinc-500 hover:text-zinc-300 font-medium tracking-wide transition-colors bg-zinc-950/40 px-2.5 py-1 rounded-md backdrop-blur-md cursor-pointer border border-zinc-800/30"
-        >
-          Legal & Privacy (POPIA)
-        </button>
-      </div>
       <LegalDocsModal isOpen={showLegal} onClose={() => setShowLegal(false)} />
-
-      {/* Network & System Diagnostics Trigger Button */}
-      <button
-        onClick={() => setIsDiagnosticOpen(true)}
-        className={cn(
-          "fixed z-[55] right-6 p-3 bg-surface-container-high border border-outline-variant/20 text-on-surface rounded-full shadow-lg hover:shadow-xl hover:bg-surface-container-highest transition-all duration-200 cursor-pointer flex items-center gap-2 group active:scale-95",
-          kitchenMode ? "bottom-8" : "bottom-24 md:bottom-8"
-        )}
-        title="Open Network & System Diagnostics"
-      >
-        <div className="p-1.5 rounded-full bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white transition-colors">
-          <Activity size={16} />
-        </div>
-        <span className="text-xs font-bold pr-1 hidden sm:inline">Diagnostics</span>
-      </button>
 
       <DiagnosticUtilityModal
         isOpen={isDiagnosticOpen}

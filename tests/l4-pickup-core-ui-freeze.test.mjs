@@ -7,20 +7,21 @@ import { readFileSync } from 'node:fs';
 // after reviewing Cloudflare preview ec9e50fd (no real orders or payments).
 // Owner requested A Original and B Compact Orders views on 2026-12-23.
 // Cloudflare d7cf0104 verified both layouts, shared synthetic status, and mobile choice.
-// Only four deliberately changed presentation files receive exact new fingerprints;
-// all unchanged layout fingerprints and order-authority checks remain.
+// Owner approved the combined spacing, proportional shapes, compact pills, contextual
+// notices and navigation preview on 2026-12-23. Eight reviewed presentation files
+// receive exact new fingerprints; all unaffected fingerprints and assertions remain.
 // Protects source className sequences, not a substitute for pixel-level device acceptance.
 const freeze={
- 'src/App.tsx': [537,'41aa33c3'],
- 'src/components/ShopProfile.tsx': [114,'34bb018d'],
+ 'src/App.tsx': [530,'dc4eef67'],
+ 'src/components/ShopProfile.tsx': [115,'d6fd82f4'],
  'src/components/OnboardingTour.tsx': [23,'1049ddad'],
- 'src/components/MenuManagement.tsx': [117,'6d73211f'],
+ 'src/components/MenuManagement.tsx': [120,'9637542e'],
  'src/components/Marketing.tsx': [246,'f861fbf'],
- 'src/components/OrdersFocusedWorkspace.tsx': [65,'c2dd9ee7'],
- 'src/components/OrdersStyleBoard.tsx': [37,'6d104453'],
- 'src/components/MerchantMobileNavigation.tsx': [16,'d4b4f33d'],
- 'src/components/OrdersManagement.tsx': [649,'7dddde52'],
- 'src/components/DashboardOverview.tsx': [257,'9df9e86d'],
+ 'src/components/OrdersFocusedWorkspace.tsx': [66,'a53abf45'],
+ 'src/components/OrdersStyleBoard.tsx': [38,'2f1af71f'],
+ 'src/components/MerchantMobileNavigation.tsx': [16,'7d07c90f'],
+ 'src/components/OrdersManagement.tsx': [653,'66f4162d'],
+ 'src/components/DashboardOverview.tsx': [257,'ae0ec612'],
  'src/components/OrderArrival.tsx': [4,'36a23be7'],
 };
 function fingerprint(source,path){
