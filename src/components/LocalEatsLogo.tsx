@@ -17,7 +17,7 @@ export const LocalEatsLogo: React.FC<LocalEatsLogoProps> = ({
         Applies the 3D frosted glass effect natively in the browser 
       */}
       <div 
-        className="absolute inset-0 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl shadow-[0_8px_32px_0_rgba(255,84,0,0.15)]"
+        className="absolute inset-0 bg-white/10 dark:bg-white/5 backdrop-blur-md border border-white/20 dark:border-white/10 rounded-xl shadow-[0_8px_32px_0_rgba(255,84,0,0.15)]"
         style={{ zIndex: 0 }}
       />
       
@@ -74,7 +74,7 @@ export const LocalEatsLogo: React.FC<LocalEatsLogoProps> = ({
           fontWeight="800"
           fontSize="28"
           letterSpacing="-0.5"
-          fill="#000000"
+          fill="#000000" className="fill-black dark:fill-white"
         >
           Local<tspan fill="url(#brandGradient)">Eats</tspan>
         </text>

@@ -101,12 +101,12 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
       if(sort==="oldest")return dateValue(a)-dateValue(b);
       if(sort==="newest")return dateValue(b)-dateValue(a);
       const pa=priority[entryStatus(a)]??9,pb=priority[entryStatus(b)]??9;
-      return pa-pb||dateValue(b)-dateValue(a);
+      return pa-pb||dateValue(a)-dateValue(b);
     });
   },[realOrders,activeFake,viewMode,stage,search,sort]);
   // Actual pagination belongs to OrdersStyleBoard; duplicate page calculations were dead.
 
-  const enterView=(mode:ViewMode)=>{setStage("all");onViewModeChange(mode);};
+  const enterView=(mode:ViewMode)=>{setStage("all");onViewModeChange(mode);setSort(mode==="active"?"priority":"newest");};
   const testArrival=()=>{setStage("all");onViewModeChange("active");onSimulate();};
   const testBatch=()=>{setStage("all");onViewModeChange("active");onSimulateBatch();};
   const realActive=realOrders.length;
@@ -158,7 +158,7 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5 items-center text-[11px]">
-            <span className="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-bold">{realActive} real</span>
+            {viewMode==="history"&&<span className="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-bold">{realActive} archived</span>}
             {fakeActive>0&&<span className="px-2.5 py-1 rounded-full border border-amber-300 bg-amber-100 text-amber-900 font-bold">{fakeActive} test</span>}
             <details className="relative group">
               <summary className={`list-none cursor-pointer min-h-9 inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/20 px-2.5 text-xs font-bold text-on-surface select-none ${commonFocus}`}>
@@ -175,7 +175,7 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
                 <label className="flex items-center justify-between gap-3 text-xs font-semibold p-2"><span>Kitchen mode</span>
                   <input type="checkbox" checked={kitchenMode} onChange={e=>setKitchenMode(e.target.checked)} className="accent-primary w-4 h-4"/>
                 </label>
-                <label className="block text-xs font-semibold px-2">Active order limit: {maxConcurrentOrders}
+                <label className="block text-xs font-semibold px-2">Legacy order limit (not pickup): {maxConcurrentOrders}
                   <input type="range" min="1" max="50" value={maxConcurrentOrders} onChange={e=>setMaxConcurrentOrders(Number(e.target.value))} className="w-full accent-primary mt-2"/>
                 </label>
 
@@ -203,7 +203,7 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-headline text-base sm:text-lg font-bold text-on-surface">{viewMode==="active"?"Kitchen queue":"Order history"}</h2>
-            <p className="text-[11px] text-on-surface-variant">{viewMode==="active"?"New orders first, ready orders next":isTestPreview?"Completed and cancelled orders, including labelled simulations":"Completed and cancelled orders"}</p>
+            <p className="text-[11px] text-on-surface-variant">{viewMode==="active"?"Oldest new orders first":isTestPreview?"Completed and cancelled orders, including labelled simulations":"Completed and cancelled orders"}</p>
           </div>
           <button type="button" onClick={()=>setShowSearch(!showSearch)}
             aria-pressed={showSearch} aria-label={showSearch?"Close order search":"Search orders"}

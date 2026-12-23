@@ -13,7 +13,7 @@ import React, {
 } from "react";
 import L from "leaflet";
 import type { LucideIcon } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toast, Toaster } from "sonner";
@@ -60,7 +60,6 @@ import {
   Circle,
   Loader2,
   ArrowRight,
-  MoreHorizontal,
   Heart,
   QrCode,
   Download
@@ -122,6 +121,7 @@ import { SignIn } from "./components/SignIn";
 import { SignUp } from "./components/SignUp";
 import { VerificationPending } from "./components/VerificationPending";
 import { EditProfile, ProfileData } from "./components/EditProfile";
+import {MerchantMobileNavigation} from "./components/MerchantMobileNavigation";
 import { NotificationCenterSidePanel } from "./components/NotificationCenterSidePanel";
 import {
   syncShopAvailability,
@@ -226,6 +226,7 @@ function App() {
   });
 
   const { activeTab, setActiveTab } = useAppNavigation("dashboard");
+  const reduceNavMotion=useReducedMotion();
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showLegal, setShowLegal] = useState(false);
@@ -2140,7 +2141,7 @@ function App() {
               {/* Left Arrow Button */}
               <button
                 type="button"
-                onClick={() => topNavScrollRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
+                onClick={() => topNavScrollRef.current?.scrollBy({ left: -160, behavior: reduceNavMotion ? 'auto' : 'smooth' })}
                 className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Left"
               >
@@ -2159,20 +2160,19 @@ function App() {
                       onClick={() => setActiveTab(item.id)}
                       aria-label={item.label}
                       aria-current={isActive ? "page" : undefined}
-                      whileHover={{ scale: 1.03 }}
-                      whileTap={{ scale: 0.97 }}
+                      whileTap={reduceNavMotion?undefined:{scale:0.98}}
                       className={cn(
-                        "px-4 py-2.5 rounded-2xl transition-all font-bold text-xs flex items-center gap-2 relative shrink-0 overflow-hidden cursor-pointer",
+                        "le-merchant-desktop-tab min-h-[44px] px-4 py-2.5 rounded-full font-semibold text-[13px] flex items-center gap-2 relative isolate shrink-0 overflow-hidden cursor-pointer",
                         isActive
-                          ? "text-primary font-black shadow-xs"
-                          : "text-on-surface/60 hover:text-on-surface hover:bg-surface-container-low/50 dark:hover:bg-surface-container-high/50",
+                          ? "text-[#9a3412] dark:text-orange-200 font-bold"
+                          : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/50 dark:hover:bg-surface-container-high/50",
                       )}
                     >
                       {isActive && (
                         <motion.div
                           layoutId="activeTabBackgroundMain"
-                          className="absolute inset-0 bg-primary/10 dark:bg-primary/20 rounded-2xl -z-10"
-                          transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                          className="absolute inset-0 bg-primary/10 dark:bg-primary/20 rounded-full -z-10"
+                          transition={reduceNavMotion?{duration:0}:{duration:0.18,ease:"easeOut"}}
                         />
                       )}
                       <span key={`desktop-${item.id}-${navAttention[item.id as keyof typeof navAttention]??0}`}
@@ -2181,7 +2181,7 @@ function App() {
                       </span>
                       {item.label}
                       {item.badge && (
-                        <span className="relative flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] text-white animate-pulse shrink-0 ml-0.5 font-bold">
+                        <span className="relative flex h-4 w-4 items-center justify-center rounded-full bg-[#c2410c] text-[10px] text-white shrink-0 ml-0.5 font-bold">
                           {item.badge}
                         </span>
                       )}
@@ -2193,7 +2193,7 @@ function App() {
               {/* Right Arrow Button */}
               <button
                 type="button"
-                onClick={() => topNavScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
+                onClick={() => topNavScrollRef.current?.scrollBy({ left: 160, behavior: reduceNavMotion ? 'auto' : 'smooth' })}
                 className="relative shrink-0 z-10 w-8 h-8 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-primary dark:hover:text-primary hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all cursor-pointer opacity-30 group-hover:opacity-100 active:scale-90"
                 title="Scroll Tabs Right"
               >
@@ -2527,7 +2527,7 @@ function App() {
 
                 <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start px-4 md:px-0">
                   {/* Sidebar */}
-                  <nav aria-label="Merchant settings sections" className="w-full md:w-60 shrink-0 flex md:flex-col gap-2 overflow-x-auto pb-4 md:pb-0 hide-scrollbar border-b md:border-b-0 border-outline-variant/10 md:pr-4">
+                  <nav aria-label="Merchant settings sections" className="w-full md:w-64 shrink-0 flex md:flex-col gap-2 overflow-x-auto pb-4 md:pb-0 hide-scrollbar border-b md:border-b-0 border-outline-variant/10 md:pr-4">
                      {[
                        { id: "storefront", label: "My Shop", icon: Store, iconTone: "bg-primary/10 text-primary" },
                        { id: "operations", label: "Opening Hours", icon: CalendarClock, iconTone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
@@ -2542,7 +2542,7 @@ function App() {
                          aria-current={selected ? "page" : undefined}
                          onClick={() => setSettingsCategory(category.id)}
                          className={cn(
-                           "group flex items-center gap-3 min-h-14 px-3 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                           "group flex items-center gap-3 min-h-14 px-3 py-2.5 rounded-xl text-sm font-bold shrink-0 whitespace-nowrap md:whitespace-normal text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                            selected
                              ? "bg-primary text-on-primary shadow-sm"
                              : "text-on-surface-variant hover:bg-surface-container-high"
@@ -2554,14 +2554,14 @@ function App() {
                          )}>
                            <category.icon size={21} strokeWidth={2.2} aria-hidden="true"/>
                          </span>
-                         <span className={cn("flex-1", selected ? "text-on-primary" : "text-on-surface")}>{category.label}</span>
+                         <span className={cn("flex-1 min-w-0 break-words", selected ? "text-on-primary" : "text-on-surface")}>{category.label}</span>
                        </button>
                        );
                      })}
                   </nav>
 
                   {/* Settings Content Panels */}
-                  <div className="flex-1 w-full space-y-4 max-w-3xl pb-16">
+                  <div className="flex-1 min-w-0 w-full space-y-4 max-w-3xl pb-16">
                     {settingsCategory === "diagnostics" && (
                       <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <h3 className="font-headline font-bold text-lg mb-2">Firestore Diagnostics</h3>
@@ -3598,8 +3598,8 @@ function App() {
                       <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <h3 className="font-headline font-bold text-lg text-on-surface">Notifications & Appearance</h3>
                   <div className="w-full flex flex-col p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10">
-                    <div className="flex items-center justify-between w-full">
-                      <div className="flex items-center gap-4">
+                    <div className="flex items-center justify-between gap-3 w-full">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                           <Volume2 size={21} strokeWidth={2.2} aria-hidden="true"/>
                         </div>
@@ -3607,12 +3607,16 @@ function App() {
                           <p className="font-bold text-on-surface">
                             Sound Alerts
                           </p>
-                          <p className="text-xs text-on-surface-variant">
+                          <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
                             Play a sound when new orders arrive.
                           </p>
                         </div>
                       </div>
                       <button
+                        type="button"
+                        role="switch"
+                        aria-label="Sound alerts"
+                        aria-checked={soundAlerts}
                         onClick={() => {
                           const nextState = !soundAlerts;
                           setSoundAlerts(nextState);
@@ -3621,7 +3625,7 @@ function App() {
                           }
                         }}
                         className={cn(
-                          "w-12 h-6 rounded-full transition-all relative",
+                          "w-12 h-6 shrink-0 rounded-full transition-all relative",
                           soundAlerts ? "bg-primary" : "bg-outline-variant",
                         )}
                       >
@@ -3639,14 +3643,14 @@ function App() {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
-                        className="mt-4 pt-4 border-t border-outline-variant/10 space-y-4 overflow-hidden"
+                        className="mt-4 pt-4 border-t border-outline-variant/10 space-y-4 min-w-0"
                       >
                         {/* Tone style selection */}
                         <div className="space-y-2">
-                          <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant/70">
+                          <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                             Selected Alert Melody
                           </label>
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
                             {[
                               { id: "calm" as const, label: "Calm Chime", desc: "Warm glass chords" },
                               { id: "friendly" as const, label: "Cozy Bubble", desc: "Cozy organic pop" },
@@ -3656,6 +3660,8 @@ function App() {
                               return (
                                 <button
                                   key={theme.id}
+                                  type="button"
+                                  aria-pressed={isSelected}
                                   onClick={() => {
                                     setSoundStyle(theme.id);
                                     playNotificationSound(false, theme.id);
@@ -3674,7 +3680,7 @@ function App() {
                                     )}>
                                       {theme.label}
                                     </p>
-                                    <p className="text-[10px] text-on-surface-variant/80 mt-1 line-clamp-1">
+                                    <p className="text-xs font-medium text-on-surface-variant mt-1">
                                       {theme.desc}
                                     </p>
                                   </div>
@@ -3690,7 +3696,7 @@ function App() {
                         {/* Volume Slider */}
                         <div className="space-y-2">
                           <div className="flex justify-between items-center">
-                            <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant/70">
+                            <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                               Alert Volume
                             </label>
                             <span className="text-xs font-bold text-primary font-mono">{soundVolume}%</span>
@@ -3699,6 +3705,7 @@ function App() {
                             <Volume1 size={16} className="text-on-surface-variant" />
                             <input
                               type="range"
+                              aria-label="Alert volume"
                               min="0"
                               max="100"
                               value={soundVolume}
@@ -3712,7 +3719,7 @@ function App() {
                               onTouchEnd={() => {
                                 playNotificationSound(false);
                               }}
-                              className="flex-1 accent-primary h-1.5 rounded-lg appearance-none bg-outline-variant/40 cursor-pointer"
+                              className="flex-1 min-w-0 accent-primary h-1.5 rounded-lg appearance-none bg-outline-variant/40 cursor-pointer"
                             />
                             <Volume2 size={16} className="text-on-surface-variant" />
                           </div>
@@ -3721,8 +3728,8 @@ function App() {
                     )}
                   </div>
 
-                  <div className="w-full flex items-center justify-between p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10">
-                    <div className="flex items-center gap-4">
+                  <div className="w-full flex items-center justify-between gap-3 p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300">
                         <BellRing size={21} strokeWidth={2.2} aria-hidden="true"/>
                       </div>
@@ -3730,8 +3737,8 @@ function App() {
                         <p className="font-bold text-on-surface">
                           Push Notifications
                         </p>
-                        <p className="text-xs text-on-surface-variant">
-                          {pushBusy ? "Updating verified device registration…" : pushEnabled ? "Registered with LocalEats. Push delivery is best effort; Orders also refresh while open." : "Push is off or unverified. Orders refresh every 15 seconds while open."}
+                        <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
+                          {pushBusy ? "Updating verified device registration…" : pushEnabled ? "Registered with LocalEats. Push delivery is best effort; Orders also refresh while open." : typeof Notification === "undefined" ? "This browser does not support push notifications. Keep Orders open to receive updates." : Notification.permission === "denied" ? "Allow notifications in your browser and device settings, then turn push on again. Orders still refresh while open." : "Turn on push to register this device, then use Send test notification to check delivery. Orders still refresh while open."}
                         </p>
                       </div>
                     </div>
@@ -3750,7 +3757,7 @@ function App() {
                         }
                       }}
                       className={cn(
-                        "w-12 h-6 rounded-full transition-all relative disabled:opacity-50 disabled:cursor-wait",
+                        "w-12 h-6 shrink-0 rounded-full transition-all relative disabled:opacity-50 disabled:cursor-wait",
                         pushEnabled ? "bg-primary" : "bg-outline-variant",
                       )}
                     >
@@ -3765,7 +3772,7 @@ function App() {
 
                   {pushEnabled && (
                     <div className="flex flex-wrap items-center justify-between gap-3 px-5 -mt-2">
-                      <p className="text-xs text-on-surface-variant">
+                      <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
                         Test this device only. No customer order or payment is created.
                       </p>
                       <div className="relative z-10 flex flex-col items-end gap-2">
@@ -3775,34 +3782,38 @@ function App() {
                           aria-label="Send a push notification test to this merchant device">
                           {pushTestState==="countdown"?"Sending in 7 seconds…":pushTestState==="sending"?"Contacting Firebase…":"Send test notification"}
                         </button>
-                        {pushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs text-on-surface-variant">{pushTestStatus}</p>}
+                        {pushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs font-medium leading-relaxed text-on-surface-variant">{pushTestStatus}</p>}
                         <button type="button" disabled={localPushTestBusy || pushBusy}
                           onClick={()=>{void testWindowsNotificationLocally();}}
                           className="min-h-10 cursor-pointer rounded-xl border border-outline-variant/40 bg-surface-container-high px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
                           aria-label="Test Windows notifications locally without Firebase">
                           {localPushTestBusy?"Checking Windows alerts…":"Test Windows alert (browser only)"}
                         </button>
-                        {localPushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs text-on-surface-variant">{localPushTestStatus}</p>}
+                        {localPushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs font-medium leading-relaxed text-on-surface-variant">{localPushTestStatus}</p>}
                       </div>
                     </div>
                   )}
 
-                  <div className="w-full flex items-center justify-between p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10">
-                    <div className="flex items-center gap-4">
+                  <div className="w-full flex items-center justify-between gap-3 p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-on-surface">
                         {darkMode ? <Moon size={21} strokeWidth={2.2} aria-hidden="true"/> : <Sun size={21} strokeWidth={2.2} aria-hidden="true"/>}
                       </div>
                       <div className="text-left">
                         <p className="font-bold text-on-surface">Dark Mode</p>
-                        <p className="text-xs text-on-surface-variant">
+                        <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
                           Toggle between light and dark themes.
                         </p>
                       </div>
                     </div>
                     <button
+                      type="button"
+                      role="switch"
+                      aria-label="Dark mode"
+                      aria-checked={darkMode}
                       onClick={() => setDarkMode(!darkMode)}
                       className={cn(
-                        "w-12 h-6 rounded-full transition-all relative",
+                        "w-12 h-6 shrink-0 rounded-full transition-all relative",
                         darkMode ? "bg-primary" : "bg-outline-variant",
                       )}
                     >
@@ -4091,113 +4102,8 @@ function App() {
           )}
         </AnimatePresence>
 
-      {/* BottomNavBar */}
-      {!kitchenMode && (
-        <nav className="md:hidden fixed bottom-0 left-0 w-full z-[100] bg-white/80 dark:bg-surface-container-lowest/80 backdrop-blur-2xl rounded-t-3xl border-t border-outline-variant/10 shadow-[0_-10px_30px_rgba(0,0,0,0.08)]">
-          <div className="flex items-center justify-between gap-1 px-3 pb-8 pt-4 overflow-x-auto scrollbar-hide">
-            {(() => {
-              const primaryMobileTabIds = ["dashboard", "orders", "menu", "riders"];
-              const primaryMobileNavItems = navItems.filter((item) => primaryMobileTabIds.includes(item.id));
-              const secondaryMobileNavItems = navItems.filter((item) => !primaryMobileTabIds.includes(item.id));
-              const isMoreActive = !primaryMobileTabIds.includes(activeTab);
-
-              return (
-                <>
-                  {primaryMobileNavItems.map((item) => {
-                    const isActive = activeTab === item.id;
-                    return (
-                      <motion.button
-                        key={item.id}
-                        onClick={() => setActiveTab(item.id)}
-                    aria-label={item.label}
-                    aria-current={isActive ? "page" : undefined}
-                        whileTap={{ scale: 0.95 }}
-                        className={cn(
-                          "flex flex-col items-center justify-center min-w-[64px] shrink-0 py-2 rounded-2xl relative group transition-colors duration-300",
-                          isActive
-                            ? "text-white"
-                            : "text-on-surface-variant/60 hover:text-primary",
-                        )}
-                      >
-                        {isActive && (
-                          <motion.div
-                            layoutId="mobileActiveTabBackground"
-                            className="absolute inset-x-1 inset-y-0.5 bg-primary rounded-2xl shadow-lg shadow-primary/25 -z-10"
-                            transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                          />
-                        )}
-                        <div className={cn(
-                          "relative",
-                          isActive ? "scale-110" : "group-active:scale-95 transition-transform"
-                        )}>
-                          <span key={`mobile-${item.id}-${navAttention[item.id as keyof typeof navAttention]??0}`}
-                            className={cn("inline-flex",navAttention[item.id as keyof typeof navAttention]&&"localeats-nav-notice-wiggle")}>
-                            <item.icon size={20} className={cn(isActive ? "stroke-[2.5px]" : "stroke-[1.5px]")} />
-                          </span>
-                          {item.badge && (
-                            <span className={cn(
-                              "absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-black border-2 border-white dark:border-zinc-950",
-                              isActive ? "bg-white text-primary" : "bg-primary text-white"
-                            )}>
-                              {item.badge}
-                            </span>
-                          )}
-                        </div>
-                        <span className={cn(
-                          "text-[8px] uppercase tracking-widest font-black mt-1.5",
-                          isActive ? "text-white" : "text-inherit"
-                        )}>
-                          {item.label === "Dashboard" ? "Home" : item.label}
-                        </span>
-                      </motion.button>
-                    );
-                  })}
-
-                  {/* More Button */}
-                  <motion.button
-                    onClick={() => setIsMobileMoreOpen(true)}
-                    whileTap={{ scale: 0.95 }}
-                    className={cn(
-                      "flex flex-col items-center justify-center min-w-[64px] shrink-0 py-2 rounded-2xl relative group transition-colors duration-300",
-                      isMoreActive
-                        ? "text-white"
-                        : "text-on-surface-variant/60 hover:text-primary",
-                    )}
-                  >
-                    {isMoreActive && (
-                      <motion.div
-                        layoutId="mobileActiveTabBackground"
-                        className="absolute inset-x-1 inset-y-0.5 bg-primary rounded-2xl shadow-lg shadow-primary/25 -z-10"
-                        transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                      />
-                    )}
-                    <div className="relative">
-                      <span key={`mobile-more-${secondaryMobileNavItems.map(item=>navAttention[item.id as keyof typeof navAttention]??0).join("-")}`}
-                        className={cn("inline-flex",secondaryMobileNavItems.some(item=>navAttention[item.id as keyof typeof navAttention])&&"localeats-nav-notice-wiggle")}>
-                        <MoreHorizontal size={20} className={cn(isMoreActive ? "stroke-[2.5px]" : "stroke-[1.5px]")}/>
-                      </span>
-                      {secondaryMobileNavItems.some(item => item.badge) && (
-                        <span className={cn(
-                          "absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-black border-2 border-white animate-pulse",
-                          isMoreActive ? "bg-white text-primary" : "bg-primary text-white"
-                        )}>
-                          {secondaryMobileNavItems.reduce((acc, curr) => acc + (typeof curr.badge === 'number' ? curr.badge : curr.badge ? 1 : 0), 0)}
-                        </span>
-                      )}
-                    </div>
-                    <span className={cn(
-                      "text-[8px] uppercase tracking-widest font-black mt-1.5",
-                      isMoreActive ? "text-white" : "text-inherit"
-                    )}>
-                      More
-                    </span>
-                  </motion.button>
-                </>
-              );
-            })()}
-          </div>
-        </nav>
-      )}
+      {/* BottomNavBar: shared compact presentation; merchant route handling remains here. */}
+      {!kitchenMode&&<MerchantMobileNavigation navItems={navItems} activeTab={activeTab} setActiveTab={setActiveTab} navAttention={navAttention} isMobileMoreOpen={isMobileMoreOpen} onMore={()=>setIsMobileMoreOpen(true)}/>}
 
       {/* More Features Bottom Drawer on Mobile */}
       <AnimatePresence>
