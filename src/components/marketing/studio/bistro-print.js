@@ -42,8 +42,8 @@ export async function makeBistroPdf(doc,{shop,rows,design,qr,photo,url}){
   doc.setDrawColor('#D3C7BC');doc.setLineWidth(.3);doc.line(m,footerY,w-m,footerY);
   const fw=design.qr?usable-34:usable;let fy=footerY+6;font(11,true);doc.text('In partnership with LocalEats',m,fy);fy+=5;
   font(10.5,true);const cta=doc.splitTextToSize(design.qr?'Scan or visit the link for this shop’s menu.':'Visit this shop’s online menu.',fw);doc.text(cta,m,fy);fy+=cta.length*4.5;
-  font(10,false,muted);const role=doc.splitTextToSize('Find local food. Order ahead. Pick up. Pickup · Pay at the shop (where available).',fw);doc.text(role,m,fy);fy+=role.length*4.2;
-  font(9,true);const links=doc.splitTextToSize(url.replace(/^https?:\/\//,''),fw);doc.text(links,m,fy);doc.link(m,fy-3,fw,links.length*3.7+1,{url});
+  font(11,true);doc.text('www.localeatssa.co.za',m,fy);doc.link(m,fy-3,Math.min(fw,60),5,{url});fy+=5;
+  font(10,false,muted);const role=doc.splitTextToSize('Find local food. Order ahead. Pick up. Pickup · Pay at the shop (where available).',fw);doc.text(role,m,fy);
   if(design.qr){doc.addImage(qr,'PNG',w-m-28,footerY+4,28,28,undefined,'FAST');doc.link(w-m-28,footerY+4,28,28,{url});}
  }
  return doc;

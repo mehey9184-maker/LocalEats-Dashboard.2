@@ -163,3 +163,5 @@
 .le-menu-mini.bistro{background:#fffaf0;border:1px solid #a46146}.le-menu-mini.bistro .mini-line{border-bottom:1px dotted #967567;background:transparent}
 @media(max-width:900px){.le-menu-paper.le-menu-bistro{padding:17px;gap:12px}.le-menu-bistro::before{inset:7px}.le-bistro-two{columns:1}.le-bistro-header h2{font-size:25px}.le-bistro-price-row strong,.le-bistro-price-row b{font-size:12px}.le-bistro-list h3{font-size:13px}}
 .le-bistro-header h3,.le-bistro-list h3{color:var(--bistro-ink,#27231f)}
+
+.le-menu-website{display:block;color:#39241a;font-size:12px;font-weight:850;line-height:1.35;overflow-wrap:anywhere;margin-top:4px;text-decoration:underline;text-underline-offset:2px}

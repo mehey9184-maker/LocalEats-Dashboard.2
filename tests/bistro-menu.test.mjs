@@ -19,3 +19,17 @@ test('classic accent ink remains readable on white for arbitrary merchant select
  const {bistroInk}=await import('../src/components/marketing/studio/menu-studio-model.mjs');
  assert.equal(bistroInk('#ffffff'),'#27231F');assert.equal(bistroInk('#9A3412'),'#9A3412');assert.equal(bistroInk('#ffff00'),'#27231F');
 });
+test('printable menus never request per-item thumbnails in any template, even with old saved preferences',()=>{
+ for(const template of ['signature','street','fresh','clean','bistro']){
+  assert.equal(loadDesign({template,itemPhotos:true}).itemPhotos,false);
+  assert.deepEqual(thumbnailRows([{id:'a',imageUrl:'/a.jpg'},{id:'b',imageUrl:'/b.jpg'}],null,true,template),[]);
+ }
+});
+test('printed artwork uses a short website label while PDF links stay scoped to the actual shop',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const studio=readFileSync('src/components/marketing/studio/menu-studio-v3.js','utf8'),sign=readFileSync('src/components/marketing/studio/CreativeCounterSign.js','utf8'),classic=readFileSync('src/components/marketing/studio/bistro-print.js','utf8');
+ assert.match(sign,/SCAN OR VISIT[^\n]*\n[^\n]*www\.localeatssa\.co\.za/);
+ assert.match(sign,/pdf\.link\(640\*w\/W,1180\*height\/H,450\*w\/W,45\*height\/H,\{url:ready\.url\}\)/);
+ assert.doesNotMatch(studio,/le-menu-item-thumb|thumbs\.get|Show available item thumbnails/);
+ for(const source of [studio,classic]){assert.match(source,/doc\.text\('www\.localeatssa\.co\.za'/);assert.match(source,/doc\.link\([^\n]+\{url\}\)/);}
+});
