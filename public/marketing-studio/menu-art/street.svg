@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="1188" viewBox="0 0 840 1188">
+<defs>
+ <linearGradient id="coal" x2="1" y2="1"><stop stop-color="#17191e"/><stop offset=".55" stop-color="#33201c"/><stop offset="1" stop-color="#100f12"/></linearGradient>
+ <radialGradient id="ember"><stop stop-color="#ffac46"/><stop offset=".32" stop-color="#f45623"/><stop offset=".75" stop-color="#7a2319"/><stop offset="1" stop-color="#261b1b"/></radialGradient>
+ <linearGradient id="slash"><stop stop-color="#ffba46"/><stop offset=".45" stop-color="#ed5723"/><stop offset="1" stop-color="#a52a1b"/></linearGradient>
+ <pattern id="rough" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M0 23 23 0M-11 11 11-11M12 35 35 12" stroke="#fff0d3" opacity=".055"/><circle cx="4" cy="4" r="1" fill="#eea669" opacity=".18"/></pattern>
+</defs>
+<path fill="url(#coal)" d="M0 0h840v1188H0z"/>
+<ellipse cx="695" cy="320" rx="350" ry="340" fill="url(#ember)" opacity=".74"/>
+<path d="M-130 560 630-112 812-112-130 760Z" fill="#080707" opacity=".46"/>
+<path d="M-130 524 630-148 780-148-130 696Z" fill="url(#slash)"/>
+<path d="M-80 620 704-89 754-89-80 673Z" fill="#fbc24f" opacity=".85"/>
+<path d="M0 1025 840 776V875L0 1125Z" fill="#0e0c0e" opacity=".8"/>
+<path d="M0 1004 840 755V788L0 1041Z" fill="url(#slash)" opacity=".8"/>
+<circle cx="690" cy="325" r="190" fill="none" stroke="#f58a43" stroke-width="12" opacity=".45"/>
+<circle cx="690" cy="325" r="165" fill="none" stroke="#ffdf93" stroke-width="2" opacity=".45"/>
+<path fill="url(#rough)" d="M0 0h840v1188H0z"/>
+</svg>

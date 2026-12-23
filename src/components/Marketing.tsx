@@ -23,12 +23,12 @@ import {
   Layers,
 } from "lucide-react";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
 import { CounterSignStudio } from "./marketing/CounterSignStudio";
 import { createCounterQr, shopMenuUrl } from "./marketing/counterSign";
 import { Shop, MenuItem, Order, type User } from "../types";
 import { isShopOwnedByUser } from "../utils/shopOwnership";
 import { CampaignBuilder } from "./marketing/CampaignDrafts";
+import { ApprovedMarketingStudio } from "./marketing/studio/ApprovedMarketingStudio";
 import { marketingOrderSummary } from "./marketing/campaignDraft";
 
 
@@ -59,7 +59,7 @@ type ToolSubTab =
 
 type SocialTheme = "coral" | "dark" | "golden" | "emerald";
 
-export const Marketing: React.FC<MarketingProps> = ({
+const LegacyMarketing: React.FC<MarketingProps> = ({
   currentShop,
   shops = [],
   menuItems = [],
@@ -396,12 +396,13 @@ export const Marketing: React.FC<MarketingProps> = ({
 
   // 5. PDF Flyer & Counter Stand Generator (A4 / Table Tent)
   // LocalEats brand campaign preview; never creates or promises a live reward.
-  const generateRewardsTeaserPdf = () => {
+  const generateRewardsTeaserPdf = async () => {
     if (!qrDataUrl) {
       toast.error("The shop QR code is still loading. Please try again.");
       return;
     }
     try {
+      const {default:jsPDF}=await import("jspdf");
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       doc.setFillColor(234, 88, 12);
       doc.rect(0, 0, 210, 75, "F");
@@ -1473,6 +1474,21 @@ export const Marketing: React.FC<MarketingProps> = ({
       )}
     </div>
   );
+};
+
+
+
+// Only API-verified shops may enter the new or legacy marketing tools.
+export const Marketing: React.FC<MarketingProps> = (props) => {
+  const verifiedShops = [...(props.shops ?? []), ...(props.currentShop ? [props.currentShop] : [])].filter((shop,index,all) =>
+    all.findIndex(other => String(other.id) === String(shop.id)) === index &&
+    isShopOwnedByUser(shop, props.user ?? null) && shop.approval_status === "approved");
+  if (!props.user?.id || !verifiedShops.length) return <p role="status">Your shop must be verified before creating marketing materials.</p>;
+  return <ApprovedMarketingStudio key={props.user.id} shops={verifiedShops} currentShop={props.currentShop}
+    menu={props.menuItems ?? []} actorUid={props.user.id} onMenu={() => props.onNavigateTab?.("menu")}
+    renderMore={(shop) => <LegacyMarketing key={String(shop.id)} {...props} currentShop={shop}
+      shops={[shop]} menuItems={(props.menuItems ?? []).filter(item => String(item.shop_id) === String(shop.id))}
+      orders={(props.orders ?? []).filter(order => String(order.shop_id) === String(shop.id))} />} />;
 };
 
 export default Marketing;
