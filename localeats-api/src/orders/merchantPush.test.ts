@@ -43,3 +43,22 @@ test("multiple active devices are capped and delivery is best-effort",async()=>{
  assert.deepEqual(r,{attempted:5,accepted:5});
  assert.equal(sends,5);
 });
+
+test("shop context travels within the existing owner read and only the approved media host is used",async()=>{
+ const cover="https://res.cloudinary.com/qar6mljr/image/upload/v123/shop-cover.jpg";
+ let reads=0;
+ const contextLookup={findOwner:async()=>{reads++;return {uid:"owner-a",shop_name:"My-Kota",shop_cover_url:cover}},findTokens:lookup.findTokens} as unknown as MerchantPushLookup;
+ const result=await tryMerchantPickupPush(contextLookup,order,false,(async (...args:unknown[])=>{
+  assert.deepEqual(args[2],{shop_name:"My-Kota",shop_cover_url:"https://res.cloudinary.com/qar6mljr/image/upload/w_400,q_auto,f_auto/v123/shop-cover.jpg"});
+ }) as Parameters<typeof tryMerchantPickupPush>[3]);
+ assert.equal(reads,1);
+ assert.equal(result.accepted,1);
+});
+
+test("unsafe images and misleading shop names are omitted; old sender context stays optional",async()=>{
+ for(const shop_cover_url of ["https://evil.invalid/a.png","https://res.cloudinary.com/other/image/upload/v1/p.png","https://res.cloudinary.com/qar6mljr/image/fetch/https://evil.invalid/a.png","https://res.cloudinary.com/qar6mljr/image/upload/v1/a.jpg?token=secret"]){
+  const ctx={findOwner:async()=>({uid:"owner-a",shop_name:"bad\nname",shop_cover_url}),findTokens:lookup.findTokens};
+  const result=await tryMerchantPickupPush(ctx,order,false,async(_t,_o,data)=>{assert.deepEqual(data,{})});
+  assert.equal(result.accepted,1);
+ }
+});
