@@ -23,7 +23,6 @@ import {
   Layers,
 } from "lucide-react";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
 import { CounterSignStudio } from "./marketing/CounterSignStudio";
 import { createCounterQr, shopMenuUrl } from "./marketing/counterSign";
 import { Shop, MenuItem, Order, type User } from "../types";
@@ -397,12 +396,13 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
 
   // 5. PDF Flyer & Counter Stand Generator (A4 / Table Tent)
   // LocalEats brand campaign preview; never creates or promises a live reward.
-  const generateRewardsTeaserPdf = () => {
+  const generateRewardsTeaserPdf = async () => {
     if (!qrDataUrl) {
       toast.error("The shop QR code is still loading. Please try again.");
       return;
     }
     try {
+      const {default:jsPDF}=await import("jspdf");
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       doc.setFillColor(234, 88, 12);
       doc.rect(0, 0, 210, 75, "F");
@@ -1483,7 +1483,7 @@ export const Marketing: React.FC<MarketingProps> = (props) => {
   const verifiedShops = [...(props.shops ?? []), ...(props.currentShop ? [props.currentShop] : [])].filter((shop,index,all) =>
     all.findIndex(other => String(other.id) === String(shop.id)) === index &&
     isShopOwnedByUser(shop, props.user ?? null) && shop.approval_status === "approved");
-  if (!props.user?.id || !verifiedShops.length) return <p role="status" className="p-5">Your shop must be verified before creating marketing materials.</p>;
+  if (!props.user?.id || !verifiedShops.length) return <p role="status">Your shop must be verified before creating marketing materials.</p>;
   return <ApprovedMarketingStudio key={props.user.id} shops={verifiedShops} currentShop={props.currentShop}
     menu={props.menuItems ?? []} actorUid={props.user.id} onMenu={() => props.onNavigateTab?.("menu")}
     renderMore={(shop) => <LegacyMarketing key={String(shop.id)} {...props} currentShop={shop}

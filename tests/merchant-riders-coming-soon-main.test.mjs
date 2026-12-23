@@ -38,12 +38,14 @@ test("L1C-3: Orders queue comes first and secondary settings are collapsed", () 
   assert.match(orders, /More tools/);
   assert.match(orders, /showDesktopActions &&/);
   assert.match(orders, /<details className="bg-surface-container-lowest/);
-  assert.match(orders, /Notification settings & order limit/);
+  assert.match(orders, /Order preferences/);
+  assert.match(orders, /Manage sound and push alerts in Settings/);
   assert.doesNotMatch(orders, /Status Dropdown:/);
   assert.doesNotMatch(orders, /across all delivery channels/);
   assert.match(orders, /<PreviewFakeOrderTrigger/);
   assert.equal((orders.match(/<PreviewFakeOrderCard key=\{order\.id\}/g) ?? []).length, 4);
-  assert.match(orders, /disabled=\{isReadOnlyPreview\}/);
+  assert.doesNotMatch(orders,/Clear all orders|Clear All Orders/);
+  assert.match(app,/Bulk order deletion is unavailable during the pickup pilot/);
 });
 
 test("L1C-3: incoming fake order enters the four Kanban columns without changing real counts", () => {
@@ -179,9 +181,9 @@ test("L1C-3 polish: compact tickets have high-contrast text and a single-line it
   assert.ok(board.includes("compact={!roomy}"));
 });
 
-test("L1C-3 polish: Accept and Reject share one safe action row",()=>{
+test("L1C-3 polish: Accept and Reject share a safe action group that wraps when narrow",()=>{
   const actions=readFileSync(new URL("../src/components/PickupOrderActions.tsx",import.meta.url),"utf8");
-  assert.ok(actions.includes('className="flex w-full items-center gap-2 min-w-0"'));
+  assert.ok(actions.includes('className="flex flex-wrap w-full items-stretch gap-2 min-w-0"'));
   assert.ok(actions.includes('"Accept & Prep"'));
   assert.ok(actions.includes("label===\"Reject\""));
   assert.ok(actions.includes("Reject fake order (reason required)"));
@@ -322,9 +324,10 @@ test("L1C-4: accessible nav wiggle is finite and respects reduced motion",()=>{
   assert.ok(hook.includes("timers.current.delete(page)"));
   assert.ok(app.includes('localeats-nav-notice-wiggle'));
   assert.ok(app.includes("desktop-"));
-  assert.ok(app.includes("mobile-more-"));
+  const mobileNav=readFileSync(new URL("../src/components/MerchantMobileNavigation.tsx",import.meta.url),"utf8");
+  assert.ok(mobileNav.includes("mobile-more-"));
   assert.ok(app.includes("mobile-drawer-"));
-  assert.ok(app.includes("mobile-"));
+  assert.ok(mobileNav.includes("mobile-"));
   assert.ok(hook.includes("last!==activeTab"));
   assert.ok(hook.includes("stopPage(activeTab as AttentionPage)"));
 });

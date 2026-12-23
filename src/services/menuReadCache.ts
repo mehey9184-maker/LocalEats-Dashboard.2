@@ -22,7 +22,7 @@ export function createMenuReadCache<T>({ttl=120_000,now=()=>Date.now(),storage,v
   try{
    const disk=JSON.parse(storage?.getItem(key)||"null");
    if(!scope||disk?.scope===scope)storage?.removeItem(key);
-  }catch{try{storage?.removeItem(key)}catch{}}
+  }catch{try{storage?.removeItem(key)}catch{/* storage is unavailable; memory state remains authoritative */}}
  }
  async function read(scope:string,load:()=>Promise<unknown>,rawRevision?:unknown):Promise<T>{
   if(!scope)throw new Error("Menu ownership is required.");
@@ -36,7 +36,7 @@ export function createMenuReadCache<T>({ttl=120_000,now=()=>Date.now(),storage,v
     saved={scope,time:disk.time,rows:validate(disk.rows,scope),revision};
     return structuredClone(saved.rows);
    }
-  }catch{try{storage?.removeItem(key)}catch{}}
+  }catch{try{storage?.removeItem(key)}catch{/* storage is unavailable; memory state remains authoritative */}}
   const existing=pending.get(requestKey);
   if(existing)return structuredClone(await existing);
   const started=epoch;

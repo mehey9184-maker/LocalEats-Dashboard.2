@@ -22,7 +22,7 @@ test('merchant Home describes pickup and pay-at-shop without bank, rider or disp
  const html=renderToStaticMarkup(React.createElement(Home,{orders:[],loading:false,shops:[shop],user:{id:'merchant'},onRefresh(){},onNavigate(){},onEditProfile(){},menuItems:[],menuReadState:"ready",orderReadState:"fresh",trialInfo:null,currentShop:shop,darkMode:false}));
  const text=html.replace(/<[^>]+>/g," ").replace(/\s+/g," ");
  assert.doesNotMatch(text,/Pending Payout|Next payout|Link Payouts|Driver Availability|Delivery Dispatch|Zone Profitability|NEW WALK-IN ORDER|New POS Order/);
- assert.match(text,/Pay at shop/);assert.match(text,/Ready for pickup/);assert.match(text,/View pickup orders/i);
+ assert.match(text,/Pay at shop/);assert.match(text,/Ready for pickup/);assert.doesNotMatch(text,/View pickup orders/i); // Owner approved removing the redundant Home shortcut; Orders tab remains.
  assert.doesNotMatch(text,/Avg\. Prep|Revenue|Bank account verified/);
  }
 });

@@ -96,3 +96,45 @@
 .le-menu-template{grid-template-columns:57px minmax(0,1fr) 20px;min-height:94px}
 @media(max-width:900px){.le-menu-paper{padding:13px;min-height:570px;gap:12px}.le-menu-paper:not(.le-menu-clean) .le-menu-paper-head{padding:5px 1px;min-height:95px}.le-menu-paper:not(.le-menu-clean) .le-menu-paper-head h2{font-size:39px;letter-spacing:-1.5px;margin:10px 0 0}.le-menu-paper:not(.le-menu-clean) .le-menu-kicker{font-size:9px;padding:6px 8px}.le-menu-plate,.le-menu-feature .le-menu-plate{width:74%;padding:7px}.le-menu-price-stamp{right:-12px;padding:6px 8px;min-width:55px}.le-menu-price-stamp strong{font-size:20px}.le-menu-price-stamp span{font-size:7px}.le-menu-paper:not(.le-menu-clean) .le-menu-list{padding:10px;gap:10px}.le-menu-paper:not(.le-menu-clean) .le-menu-category h3{margin-left:-10px;padding:5px 8px 5px 10px}.le-menu-feature .le-menu-name strong{font-size:13px}.le-menu-paper:not(.le-menu-clean) .le-menu-price{font-size:12px;padding:4px}.le-menu-paper:not(.le-menu-clean) .le-menu-paper-footer{padding:8px}.le-menu-paper:not(.le-menu-clean) .le-menu-paper-footer .le-menu-qr{width:54px;height:54px}}
 .le-menu-fresh .le-menu-paper-head h2{color:#173D2C;text-shadow:2px 3px #EFF9B0,3px 5px #739A49}
+
+/* Workspace tone follows the Merchant theme; actual print artwork keeps its selected palette. */
+.le-menu-studio{background:var(--color-surface-container-lowest);color:var(--color-on-surface);border-color:var(--color-outline-variant);--le-ink:var(--color-on-surface);--le-muted:var(--color-on-surface-variant);--le-rule:var(--color-outline-variant)}
+.le-menu-studio-top{padding:16px 20px}.le-menu-studio-top h3{font-size:21px}.le-menu-overline{display:none}
+.le-menu-studio-top p{font-size:13px;margin-top:3px}
+.le-menu-template,.le-menu-sizes button{background:var(--color-surface-container-lowest);color:var(--le-ink);border-color:var(--le-rule)}
+.le-menu-label input,.le-menu-label select{min-height:44px;width:100%;min-width:0;padding:10px 12px;border:1px solid var(--le-rule);border-radius:12px;font-size:16px;font-weight:550;background:var(--color-surface-container-low);color:var(--le-ink)}
+.le-menu-label select{appearance:auto}
+.le-menu-featured-label,.le-menu-shop-details{font-family:LEMenuInter,sans-serif;font-size:12px;font-weight:700;line-height:1.4;display:block;margin-top:8px;background:#fff4df;color:#39241a;border-radius:8px;padding:6px 9px;overflow-wrap:anywhere}
+.le-menu-featured-label{font-weight:800}
+.le-menu-canvas-bar .le-menu-preview-export{background:#c2410c;color:white;border:0;border-radius:999px;white-space:nowrap}
+.le-menu-canvas{background:var(--color-surface-container-low);border-radius:0 0 24px 0}
+.le-menu-mobile-preview-button{display:none;min-height:48px;border-radius:999px;background:#c2410c;color:white;font-weight:800}
+.le-menu-status{margin:0 0 12px}
+.dark .le-menu-studio{box-shadow:none}
+.dark .le-menu-template.is-selected,.dark .le-menu-sizes button[aria-pressed=true]{background:#45352b;color:#f5f7fa;border-color:#ffad73}
+.dark .le-menu-link{color:#ffad73}
+.dark .le-menu-tabs{background:#303640;color:#c7d0db}
+.dark .le-menu-tabs button[aria-pressed=true]{background:#48372c;color:#ffba85}
+.dark .le-menu-sync,.dark .le-menu-status{background:#293d33;color:#c9ebcb;border-color:#40634d}
+.dark .le-menu-sync>span:first-child{color:#b5eab7}
+.dark .le-menu-group-title>span{background:#48372c;color:#ffba85}
+@media(max-width:900px){
+ .le-menu-studio-top{padding:13px 14px;gap:6px}.le-menu-studio-top h3{font-size:19px}.le-menu-studio-top p{font-size:12px;margin-top:2px}
+ .le-menu-control-group{gap:9px;padding-bottom:14px}.le-menu-controls{gap:14px}
+ .le-menu-template{min-height:80px;grid-template-columns:48px minmax(0,1fr) 20px;padding:7px 9px;gap:9px}
+ .le-menu-mini{width:48px;height:65px}
+ .le-menu-mobile-preview-button{display:block;width:100%}
+ .le-menu-canvas-bar .le-menu-preview-export{padding:9px 12px;font-size:12px}
+}
+.le-menu-name{display:flex;min-width:0;align-items:flex-start;gap:9px}
+.le-menu-item-copy{min-width:0;overflow-wrap:anywhere}
+.le-menu-item-thumb{width:48px;height:48px;max-width:25%;object-fit:cover;border-radius:9px;flex:none;background:#fff4df}
+@media(max-width:900px){.le-menu-item-thumb{width:36px;height:36px}.le-menu-name{gap:6px}}
+
+/* Merchant identity and action come first, including at narrow widths. */
+.le-menu-paper:not(.le-menu-clean) .le-menu-kicker{font-size:clamp(14px,2.1vw,21px);letter-spacing:0;line-height:1.2;text-transform:none}
+.le-menu-shop-details>div+div{margin-top:3px}
+.le-menu-scan-cta{display:block;font-size:13px;line-height:1.35;color:#39241a;margin-top:6px}
+.le-menu-paper-footer b{font-size:11px;overflow-wrap:anywhere}
+.le-menu-paper-footer p{font-size:11px;line-height:1.4}
+@media(max-width:900px){.le-menu-paper:not(.le-menu-clean) .le-menu-kicker{font-size:14px}.le-menu-scan-cta{font-size:12px}}

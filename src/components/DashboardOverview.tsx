@@ -91,15 +91,15 @@ const StatCard = React.memo(({
   icon: React.ElementType;
   colorClass: string;
   onClick?: () => void;
-}) => (
-  <div 
+}) => {const Tag=onClick?"button":"div";return (
+  <Tag type={onClick?"button":undefined}
     onClick={onClick}
     className={cn(
-      "bg-surface-container-lowest p-4 md:p-8 rounded-[2rem] shadow-sm border border-outline-variant/10 group hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-1 transition-all duration-500 relative overflow-hidden",
-      onClick && "cursor-pointer active:scale-95"
+      "bg-surface-container-lowest p-4 md:p-8 rounded-[20px] shadow-sm border border-outline-variant/10 group relative overflow-hidden text-left min-w-0 transition-shadow duration-200",
+      onClick && "cursor-pointer hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary motion-safe:active:scale-[0.99] motion-safe:transition-transform"
     )}
   >
-    <div className="absolute -right-4 -bottom-4 p-8 opacity-[0.03] group-hover:opacity-[0.08] group-hover:scale-125 transition-all duration-700 blur-[2px]">
+    <div className="absolute -right-4 -bottom-4 p-8 opacity-[0.03] group-hover:opacity-[0.08] transition-opacity duration-200 blur-[2px]">
       <Icon size={120} />
     </div>
     <div className="flex justify-between items-start mb-4 md:mb-6 relative z-10">
@@ -109,7 +109,7 @@ const StatCard = React.memo(({
       {change && (
         <span
           className={cn(
-            "text-[9px] md:text-[10px] font-black px-2 py-0.5 md:py-1 rounded-full uppercase tracking-widest",
+            "text-[11px] font-semibold px-2 py-0.5 md:py-1 rounded-full",
             change?.startsWith("+")
               ? "text-emerald-600 bg-emerald-50"
               : "text-primary bg-primary-fixed",
@@ -120,15 +120,15 @@ const StatCard = React.memo(({
       )}
     </div>
     <div className="relative z-10">
-      <p className="text-on-surface-variant/80 text-xs md:text-sm font-bold uppercase tracking-wider mb-1">
+      <p className="text-on-surface-variant text-xs md:text-sm font-semibold mb-1">
         {title}
       </p>
-      <p className="text-3xl md:text-4xl font-headline font-black text-on-surface tracking-tighter">
+      <p className="text-2xl md:text-4xl font-headline font-bold text-on-surface tabular-nums [overflow-wrap:anywhere]">
         {value}
       </p>
     </div>
-  </div>
-));
+  </Tag>
+)});
 
 // --- Components ---
 
@@ -215,14 +215,14 @@ const OnboardingChecklist = ({
             </div>
           </div>
           <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-primary/60">Setup Progress</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Setup Progress</p>
             <p className="text-sm font-black text-on-surface">{completedCount}/{tasks.length} Steps Confirmed</p>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {tasks.map((task) => {
+        {tasks.filter(task => !task.completed).map((task) => {
           const IconComponent = task.icon;
           const isCompleted = task.completed;
 
@@ -667,216 +667,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         <p>{orderReadState==="failed" ? "Pickup statuses could not be refreshed. Open Orders to review the last confirmed statuses and retry." : "Loading verified pickup statuses…"}</p>
         <button type="button" onClick={()=>onNavigate("orders")} className="min-h-11 mt-2 px-3 font-bold underline">Open Orders</button>
       </div>}
-      {/* Storefront Ownership Sync & Repair Card */}
-      <div className="bg-surface-container-low border border-outline-variant/10 rounded-3xl p-4 md:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
-        <div className="flex items-center gap-4">
-          <div className="p-3 bg-emerald-500/10 text-emerald-600 rounded-2xl shrink-0">
-            <ShieldCheck size={24} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-black text-on-surface uppercase tracking-wider">
-                Sync & Verify Store Ownership
-              </h3>
-              {currentShop && (
-                <span className="text-[10px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full">
-                  Linked: {currentShop.name} (#{currentShop.id})
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-on-surface-variant/80 mt-1 max-w-xl">
-              Refreshes the API-verified shop already linked to your authenticated merchant account.
-            </p>
-          </div>
-        </div>
-
-        <button
-          onClick={handleSyncAndVerify}
-          disabled={isSyncing}
-          className="px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 shrink-0 w-full sm:w-auto"
-        >
-          <RefreshCw size={16} className={isSyncing ? "animate-spin" : ""} />
-          <span>{isSyncing ? "Verifying..." : "Sync & Verify"}</span>
-        </button>
-      </div>
-
-      {/* Bulk Storefront Status Switch */}
-      {shops.length > 0 && (
-        <div className="bg-surface-container-low border border-outline-variant/10 rounded-3xl p-4 md:p-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-primary/10 text-primary rounded-full shrink-0">
-              <Activity size={24} className={shops.some(s => s.is_active) ? "animate-pulse" : ""} />
-            </div>
-            <div>
-              <h3 className="text-sm font-black text-on-surface uppercase tracking-wider">Bulk Storefront Switch</h3>
-              <p className="text-xs text-on-surface-variant/80 mt-1 max-w-xl">
-                Instantly toggle the online availability of all your registered storefronts with a single click.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={async () => {
-              const anyActive = shops.some(s => s.is_active);
-              const newStatus = !anyActive;
-
-              
-              toast.loading(`Setting all storefronts to ${newStatus ? "Online" : "Offline"}...`, { id: "bulk-status-toggle" });
-              
-              let error = null;
-              for (const s of shops) {
-                const res = await syncShopAvailability({
-                  shopId: s.id,
-                  isOpen: newStatus,
-                });
-                if (!res.success) error = res.error;
-              }
-
-              if (!error) {
-                toast.success(`All storefronts are now ${newStatus ? "Online & Live" : "Offline & Closed"}!`, { id: "bulk-status-toggle" });
-                onRefresh();
-              } else {
-                toast.error("Failed to update all storefronts. Please check your connection.", { id: "bulk-status-toggle" });
-              }
-            }}
-            className={cn(
-              "px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all duration-300 w-full md:w-auto shrink-0 shadow-md flex items-center justify-center gap-2",
-              shops.some(s => s.is_active)
-                ? "bg-primary text-white hover:bg-primary/90 shadow-primary/20"
-                : "bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20"
-            )}
-          >
-            {shops.some(s => s.is_active) ? "Set All Offline" : "Set All Online"}
-          </button>
-        </div>
-      )}
-
-      {/* "At a Glance" Top Status Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        {/* Today's Orders Card */}
-        <motion.div
-          whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
-        >
-          <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Today's Orders</p>
-            <div className="p-2 bg-orange-500/10 rounded-xl text-orange-500">
-              <ReceiptText size={18} />
-            </div>
-          </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={cn("font-black text-on-surface tracking-tight",orderReadState==="fresh" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
-              {orderReadState==="fresh" ? todayOrdersCount : orderReadState==="failed" ? "Unavailable" : "Loading…"}
-            </span>
-            <span className={cn(
-              "text-[10px] font-black px-2 py-0.5 rounded-full flex items-center gap-1",
-              todayTrendIsPositive ? "bg-emerald-500/15 text-emerald-500" : "bg-rose-500/15 text-rose-500"
-            )}>
-              {orderReadState==="fresh" ? `${todayTrendIsPositive ? "↑" : "↓"} ${todayTrendText}` : "Open Orders to verify"}
-            </span>
-          </div>
-          <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-orange-500 to-rose-500 opacity-80" />
-        </motion.div>
-
-        {/* Pay at Shop Card */}
-        <motion.div
-          whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
-        >
-          <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Pay at shop</p>
-            <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-500">
-              <CreditCard size={18} />
-            </div>
-          </div>
-          <div className="mt-4">
-            <span className="text-base md:text-xl font-black text-on-surface leading-tight">
-              Cash or card machine
-            </span>
-            <p className="text-[10px] text-on-surface/75 font-extrabold mt-1">
-              Payment is confirmed at the shop
-            </p>
-          </div>
-          <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500 opacity-80" />
-        </motion.div>
-
-        {/* Active Menu Items Card */}
-        <motion.section aria-label="Menu availability"
-          whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
-        >
-          <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Active Menu Items</p>
-            <div className="p-2 bg-blue-500/10 rounded-xl text-blue-500">
-              <Pizza size={18} />
-            </div>
-          </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={cn("font-black text-on-surface tracking-tight",menuReadState==="ready" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
-              {menuReadState==="ready" ? activeMenuItemsCount : menuReadState==="failed" ? "Unavailable" : "Loading…"}
-            </span>
-            <span className="text-[10px] text-on-surface/75 font-extrabold">
-              {menuReadState==="ready" ? `/ ${menuItems.length} listed` : "Open Menu to check"}
-            </span>
-          </div>
-          <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500 opacity-80" />
-          {menuReadState==="failed" && <button type="button" disabled={isMenuRetrying} onClick={async()=>{if(isMenuRetrying)return;setIsMenuRetrying(true);try{await onRefresh();}catch{toast.error("Menu could not be refreshed. Try again.");}finally{setIsMenuRetrying(false);}}} className="min-h-11 mt-2 px-3 text-sm font-bold underline disabled:opacity-50">{isMenuRetrying ? "Refreshing menu…" : "Retry menu"}</button>}
-        </motion.section>
-
-        {/* Ready for Pickup Card */}
-        <motion.div
-          whileHover={{ y: -4 }}
-          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[2rem] p-5 md:p-6 shadow-sm relative overflow-hidden"
-        >
-          <div className="flex justify-between items-start">
-            <p className="text-xs font-black uppercase tracking-wider text-on-surface/85">Ready for pickup</p>
-            <div className="p-2 bg-primary/10 rounded-xl text-primary">
-              <UtensilsCrossed size={18} />
-            </div>
-          </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={cn("font-black text-on-surface tracking-tight",orderReadState==="fresh" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
-              {orderReadState==="fresh" ? readyForPickup : orderReadState==="failed" ? "Unavailable" : "Loading…"}
-            </span>
-            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full text-primary bg-primary/10">
-              Awaiting collection
-            </span>
-          </div>
-          <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-primary to-orange-500" />
-        </motion.div>
-      </div>
-
-
-      {currentShop && (!currentShop.phone || !currentShop.whatsapp) && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="bg-primary/5 border border-primary/20 rounded-[2rem] p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden group mb-4"
-        >
-          <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:scale-110 group-hover:rotate-12 transition-transform duration-700">
-             <MessageCircle size={120} />
-          </div>
-          <div className="flex items-center gap-6 relative z-10">
-            <div className="w-16 h-16 rounded-2xl bg-primary/20 flex items-center justify-center text-primary shrink-0 shadow-lg shadow-primary/20">
-              <Phone size={32} />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-xl font-headline font-bold text-on-surface">
-                Complete Your Store Profile
-              </h3>
-              <p className="text-sm text-on-surface-variant max-w-md font-medium leading-relaxed">
-                Add your WhatsApp and Phone number so customers can contact you directly for order inquiries and support.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => onNavigate("storefront")}
-            className="w-full md:w-auto px-8 py-4 bg-primary text-on-primary rounded-2xl font-headline font-black text-sm uppercase tracking-widest shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all relative z-10"
-          >
-            Update Profile
-          </button>
-        </motion.div>
-      )}
-
       <motion.section
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -890,28 +680,23 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               {menuItems.filter((i) => i.stock_quantity !== null && i.stock_quantity !== undefined && i.stock_quantity !== -1 && (i.stock_quantity || 0) < 5).length > 0 && (
                 <button
                   onClick={() => onNavigate("menu")}
-                  className="flex items-center gap-1.5 px-3 py-1 bg-error/10 hover:bg-error/20 border border-error/20 text-error rounded-full font-bold text-[10px] uppercase tracking-wider transition-all animate-bounce active:scale-95 cursor-pointer shadow-xs shrink-0"
+                  className="flex items-center gap-1.5 px-3 py-1 bg-error/10 hover:bg-error/20 border border-error/20 text-error rounded-full font-bold text-[10px] uppercase tracking-wider transition-all motion-safe:active:scale-[0.99] cursor-pointer shadow-xs shrink-0"
                   title="Click to manage low stock menu items"
                 >
-                  <AlertTriangle size={12} className="animate-pulse" />
+                  <AlertTriangle size={12} aria-hidden="true" />
                   <span>{menuItems.filter((i) => i.stock_quantity !== null && i.stock_quantity !== undefined && i.stock_quantity !== -1 && (i.stock_quantity || 0) < 5).length} Items Low Stock</span>
                 </button>
               )}
             </div>
             <p className="text-sm text-on-surface-variant font-medium">
-              Here is what's happening in your kitchen today.
+              Today’s kitchen overview.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
             {/* View layout mode switcher to adjust visual complexity & cognitive load */}
-            
-            <button
-              onClick={() => onNavigate("orders")}
-              className="bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-sm px-6 py-3 rounded-2xl shadow-md hover:shadow-lg transition-all border-none"
-            >
-              VIEW PICKUP ORDERS
-            </button>
+
+
             <div className="flex bg-surface-container-low p-1 rounded-xl border border-outline-variant/10 shadow-xs justify-center sm:justify-start">
               <button
                 type="button"
@@ -973,6 +758,220 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         </div>
       </motion.section>
 
+      {/* Storefront Ownership Sync & Repair Card */}
+      <details open={!currentShop ? true : undefined} className="bg-surface-container-low border border-outline-variant/10 rounded-2xl p-4 shadow-sm">
+        <summary className="cursor-pointer text-sm font-bold text-on-surface">{currentShop ? "Store linked · Ownership settings" : "Verify store ownership"}</summary>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4">
+        <div className="flex items-center gap-4">
+          <div className="p-3 bg-emerald-500/10 text-emerald-600 rounded-2xl shrink-0">
+            <ShieldCheck size={24} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm font-black text-on-surface uppercase tracking-wider">
+                Sync & Verify Store Ownership
+              </h3>
+              {currentShop && (
+                <span className="text-[10px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full">
+                  Linked: {currentShop.name} (#{currentShop.id})
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-medium text-on-surface-variant mt-1 max-w-xl">
+              Refreshes the API-verified shop already linked to your authenticated merchant account.
+            </p>
+          </div>
+        </div>
+
+        <button
+          onClick={handleSyncAndVerify}
+          disabled={isSyncing}
+          className="px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 shrink-0 w-full sm:w-auto"
+        >
+          <RefreshCw size={16} className={isSyncing ? "animate-spin" : ""} />
+          <span>{isSyncing ? "Verifying..." : "Sync & Verify"}</span>
+        </button>
+        </div>
+      </details>
+
+      {/* Bulk Storefront Status Switch */}
+      {shops.length > 1 && (
+        <div className="bg-surface-container-low border border-outline-variant/10 rounded-3xl p-4 md:p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-primary/10 text-primary rounded-full shrink-0">
+              <Activity size={24} className={shops.some(s => s.is_active) ? "animate-pulse" : ""} />
+            </div>
+            <div>
+              <h3 className="text-sm font-black text-on-surface uppercase tracking-wider">Bulk Storefront Switch</h3>
+              <p className="text-xs font-medium text-on-surface-variant mt-1 max-w-xl">
+                Instantly toggle the online availability of all your registered storefronts with a single click.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={async () => {
+              const anyActive = shops.some(s => s.is_active);
+              const newStatus = !anyActive;
+
+              
+              toast.loading(`Setting all storefronts to ${newStatus ? "Online" : "Offline"}...`, { id: "bulk-status-toggle" });
+              
+              let error = null;
+              for (const s of shops) {
+                const res = await syncShopAvailability({
+                  shopId: s.id,
+                  isOpen: newStatus,
+                });
+                if (!res.success) error = res.error;
+              }
+
+              if (!error) {
+                toast.success(`All storefronts are now ${newStatus ? "Online & Live" : "Offline & Closed"}!`, { id: "bulk-status-toggle" });
+                onRefresh();
+              } else {
+                toast.error("Failed to update all storefronts. Please check your connection.", { id: "bulk-status-toggle" });
+              }
+            }}
+            className={cn(
+              "px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all duration-300 w-full md:w-auto shrink-0 shadow-md flex items-center justify-center gap-2",
+              shops.some(s => s.is_active)
+                ? "bg-primary text-white hover:bg-primary/90 shadow-primary/20"
+                : "bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20"
+            )}
+          >
+            {shops.some(s => s.is_active) ? "Set All Offline" : "Set All Online"}
+          </button>
+        </div>
+      )}
+
+      {/* "At a Glance" Top Status Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+        {/* Today's Orders Card */}
+        <motion.div
+          whileHover={{ y: -4 }}
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
+        >
+          <div className="flex justify-between items-start">
+            <p className="text-xs font-semibold text-on-surface-variant">Today's Orders</p>
+            <div className="p-2 bg-orange-500/10 rounded-xl text-orange-500">
+              <ReceiptText size={18} />
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={cn("font-black text-on-surface tracking-tight",orderReadState==="fresh" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
+              {orderReadState==="fresh" ? todayOrdersCount : orderReadState==="failed" ? "Unavailable" : "Loading…"}
+            </span>
+            <span className={cn(
+              "text-[10px] font-black px-2 py-0.5 rounded-full flex items-center gap-1",
+              todayTrendIsPositive ? "bg-emerald-500/15 text-emerald-500" : "bg-rose-500/15 text-rose-500"
+            )}>
+              {orderReadState==="fresh" ? `${todayTrendIsPositive ? "↑" : "↓"} ${todayTrendText}` : "Open Orders to verify"}
+            </span>
+          </div>
+          <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-orange-500 to-rose-500 opacity-80" />
+        </motion.div>
+
+        {/* Pay at Shop Card */}
+        <motion.div
+          whileHover={{ y: -4 }}
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
+        >
+          <div className="flex justify-between items-start">
+            <p className="text-xs font-semibold text-on-surface-variant">Pay at shop</p>
+            <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-500">
+              <CreditCard size={18} />
+            </div>
+          </div>
+          <div className="mt-4">
+            <span className="text-base md:text-xl font-black text-on-surface leading-tight">
+              Cash or card machine
+            </span>
+            <p className="text-[12px] text-on-surface-variant font-semibold mt-1">
+              Payment is confirmed at the shop
+            </p>
+          </div>
+          <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500 opacity-80" />
+        </motion.div>
+
+        {/* Active Menu Items Card */}
+        <motion.section aria-label="Menu availability"
+          whileHover={{ y: -4 }}
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
+        >
+          <div className="flex justify-between items-start">
+            <p className="text-xs font-semibold text-on-surface-variant">Active Menu Items</p>
+            <div className="p-2 bg-blue-500/10 rounded-xl text-blue-500">
+              <Pizza size={18} />
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={cn("font-black text-on-surface tracking-tight",menuReadState==="ready" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
+              {menuReadState==="ready" ? activeMenuItemsCount : menuReadState==="failed" ? "Unavailable" : "Loading…"}
+            </span>
+            <span className="text-[12px] text-on-surface-variant font-semibold">
+              {menuReadState==="ready" ? `/ ${menuItems.length} listed` : "Open Menu to check"}
+            </span>
+          </div>
+          <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500 opacity-80" />
+          {menuReadState==="failed" && <button type="button" disabled={isMenuRetrying} onClick={async()=>{if(isMenuRetrying)return;setIsMenuRetrying(true);try{await onRefresh();}catch{toast.error("Menu could not be refreshed. Try again.");}finally{setIsMenuRetrying(false);}}} className="min-h-11 mt-2 px-3 text-sm font-bold underline disabled:opacity-50">{isMenuRetrying ? "Refreshing menu…" : "Retry menu"}</button>}
+        </motion.section>
+
+        {/* Ready for Pickup Card */}
+        <motion.div
+          whileHover={{ y: -4 }}
+          className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
+        >
+          <div className="flex justify-between items-start">
+            <p className="text-xs font-semibold text-on-surface-variant">Ready for pickup</p>
+            <div className="p-2 bg-primary/10 rounded-xl text-primary">
+              <UtensilsCrossed size={18} />
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={cn("font-black text-on-surface tracking-tight",orderReadState==="fresh" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
+              {orderReadState==="fresh" ? readyForPickup : orderReadState==="failed" ? "Unavailable" : "Loading…"}
+            </span>
+            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full text-primary bg-primary/10">
+              Awaiting collection
+            </span>
+          </div>
+          <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-primary to-orange-500" />
+        </motion.div>
+      </div>
+
+
+      {currentShop && (!currentShop.phone || !currentShop.whatsapp) && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="bg-primary/5 border border-primary/20 rounded-[2rem] p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden group mb-4"
+        >
+          <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:scale-110 group-hover:rotate-12 transition-transform duration-700">
+             <MessageCircle size={120} />
+          </div>
+          <div className="flex items-center gap-6 relative z-10">
+            <div className="w-16 h-16 rounded-2xl bg-primary/20 flex items-center justify-center text-primary shrink-0 shadow-lg shadow-primary/20">
+              <Phone size={32} />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-xl font-headline font-bold text-on-surface">
+                Add contact details
+              </h3>
+              <p className="text-sm text-on-surface-variant max-w-md font-medium leading-relaxed">
+                Help customers contact your shop.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigate("storefront")}
+            className="w-full md:w-auto px-8 py-4 bg-primary text-on-primary rounded-2xl font-headline font-black text-sm uppercase tracking-widest shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all relative z-10"
+          >
+            Add details
+          </button>
+        </motion.div>
+      )}
+
+
       {currentShop && (
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
@@ -1025,7 +1024,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
               {currentShop.availability_override_until && currentShop.is_active && <p className="text-xs text-on-surface-variant">Open outside hours until {new Intl.DateTimeFormat("en-ZA",{timeZone:"Africa/Johannesburg",hour:"2-digit",minute:"2-digit"}).format(new Date(currentShop.availability_override_until))} SAST. You can close early.</p>}
               {currentShop.opening_time && currentShop.closing_time && (
-                <p className="text-[10px] font-mono font-black text-on-surface-variant/60 uppercase tracking-widest flex items-center gap-1.5 pt-1">
+                <p className="text-xs font-mono font-semibold text-on-surface-variant uppercase tracking-wide flex items-center gap-1.5 pt-1">
                   <Clock size={12} /> Standard hours: {currentShop.opening_time} - {currentShop.closing_time}
                 </p>
               )}
@@ -1046,7 +1045,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
           <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row items-center gap-3 justify-center shrink-0 min-w-[200px] relative z-10 border-t md:border-t-0 md:border-l border-outline-variant/10 pt-4 md:pt-0 md:pl-6">
             <div className="text-center md:text-right lg:text-center w-full">
-              <span className="text-[9px] font-black text-on-surface-variant/40 uppercase tracking-widest block mb-1.5">
+              <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide block mb-1.5">
                 Shop Status Control
               </span>
               <button
@@ -1308,20 +1307,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
           {orders.length > 0 && statusDistribution.length > 0 && (
             <div className="mt-6 pt-6 border-t border-outline-variant/10">
-              <h3 className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/40 mb-3.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant mb-3.5">
                 Current Kitchen Flow Status
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 {statusDistribution.map((item) => (
                   <div key={item.name} className="bg-on-surface/5 border border-outline-variant/5 rounded-2xl p-3 flex flex-col justify-between">
-                    <span className="text-[9px] font-black text-on-surface-variant/60 uppercase tracking-wider block mb-1">
+                    <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide block mb-1">
                       {item.name}
                     </span>
                     <div className="flex items-baseline gap-2">
                       <span className="text-xl font-headline font-black text-on-surface">
                         {item.value}
                       </span>
-                      <span className="text-[9px] text-on-surface-variant/40 font-bold">
+                      <span className="text-xs text-on-surface-variant font-medium">
                         ({((item.value / orders.length) * 100).toFixed(0)}%)
                       </span>
                     </div>
@@ -1546,7 +1545,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                       Order <span className="text-primary font-mono tracking-tighter">#{merchantOrderReference(order)}</span>{" "}
                       {order.status === "completed" ? "Completed" : order.status === "cancelled" ? "Cancelled" : "Received"}
                     </p>
-                    <p className="text-[10px] md:text-xs text-on-surface-variant/80 font-medium mt-0.5">
+                    <p className="text-xs text-on-surface-variant font-medium mt-0.5">
                       {order.product_name} •{" "}
                       {format(new Date(order.created_at), "h:mm a")}
                     </p>
@@ -1607,7 +1606,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                     <p className="text-sm font-bold text-on-surface truncate">
                       New Follower
                     </p>
-                    <p className="text-[10px] text-on-surface-variant/60 font-medium">
+                    <p className="text-xs text-on-surface-variant font-medium">
                       {format(new Date(follower.created_at), "MMM d, h:mm a")}
                     </p>
                   </div>
@@ -1622,7 +1621,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 <p className="text-on-surface-variant text-sm font-medium italic">
                   No followers yet.
                 </p>
-                <p className="text-[10px] text-on-surface-variant/60 leading-tight">
+                <p className="text-xs font-medium text-on-surface-variant leading-tight">
                   Share your shop link to get more followers!
                 </p>
               </div>

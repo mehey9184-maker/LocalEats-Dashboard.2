@@ -37,9 +37,9 @@ type MerchantApiResponse = {
   [key: string]: unknown;
 };
 
-const menuCache=createMenuReadCache<any[]>({
+const menuCache=createMenuReadCache<MenuItem[]>({
  storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)},
- validate:(value,scope)=>{if(!Array.isArray(value))throw Error("Invalid menu cache.");return validateMerchantMenu(value,JSON.parse(scope)[1]);},
+ validate:(value,scope)=>{if(!Array.isArray(value))throw Error("Invalid menu cache.");return validateMerchantMenu(value,JSON.parse(scope)[1]) as unknown as MenuItem[];},
 });
 let menuProof:{uid:string;shop:VerifiedMerchantShop;time:number}|null=null;
 let proofGeneration=0;
@@ -195,7 +195,7 @@ export class MerchantApi {
     return data.shop;
   }
 
-  static async getMenuItems(shopId: string | number, force=false): Promise<any[]> {
+  static async getMenuItems(shopId: string | number, force=false): Promise<MenuItem[]> {
     const uid = auth.currentUser?.uid;
     if(!uid)throw new MerchantApiError("Sign in to load your menu.");
     const generation=proofGeneration;

@@ -84,22 +84,40 @@
     --surface-container-highest: #e2e1e0;
   }
   .dark {
-    --surface-container-lowest: #0c0e0f;
-    --surface-container-low: #1a1c1e;
-    --surface-container: #1e2022;
-    --surface-container-high: #282a2c;
-    --surface-container-highest: #333537;
+    color-scheme: dark;
+    --surface-container-lowest: #2b3038;
+    --surface-container-low: #282d35;
+    --surface-container: #303640;
+    --surface-container-high: #353d48;
+    --surface-container-highest: #404957;
+    /* Rebind aliases on the same dark scope. Root-resolved aliases otherwise
+       inherit the light theme's white cards when text has already changed. */
+    --color-surface-container-lowest: var(--surface-container-lowest);
+    --color-surface-container-low: var(--surface-container-low);
+    --color-surface-container: var(--surface-container);
+    --color-surface-container-high: var(--surface-container-high);
+    --color-surface-container-highest: var(--surface-container-highest);
 
-    --color-surface: #121314;
-    --color-on-surface: #e6e1df;
-    
-    --color-on-surface-variant: #d8c2bb;
-    --color-outline: #a08d89;
-    --color-outline-variant: #53433f;
-    
-    --color-primary-container: #852a00;
-    --color-on-primary-container: #ffdbcf;
-    --color-primary-light: #2a0e00;
+    --color-surface: #20242b;
+    --color-on-surface: #f5f7fa;
+    --color-on-surface-variant: #c7d0db;
+    --color-outline: #8793a3;
+    --color-outline-variant: #596575;
+
+    --color-primary: #ffad73;
+    --color-on-primary: #291609;
+    --color-primary-container: #573321;
+    --color-on-primary-container: #ffd8bc;
+    --color-primary-light: #33291f;
+    --color-tertiary: #8ee2d4;
+    --color-on-tertiary: #042921;
+    --color-tertiary-container: #24443f;
+    --color-on-tertiary-container: #b2f4e8;
+    --color-error: #fca5a5;
+    --color-error-container: #50292c;
+    --color-on-error: #2c1112;
+    --color-primary-fixed: #5c3520;
+    --color-on-primary-fixed: #ffe2cf;
   }
 }
 
@@ -163,3 +181,35 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .localeats-nav-notice-wiggle { animation: none !important; }
 }
+
+/* Calm, consistent navigation affordance; touch targets do not grow or clip. */
+.le-merchant-mobile-tab,.le-merchant-desktop-tab{transition:color 180ms ease-out,background-color 180ms ease-out;outline-offset:2px}
+.le-merchant-mobile-tab:focus-visible,.le-merchant-desktop-tab:focus-visible{outline:2px solid #c2410c}
+@media(prefers-reduced-motion:reduce){.le-merchant-mobile-tab,.le-merchant-desktop-tab{transition:none!important}}
+
+.le-merchant-filter{transition:color 180ms ease-out,background-color 180ms ease-out}
+.le-merchant-filter:focus-visible{outline:2px solid #c2410c;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.le-merchant-filter{transition:none!important}}
+
+/* Neutral dark surfaces and readable semantic text on accent backgrounds. */
+.dark .bg-primary.text-white{color:var(--color-on-primary)}
+.dark .bg-error.text-white{color:var(--color-on-error)}
+.dark .bg-emerald-600.text-white{background-color:#047857}
+.dark .le-merchant-mobile-tab:focus-visible,.dark .le-merchant-desktop-tab:focus-visible,.dark .le-merchant-filter:focus-visible{outline-color:#ffad73}
+/* Menu typing: visible focus and a stable border, no size shift. */
+.le-menu-input{width:100%;min-height:46px;background:var(--color-surface-container-low);color:var(--color-on-surface);border:1px solid var(--color-outline-variant);border-radius:12px;padding:11px 13px;font-size:16px;font-weight:600;line-height:1.5;outline:none;transition:border-color 180ms ease-out,box-shadow 180ms ease-out;caret-color:var(--color-primary)}
+.le-menu-input::placeholder{color:var(--color-on-surface-variant);opacity:.82;font-weight:500}
+.le-menu-input:focus{border-color:#c2410c;box-shadow:0 0 0 2px #c2410c40}
+.dark .le-menu-input{background:#303640;border-color:#8793a3}
+.dark .le-menu-input:focus{border-color:#ffad73;box-shadow:0 0 0 2px #ffad7360}
+.le-menu-input[aria-invalid="true"]{border-color:var(--color-error);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-error) 25%,transparent)}
+@media(prefers-reduced-motion:reduce){.le-menu-input{transition:none}}
+
+/* Status colors stay readable on their matching neutral/tonal dark surface. */
+.dark .text-emerald-500,.dark .text-emerald-600{color:#8de2b6}
+.dark .text-amber-500,.dark .text-amber-600{color:#ffd287}
+.dark .text-blue-500,.dark .text-blue-600{color:#a9ccff}
+.dark .text-rose-500,.dark .text-rose-600,.dark .text-red-500,.dark .text-red-600{color:#ffb4b4}
+.dark .bg-emerald-50{background-color:#24443a}
+.dark .bg-amber-50{background-color:#473a25}
+.dark .bg-amber-50.text-amber-950{color:#ffe0a6}

@@ -1,7 +1,8 @@
 import * as h from 'react/jsx-runtime';
 import * as R from 'react';
 import QR from 'qrcode';
-import {jsPDF as PDF} from 'jspdf';
+import {createCounterQr} from '../counterSign';
+import {isSessionPhoto} from './normalize.mjs';
 const x=h.jsx,y=h.jsxs, W=1200,H=1697,base='https://www.localeatssa.co.za/';
 const themes=[
  {id:'street',name:'Charcoal flame',hint:'Bold street-food energy',bg:'#211a19',ink:'#fff4e3',accent:'#ff9d46',panel:'#fff8e7'},
@@ -11,7 +12,7 @@ const themes=[
 ];
 const invites=['Hungry?','Your next bite starts here.','Local flavour.','Scan the menu.'];
 const money=p=>Number.isInteger(p)?'R'+p:'R'+p.toFixed(2);
-const localImage=s=>typeof s==='string'&&/^(?:https:\/\/|\/(?!\/))/.test(s);
+const localImage=s=>typeof s==='string'&&(/^(?:https:\/\/|\/(?!\/))/.test(s)||isSessionPhoto(s));
 function link(id){if(!String(id||'').trim())throw Error('Choose a shop');let u=new URL(base);u.searchParams.set('shopId',String(id));return u.href}
 let fontPromise;
 function loadFonts(){return fontPromise??=(async()=>{const files=[['SignOutfit','OutfitBold.ttf','700'],['SignInter','InterRegular.ttf','400'],['SignInter','InterBold.ttf','700']];for(const [name,file,weight] of files){let f=new FontFace(name,'url(/marketing-studio/menu-fonts/'+file+')',{weight});await f.load();document.fonts.add(f)}})().catch(()=>{})}
@@ -23,9 +24,9 @@ function lines(c,text,max,size,weight=700,font='SignOutfit'){c.font=weight+' '+s
 function label(c,text,x,y,width,size,color,maxLines=2,weight=700,align='left',font='SignOutfit'){let arr=lines(c,text,width,size,weight,font);while(arr.length>maxLines&&size>18){size-=2;arr=lines(c,text,width,size,weight,font)};for(let i=0;i<arr.length;i++)txt(c,arr[i],x,y+i*size*1.08,size,color,weight,align,font);return arr.length*size*1.08}
 function crop(c,img,x,y,w,h,r=50){c.save();c.beginPath();c.roundRect(x,y,w,h,r);c.clip();let scale=Math.max(w/img.naturalWidth,h/img.naturalHeight),dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;c.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);c.restore()}
 function circle(c,color,x,y,r){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
-async function qrCanvas(url){const canvas=document.createElement('canvas'),modules=QR.create(url,{errorCorrectionLevel:'H'}).modules.size,scale=Math.max(6,Math.floor(460/(modules+8)));await QR.toCanvas(canvas,url,{errorCorrectionLevel:'H',margin:4,scale,color:{dark:'#121212',light:'#FFFFFF'}});return canvas}
-export async function renderSign({shopName,id,headline,theme,item,showPhoto}){
- await loadFonts();let style=themes.find(v=>v.id===theme)||themes[0],url=link(id),qr=await qrCanvas(url),canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const c=canvas.getContext('2d');if(!c)throw Error('Canvas unavailable');
+async function qrCanvas(url,style='classic'){const canvas=document.createElement('canvas'),modules=QR.create(url,{errorCorrectionLevel:'H'}).modules.size,scale=Math.max(4,Math.floor(460/(modules+8)));const im=await pic(await createCounterQr(url,true,style));canvas.width=canvas.height=(modules+8)*scale;const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(im,0,0,canvas.width,canvas.height);return canvas}
+export async function renderSign({shopName,id,headline,theme,item,showPhoto,qrStyle='classic'}){
+ await loadFonts();let style=themes.find(v=>v.id===theme)||themes[0],url=link(id),qr=await qrCanvas(url,qrStyle),canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const c=canvas.getContext('2d');if(!c)throw Error('Canvas unavailable');
  const im=showPhoto&&localImage(item?.imageUrl)?await pic(item.imageUrl).catch(()=>null):null;
  const title=String(shopName||'').trim();if(!title)throw Error('Shop name missing');
  // Each layout uses a separate composition. Only honest shop photos appear.
@@ -59,40 +60,42 @@ export async function renderSign({shopName,id,headline,theme,item,showPhoto}){
    c.strokeStyle='#bbb';c.lineWidth=4;c.beginPath();c.moveTo(80,845);c.lineTo(1120,845);c.stroke()
  }
  if(im){fill(c,style.panel,78,906,1044,62,18);label(c,item.name,100,948,1000,34,'#27201b',1)}
- // Clear functional area, no artwork, overlay or perspective on the QR.
+ // Branded centre mark inside a high-correction code; quiet zone stays white.
  c.save();if(style.id!=='clean'){c.shadowColor='#00000035';c.shadowBlur=32;c.shadowOffsetY=13}fill(c,style.panel,64,984,1072,576,52);c.restore();
  if(style.id==='clean'){c.strokeStyle='#bbb';c.lineWidth=4;c.beginPath();c.roundRect(64,984,1072,576,52);c.stroke()}
  fill(c,'#fff',88,1020,520,500,25);c.imageSmoothingEnabled=false;c.drawImage(qr,88+Math.floor((520-qr.width)/2),1020+Math.floor((500-qr.height)/2));c.imageSmoothingEnabled=true;
- label(c,'SCAN THE MENU',644,1112,444,63,'#24201a',3);
- label(c,'Open your camera and scan.',644,1294,444,34,'#413831',2,400,'left','SignInter');
+ label(c,'SCAN OR VISIT',644,1112,444,58,'#24201a',2);
+ label(c,'Find local food. Order ahead. Pick up.',644,1262,444,34,'#413831',3,700,'left','SignInter');
  label(c,'Pay at the shop.',644,1400,444,38,'#20201b',1);
  txt(c,'Availability & location apply.',644,1475,24,'#554940',400,'left','SignInter');
  const foot=style.id==='street'?'#fff3e2':style.ink;
  txt(c,'In partnership with LocalEats',600,1610,34,foot,700,'center','SignInter');
- txt(c,'www.localeatssa.co.za',600,1655,28,foot,400,'center','SignInter');
- return {canvas,qr,url,artwork:canvas.toDataURL('image/png'),code:qr.toDataURL('image/png')};
+ label(c,url.replace(/^https?:\/\//,''),600,1655,1050,27,foot,1,400,'center','SignInter');
+ return {canvas,qr,url,imageShown:!!im,artwork:canvas.toDataURL('image/png'),code:qr.toDataURL('image/png')};
 }
 export function CounterSignStudio({shopId,shopName,initialHeadline,items=[]}){
- const [theme,setTheme]=R.useState('street'),[headline,setHeadline]=R.useState(invites.includes(initialHeadline)?initialHeadline:invites[0]),[showPhoto,setPhoto]=R.useState(true),[ready,setReady]=R.useState(null),[status,setStatus]=R.useState(''),[attempt,retry]=R.useState(0);
- const item=items.find(v=>localImage(v.imageUrl)&&Number.isFinite(v.price)&&v.price>=0);
+ const [qrStyle,setQrStyle]=R.useState('classic'),[theme,setTheme]=R.useState('street'),[headline,setHeadline]=R.useState(invites.includes(initialHeadline)?initialHeadline:invites[0]),[showPhoto,setPhoto]=R.useState(true),[selectedItem,setSelectedItem]=R.useState(''),[exporting,setExporting]=R.useState(false),[ready,setReady]=R.useState(null),[status,setStatus]=R.useState(''),[attempt,retry]=R.useState(0);
+ const eligible=items.filter(v=>localImage(v.imageUrl)&&Number.isFinite(v.price)&&v.price>=0);
+ const item=eligible.find(v=>v.id===selectedItem)||eligible[0];
  let url='';try{url=link(shopId)}catch{}
- R.useEffect(()=>{let live=true;setReady(null);setStatus('');renderSign({shopName,id:shopId,headline,theme,item,showPhoto:showPhoto&&theme!=='clean'}).then(out=>{if(live)setReady(out)}).catch(()=>{if(live)setStatus('Could not generate artwork. Please retry.')});return()=>{live=false}},[shopId,shopName,theme,headline,showPhoto,item?.imageUrl,item?.price,item?.name,attempt]);
- function exportPdf(format){if(!ready)return;try{const pdf=new PDF({orientation:'portrait',unit:'mm',format,compress:true}),w=pdf.internal.pageSize.getWidth(),height=pdf.internal.pageSize.getHeight();pdf.addImage(ready.artwork,'PNG',0,0,w,height,undefined,'FAST');pdf.save('LocalEats_Counter_'+format.toUpperCase()+'.pdf');setStatus('Downloaded. Print at actual size and test with your phone.')}catch{setStatus('Export failed. Please try again.')}}
+ R.useEffect(()=>{let live=true;setReady(null);setStatus('');renderSign({shopName,id:shopId,headline,theme,item,showPhoto:showPhoto&&theme!=='clean',qrStyle}).then(out=>{if(live)setReady(out)}).catch(()=>{if(live)setStatus('Could not generate artwork. Please retry.')});return()=>{live=false}},[shopId,shopName,theme,headline,showPhoto,qrStyle,item?.imageUrl,item?.price,item?.name,attempt]);
+ async function exportPdf(format){if(!ready||exporting)return;setExporting(true);try{const {jsPDF:PDF}=await import('jspdf');const pdf=new PDF({orientation:'portrait',unit:'mm',format,compress:true}),w=pdf.internal.pageSize.getWidth(),height=pdf.internal.pageSize.getHeight();pdf.addImage(ready.artwork,'PNG',0,0,w,height,undefined,'FAST');pdf.link(88*w/W,1020*height/H,520*w/W,500*height/H,{url:ready.url});pdf.link(70*w/W,1619*height/H,1060*w/W,55*height/H,{url:ready.url});pdf.save('LocalEats_Counter_'+format.toUpperCase()+'.pdf');setStatus('Downloaded. Print at actual size and test with your phone.')}catch{setStatus('Export failed. Please try again.')}finally{setExporting(false)}}
  const control='min-h-[44px] rounded-xl px-4 py-3 text-sm font-bold border border-outline-variant/20 text-center';
  return y('div',{className:'le-sign-studio grid grid-cols-1 lg:grid-cols-12 gap-6',children:[
  y('section',{className:'lg:col-span-5 min-w-0 rounded-3xl bg-surface-container-lowest border border-outline-variant/15 p-5 sm:p-6 space-y-5',children:[
- x('h3',{className:'font-extrabold text-lg',children:'Create your counter sign'}),x('p',{className:'text-sm text-on-surface-variant',children:'Give customers a reason to scan. Choose a look, then print or download your sign.'}),
+ x('h3',{className:'font-extrabold text-lg',children:'Create your counter sign'}),x('p',{className:'text-sm text-on-surface-variant',children:'Choose a style, then print your sign.'}),
  y('fieldset',{children:[x('legend',{className:'font-extrabold text-sm mb-2',children:'01 · Choose a style'}),x('div',{className:'le-sign-choices',children:themes.map(t=>y('button',{type:'button','aria-pressed':theme===t.id,onClick:()=>setTheme(t.id),className:'le-sign-style '+(theme===t.id?'active':''),children:[x('span',{className:'le-sign-swatch',style:{background:'linear-gradient(135deg,'+t.bg+' 55%,'+t.accent+' 55%)'}}),y('span',{children:[x('strong',{children:t.name}),x('small',{children:t.hint})]}),theme===t.id&&x('span',{'aria-hidden':true,children:'✓'})]},t.id))})]}),
  y('label',{className:'block text-sm font-bold',children:['02 · Short invitation',x('select',{value:headline,onChange:e=>setHeadline(e.target.value),className:'mt-2 w-full rounded-xl p-3 bg-surface-container-high text-on-surface',children:invites.map(v=>x('option',{children:v},v))})]}),
- item&&theme!=='clean'&&y('label',{className:'flex items-center gap-3 min-h-[44px] text-sm font-bold',children:[x('input',{type:'checkbox',checked:showPhoto,onChange:e=>setPhoto(e.target.checked)}),'Use real menu photo & price']}),
- y('div',{className:'rounded-2xl bg-surface-container-low p-4 space-y-2',children:[x('p',{className:'font-bold text-sm',children:'Reliable scan'}),
- x('p',{className:'text-xs text-on-surface-variant',children:'Standard high-contrast QR with a clear white border. Opens your shop menu. Ordering depends on the customer location and current availability.'}),x('p',{className:'text-xs break-all select-all',children:url}),
+ item&&theme!=='clean'&&y('label',{className:'flex items-center gap-3 min-h-[44px] text-sm font-bold',children:[x('input',{type:'checkbox',checked:showPhoto,onChange:e=>setPhoto(e.target.checked)}),'Feature a menu photo and price']}),
+ item&&showPhoto&&theme!=='clean'&&y('label',{className:'block text-sm font-bold',children:['Choose featured menu item',x('select',{value:item.id,onChange:e=>setSelectedItem(e.target.value),className:'mt-2 w-full min-h-11 rounded-xl p-3 bg-surface-container-high text-on-surface',children:eligible.map(v=>x('option',{value:v.id,children:v.name},v.id))})]}),
+ y('div',{className:'rounded-2xl bg-surface-container-low p-4 space-y-2',children:[x('p',{className:'font-bold text-sm',children:'LocalEats branded QR'}),y('label',{className:'block text-xs font-semibold',children:['QR style',x('select',{value:qrStyle,onChange:e=>setQrStyle(e.target.value),className:'mt-1 w-full min-h-11 rounded-xl p-2 bg-surface-container-high text-on-surface',children:[x('option',{value:'classic',children:'Classic squares'}),x('option',{value:'dots',children:'Rounded dots'})]})]}),
+ x('p',{className:'text-xs text-on-surface-variant',children:'Opens your shop menu. Pickup depends on location and availability.'}),x('p',{className:'text-xs break-all select-all',children:url}),
  x('button',{type:'button',className:'min-h-[44px] text-primary font-bold text-sm',onClick:async()=>{try{await navigator.clipboard.writeText(url);setStatus('Shop link copied.')}catch{setStatus('Select the link above to copy it.')}},children:'Copy shop link'})]}),
- x('div',{className:'grid grid-cols-2 gap-3',children:['a4','a5'].map(f=>x('button',{type:'button',disabled:!ready,onClick:()=>exportPdf(f),className:'min-h-[48px] rounded-2xl bg-primary text-on-primary font-bold text-sm disabled:opacity-50',children:f.toUpperCase()+' PDF'},f))}),
+ x('div',{className:'grid grid-cols-2 gap-3',children:['a4','a5'].map(f=>x('button',{type:'button',disabled:!ready||exporting,onClick:()=>exportPdf(f),className:'min-h-[48px] rounded-2xl bg-primary text-on-primary font-bold text-sm disabled:opacity-50',children:exporting?'Creating PDF…':f.toUpperCase()+' PDF'},f))}),
  ready&&y('div',{className:'grid grid-cols-1 gap-2',children:[x('a',{href:ready.artwork,download:'LocalEats-counter-sign.png',className:control,children:'Download print artwork PNG'}),x('a',{href:ready.code,download:'LocalEats-shop-QR.png',className:control,children:'Download QR only'})]}),
  status&&y('div',{role:'status',className:'text-sm text-on-surface-variant',children:[status,!ready&&x('button',{type:'button',onClick:()=>retry(v=>v+1),className:'text-primary font-bold ml-2',children:'Retry'})]}),
  x('p',{className:'text-xs text-on-surface-variant',children:'Print at 100% size, test the code on a phone and avoid glare or folds. Artwork never enables live ordering.'})
  ]}),
- y('section',{className:'lg:col-span-7 min-w-0',children:[y('div',{className:'le-sign-top',children:[x('strong',{children:'Print preview'}),x('span',{children:themes.find(t=>t.id===theme)?.name+' · A4 / A5'})]}),ready?x('img',{className:'le-sign-art',src:ready.artwork,alt:shopName+'. '+headline+' Scan the menu. '+(item&&showPhoto&&theme!=='clean'?money(item.price)+' menu item. ':'')+'Pay at shop. In partnership with LocalEats. www.localeatssa.co.za','data-testid':'counter-sign-preview'}):x('p',{role:'status',className:'rounded-3xl bg-white p-10 text-center text-sm',children:status||'Preparing your print artwork…'}),x('p',{className:'text-xs text-on-surface-variant text-center mt-3',children:'Complete artwork as it will print. No mockup or stretched QR.'})]})
+ y('section',{className:'lg:col-span-7 min-w-0',children:[y('div',{className:'le-sign-top',children:[x('strong',{children:'Print preview'}),x('span',{children:themes.find(t=>t.id===theme)?.name+' · A4 / A5'})]}),ready?x('img',{className:'le-sign-art',src:ready.artwork,alt:shopName+'. '+headline+' Scan the menu. '+(ready.imageShown?item.name+' '+money(item.price)+'. ':'')+'Pay at shop. In partnership with LocalEats. '+url,'data-testid':'counter-sign-preview'}):x('p',{role:'status',className:'rounded-3xl bg-white p-10 text-center text-sm',children:status||'Preparing your print artwork…'}),x('p',{className:'text-xs text-on-surface-variant text-center mt-3',children:'Complete artwork as it will print. No mockup or stretched QR.'})]})
  ]});
 }

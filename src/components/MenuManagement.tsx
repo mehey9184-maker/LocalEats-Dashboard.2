@@ -1,15 +1,13 @@
 import {MerchantApi} from "../services/MerchantApi";
 import {prepareMenuPhoto} from "../services/menuPhotoCompression";
 import {menuWritesUnavailable} from "../services/merchantMenuPolicy";
+import {menuCategoryOptions,menuCategoryValue,CUSTOM_MENU_CATEGORY} from "../services/merchantMenuCategories";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Fuse from "fuse.js";
-import { List } from "react-window";
 import {
   Plus,
-  Sparkles,
   Search,
-  CheckSquare,
-  Square,
+  Check,
   UtensilsCrossed,
   RotateCw,
   Upload,
@@ -26,8 +24,7 @@ import { MerchantPhoto } from "./MerchantPhoto";
 import { isShopOwnedByUser } from "../utils/shopOwnership";
 
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const VirtualizedList = List as any;
+const MENU_PAGE_SIZE=20;
 
 export const DIETARY_TAGS = [
   "Halal",
@@ -201,9 +198,15 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   // Search and Filter states
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState("All");
-  const [selectedItems, setSelectedItems] = useState<(number | string)[]>([]);
+  const [menuPage,setMenuPage]=useState(0);
 
   const [editingPriceId, setEditingPriceId] = useState<number | string | null>(null);
+  const [quickPrice,setQuickPrice]=useState("");
+  const quickPriceExpected=React.useRef<{id:number|string;price:number;scope:string|null}|null>(null);
+  const [quickPriceSaving,setQuickPriceSaving]=useState(false);
+  const [availabilityBusyId,setAvailabilityBusyId]=useState<number|string|null>(null);
+  const [customCategory,setCustomCategory]=useState(false);
+  const [keepAdding,setKeepAdding]=useState(false);
 
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const newMenuId=React.useRef<string|null>(null);
@@ -218,6 +221,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     stock_quantity: "10",
     is_unlimited: false,
   });
+  const [fieldErrors,setFieldErrors]=useState<{name?:string;price?:string;category?:string}>({});
   const [selectedDietaryTags, setSelectedDietaryTags] = useState<string[]>([]);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -282,29 +286,23 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     });
   }, [items, searchTerm, fuseIndex, filterCategory]);
 
-  const categories = useMemo(() => {
-    const defaultCats = [
-      "All",
-      "Breakfast Menu",
-      "Eggs Menu",
-      "Toast Bread",
-      "Sandwiches",
-      "Main Course",
-      "Appetizers",
-      "Desserts",
-      "Beverages",
-    ];
-    items.forEach((item) => {
-      if (item.category && !defaultCats.includes(item.category)) {
-        defaultCats.push(item.category);
-      }
-    });
-    return defaultCats;
-  }, [items]);
+  const maxMenuPage=Math.max(0,Math.ceil(filteredItems.length/MENU_PAGE_SIZE)-1);
+  const activeMenuPage=Math.min(menuPage,maxMenuPage);
+  const pagedItems=filteredItems.slice(activeMenuPage*MENU_PAGE_SIZE,(activeMenuPage+1)*MENU_PAGE_SIZE);
+  React.useEffect(()=>{setMenuPage(0)},[searchTerm,filterCategory,selectedShopId]);
+
+  const categories = useMemo(() => ["All", ...Array.from(new Set(
+    items.map(item => item.category).filter(category => Boolean(category) && category !== "All")
+  ))], [items]);
+  const categoryOptions=useMemo(()=>menuCategoryOptions(items.map(item=>item.category),customCategory?"":formData.category),[items,formData.category,customCategory]);
+  React.useEffect(() => {
+    if (!categories.includes(filterCategory)) setFilterCategory("All");
+  }, [categories, filterCategory]);
 
   const selectedMenuShopId=String((selectedShopId==="all"?userOwnedShops[0]:findVerifiedShop(selectedShopId))?.id??"");
   const selectedMenuScope=user?.id && selectedMenuShopId ? `${user.id}:${selectedMenuShopId}` : null;
   const menuRequest = React.useRef(0);
+  const activeMenuScope=React.useRef(selectedMenuScope);activeMenuScope.current=selectedMenuScope;
   const fetchMenu = useCallback(async (showLoadingSpinner = true) => {
     const request = ++menuRequest.current;
     setMenuError(null);
@@ -318,7 +316,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       if (request === menuRequest.current) { setIsMenuLoading(false); setIsBackgroundSyncing(false); }
     }
   }, [selectedMenuScope,selectedMenuShopId]);
-  React.useLayoutEffect(()=>{menuRequest.current++;setItems([]);++photoGeneration.current;setImageFile(null);setImagePreview(null);setRemovePhoto(false);setIsUploadingImage(false);setEditingItem(null);setActiveMenuSection("list");},[selectedMenuScope]);
+  React.useLayoutEffect(()=>{menuRequest.current++;setItems([]);++photoGeneration.current;setImageFile(null);setImagePreview(null);setRemovePhoto(false);setIsUploadingImage(false);setEditingItem(null);setEditingPriceId(null);quickPriceExpected.current=null;setActiveMenuSection("list");},[selectedMenuScope]);
   useEffect(() => {
     void fetchMenu();
     const refresh=()=>{if(document.visibilityState==="visible"&&navigator.onLine)void fetchMenu(false);};
@@ -329,6 +327,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   }, [fetchMenu]);
 
   const handleAdd = () => {
+    setFieldErrors({});setCustomCategory(false);setKeepAdding(false);
     ++photoGeneration.current;setIsUploadingImage(false);setRemovePhoto(false);
     if(!editableShop){toast.error("Menu editing is unavailable for this shop.");return;}
     newMenuId.current=crypto.randomUUID();
@@ -344,7 +343,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       shop_id: defaultShop?.id || "",
       name: "",
       price: "",
-      category: "Main Course",
+      category: filterCategory!=="All"?filterCategory:"Main Course",
       description: "",
       stock_quantity: "10",
       is_unlimited: false,
@@ -356,6 +355,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   };
 
   const handleEdit = (item: MenuItem) => {
+    setFieldErrors({});setCustomCategory(false);setKeepAdding(false);
     ++photoGeneration.current;setIsUploadingImage(false);setRemovePhoto(false);
     if(menuWritesUnavailable(findVerifiedShop(item.shop_id))){toast.error("Menu editing is unavailable for this shop.");return;}
     if (imagePreview && imagePreview.startsWith("blob:")) {
@@ -379,7 +379,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       shop_id: verifiedShop?.id || "",
       name: item.name,
       price: item.price.toString(),
-      category: item.category || "Main Course",
+      category: item.category?.trim() || "Main Course",
       description: cleanDesc,
       stock_quantity: item.stock_quantity?.toString() || "10",
       is_unlimited: item.stock_quantity === null || item.stock_quantity === -1,
@@ -396,23 +396,38 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     const shop=findVerifiedShop(formData.shop_id || editingItem?.shop_id || editableShop?.id);
     if(!shop||menuWritesUnavailable(shop)||(editingItem&&String(editingItem.shop_id)!==String(shop.id))){toast.error("Menu editing is unavailable for this shop.");return;}
     const price=Number(formData.price);
-    if(!formData.name.trim()||!formData.price.trim()||!Number.isFinite(price)||price<0||price>99999.99||Math.abs(price*100-Math.round(price*100))>1e-7){toast.error("Enter a name and valid price (up to two decimals).");return;}
+    const errors:{name?:string;price?:string;category?:string}={};
+    if(!formData.name.trim())errors.name="Enter an item name.";
+    if(!formData.price.trim()||!Number.isFinite(price)||price<0||price>99999.99||Math.abs(price*100-Math.round(price*100))>1e-7)errors.price="Enter a price from R0 to R99,999.99 (up to two decimals).";
+    if(customCategory&&!formData.category.trim())errors.category="Enter your category name.";
+    if(customCategory&&formData.category.trim().toLowerCase()==="all")errors.category="Choose a category name other than All.";
+    setFieldErrors(errors);
+    if(errors.name||errors.price||errors.category){document.getElementById(errors.name?"menu-item-name":errors.price?"menu-item-price":"menu-custom-category")?.focus();return;}
     const legacyTag=editingItem?.description?.match(/\[Tags:\s*([^\]]+)\]/i)?.[0];
     const description=[formData.description.trim(),legacyTag].filter(Boolean).join(" ");
     const itemId=editingItem?.id||newMenuId.current;
-    if(!itemId){toast.error("Open Add New Item again.");return;}
-    menuWriteInFlight.current=true;setIsSaving(true);
+    if(!itemId){toast.error("Open Add item again.");return;}
+    const requestScope=selectedMenuScope;menuWriteInFlight.current=true;setIsSaving(true);
     try{
       const changes={name:formData.name.trim(),price:Math.round(price*100)/100,category:formData.category.trim(),description,is_available:editingItem?editingItem.is_available:true};
       const expected=editingItem?{name:editingItem.name,price:editingItem.price,category:editingItem.category??null,description:editingItem.description??null,is_available:editingItem.is_available}:undefined;
       const textChanged=!editingItem||Object.entries(changes).some(([key,value])=>(expected as Record<string,unknown>)?.[key]!==value);
       const saved=textChanged?await MerchantApi.writeMenuItem(shop.id,itemId,editingItem?"update":"create",changes,expected):editingItem;
+      if(activeMenuScope.current!==requestScope)return;
       if(editingItem&&(imageFile||removePhoto)){
         try{await MerchantApi.writeMenuPhoto(shop.id,itemId,editingItem.image_url??null,removePhoto?null:imageFile);}
         catch(error){setEditingItem(saved as unknown as MenuItem);toast.error((textChanged?"Menu details saved. ":"")+(error instanceof Error?error.message:"Photo was not confirmed. Refresh the menu before retrying."));void fetchMenu(false);return;}
       }
-      toast.success(editingItem?"Item updated":"Item added");setImageFile(null);setImagePreview(null);setRemovePhoto(false);newMenuId.current=null;setActiveMenuSection("list");void fetchMenu(false);
-    }catch(error){toast.error(error instanceof Error?error.message:"Menu save was not confirmed. Refresh before retrying.");}
+      if(activeMenuScope.current!==requestScope)return;
+      toast.success(editingItem?"Item updated":"Item added");setImageFile(null);setImagePreview(null);setRemovePhoto(false);
+      if(!editingItem&&keepAdding){
+        newMenuId.current=crypto.randomUUID();setCustomCategory(false);setFieldErrors({});
+        // Confirmed save retains shop/category, clears item-specific values for next entry.
+        setFormData(prev=>({...prev,name:"",price:"",description:""}));
+        document.getElementById("menu-item-name")?.focus();
+      }else{newMenuId.current=null;setActiveMenuSection("list");}
+      void fetchMenu(false);
+    }catch(error){if(activeMenuScope.current===requestScope)toast.error(error instanceof Error?error.message:"Menu save was not confirmed. Refresh before retrying.");}
     finally{menuWriteInFlight.current=false;setIsSaving(false);}
   };
 
@@ -420,27 +435,14 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     if(menuWriteInFlight.current)return;
     const shop=findVerifiedShop(item.shop_id);
     if(!shop||menuWritesUnavailable(shop)){toast.error("Menu editing is unavailable for this shop.");return;}
-    menuWriteInFlight.current=true;
+    const requestScope=selectedMenuScope;menuWriteInFlight.current=true;setAvailabilityBusyId(item.id);
     try{
       await MerchantApi.writeMenuItem(shop.id,item.id,"update",{is_available:!item.is_available},{is_available:item.is_available});
+      if(activeMenuScope.current!==requestScope)return;
       setItems(prev=>prev.map(i=>i.id===item.id?{...i,is_available:!item.is_available}:i));
       toast.success(item.is_available?"Item hidden":"Item available");void fetchMenu(false);
-    }catch(error){toast.error(error instanceof Error?error.message:"Availability was not confirmed.");}
-    finally{menuWriteInFlight.current=false;}
-  };
-
-  const toggleSelectItem = (id: number | string) => {
-    setSelectedItems((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleSelectAll = () => {
-    if (selectedItems.length === filteredItems.length) {
-      setSelectedItems([]);
-    } else {
-      setSelectedItems(filteredItems.map((i) => i.id));
-    }
+    }catch(error){if(activeMenuScope.current===requestScope)toast.error(error instanceof Error?error.message:"Availability was not confirmed.");}
+    finally{menuWriteInFlight.current=false;setAvailabilityBusyId(null);}
   };
 
   const handleQuickPriceUpdate = async (itemId: number | string, newPriceStr: string) => {
@@ -448,15 +450,17 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     const item=items.find(i=>i.id===itemId);
     const shop=findVerifiedShop(item?.shop_id);
     const val=Number(newPriceStr);
-    setEditingPriceId(null);
+    const original=quickPriceExpected.current;
+    if(!original||original.id!==itemId||original.scope!==selectedMenuScope||item?.price!==original.price){toast.error("Price changed. Close and reopen the editor.");return;}
     if(!item||!shop||menuWritesUnavailable(shop)||!newPriceStr.trim()||!Number.isFinite(val)||val<0||val>99999.99||Math.abs(val*100-Math.round(val*100))>1e-7){toast.error("Enter a valid price.");return;}
-    menuWriteInFlight.current=true;
+    const requestScope=selectedMenuScope;menuWriteInFlight.current=true;setQuickPriceSaving(true);
     try{
-      await MerchantApi.writeMenuItem(shop.id,item.id,"update",{price:Math.round(val*100)/100},{price:item.price});
+      await MerchantApi.writeMenuItem(shop.id,item.id,"update",{price:Math.round(val*100)/100},{price:original.price});
+      if(activeMenuScope.current!==requestScope)return;
       setItems(prev=>prev.map(i=>i.id===item.id?{...i,price:val}:i));
-      toast.success("Price updated");void fetchMenu(false);
-    }catch(error){toast.error(error instanceof Error?error.message:"Price was not confirmed.");}
-    finally{menuWriteInFlight.current=false;}
+      toast.success("Price updated");setEditingPriceId(null);void fetchMenu(false);
+    }catch(error){if(activeMenuScope.current===requestScope)toast.error(error instanceof Error?error.message:"Price was not confirmed.");}
+    finally{menuWriteInFlight.current=false;setQuickPriceSaving(false);}
   };
 
   // Render Card Component for each item
@@ -472,25 +476,12 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       <div
         key={item.id}
         className={cn(
-          "group relative bg-surface-container-lowest rounded-2xl md:rounded-[2rem] overflow-hidden shadow-xs hover:shadow-lg transition-all duration-200 border flex flex-col justify-between h-full p-4 mb-3",
-          selectedItems.includes(item.id)
-            ? "ring-2 ring-primary ring-offset-2 border-primary/25"
-            : isLowStock
+          "group relative min-w-0 bg-surface-container-lowest rounded-2xl md:rounded-[2rem] overflow-hidden shadow-xs hover:shadow-lg transition-all duration-200 border flex flex-col justify-between h-full p-4",
+          isLowStock
             ? "border-red-500/30 bg-red-500/[0.01]"
             : "border-outline-variant/10"
         )}
       >
-        <button
-          onClick={() => toggleSelectItem(item.id)}
-          className={cn(
-            "absolute top-3 left-3 z-20 p-2 rounded-xl transition-all shadow-lg cursor-pointer",
-            selectedItems.includes(item.id)
-              ? "bg-primary text-on-primary scale-110"
-              : "bg-surface-container-highest/60 text-on-surface-variant backdrop-blur-md border border-outline-variant/10"
-          )}
-        >
-          {selectedItems.includes(item.id) ? <CheckSquare size={18} /> : <Square size={18} />}
-        </button>
 
         <div className="relative h-36 bg-surface-container rounded-xl flex items-center justify-center overflow-hidden shrink-0">
           <MerchantPhoto
@@ -509,63 +500,54 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               </span>
             </div>
           )}
-          <div className="absolute top-2 right-2 bg-surface/90 backdrop-blur-md px-2.5 py-1 rounded-full text-primary font-bold text-xs shadow-xs z-30">
-            {editingPriceId === item.id ? (
-              <input
-                type="number"
-                step="0.01"
-                className="w-16 bg-white dark:bg-zinc-800 text-primary rounded border border-primary/25 px-1 py-0.5 text-xs font-bold outline-none"
-                defaultValue={item.price}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleQuickPriceUpdate(item.id, (e.target as HTMLInputElement).value);
-                  else if (e.key === "Escape") setEditingPriceId(null);
-                }}
-                onBlur={(e) => handleQuickPriceUpdate(item.id, e.target.value)}
-                autoFocus
-              />
-            ) : (
-              <span
-                onClick={() => {if(!menuWritesUnavailable(findVerifiedShop(item.shop_id)))setEditingPriceId(item.id);}}
-                className="cursor-pointer font-bold hover:scale-105 transition-all"
-              >
-                R {Number(item.price || 0).toFixed(2)}
-              </span>
+          <div className="absolute top-2 right-2 max-w-[calc(100%-16px)] rounded-2xl bg-surface/95 backdrop-blur-md text-primary font-bold tabular-nums text-[13px] shadow-xs z-30">
+            {editingPriceId===item.id?(
+              <div role="group" aria-label="Quick price editor" className="flex items-center gap-1 p-1">
+                <input type="number" inputMode="decimal" step="0.01" min="0" max="99999.99" autoFocus aria-label={`New price for ${item.name}`} className="w-[84px] min-h-[44px] rounded-xl bg-surface-container-low border border-outline-variant px-2 text-[16px] font-semibold text-on-surface outline-none focus:border-primary" value={quickPrice} disabled={quickPriceSaving}
+                  onChange={e=>setQuickPrice(e.target.value)}
+                  onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void handleQuickPriceUpdate(item.id,quickPrice)}else if(e.key==="Escape"&&!quickPriceSaving)setEditingPriceId(null)}}/>
+                <button type="button" disabled={quickPriceSaving} onClick={()=>void handleQuickPriceUpdate(item.id,quickPrice)} aria-label="Save price" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-xl bg-primary text-on-primary"><Check size={20} aria-hidden="true"/></button>
+                <button type="button" disabled={quickPriceSaving} onClick={()=>setEditingPriceId(null)} aria-label="Cancel price edit" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-xl bg-surface-container-high text-on-surface"><X size={18} aria-hidden="true"/></button>
+              </div>
+            ):menuWritesUnavailable(findVerifiedShop(item.shop_id))?(
+              <span className="inline-block px-3 py-2">R {Number(item.price||0).toFixed(2)}</span>
+            ):(
+              <button type="button" aria-label={`Edit price for ${item.name}, R ${Number(item.price||0).toFixed(2)}`} onClick={()=>{quickPriceExpected.current={id:item.id,price:item.price,scope:selectedMenuScope};setQuickPrice(String(item.price));setEditingPriceId(item.id)}} className="min-h-[44px] px-3 rounded-full font-bold focus-visible:outline-2 focus-visible:outline-primary">R {Number(item.price||0).toFixed(2)}</button>
             )}
           </div>
         </div>
 
         <div className="mt-3 flex-1 flex flex-col justify-between space-y-2">
           <div>
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-[10px] font-black uppercase tracking-widest text-primary/80">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 mb-1">
+              <span className="text-[12px] font-semibold text-primary/90 [overflow-wrap:anywhere]">
                 {item.category || "General"}
               </span>
               <button
                 onClick={() => toggleAvailability(item)}
-                disabled={menuWritesUnavailable(findVerifiedShop(item.shop_id))}
+                disabled={menuWritesUnavailable(findVerifiedShop(item.shop_id))||availabilityBusyId===item.id}
+                aria-busy={availabilityBusyId===item.id}
                 className={cn(
-                  "text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider cursor-pointer transition-colors",
+                  "min-h-11 text-[12px] font-semibold px-2 rounded-xl cursor-pointer transition-colors",
                   item.is_available
                     ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
                     : "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-500/25"
                 )}
               >
-                {item.is_available ? "Available" : "Hidden"}
+                {availabilityBusyId===item.id?"Saving…":item.is_available ? "Available" : "Hidden"}
               </button>
             </div>
 
-            <h4 className="font-extrabold text-sm text-on-surface line-clamp-1">{item.name}</h4>
-            <p className="text-xs text-on-surface-variant/80 line-clamp-2 mt-0.5">
-              {item.dietary_tags && item.dietary_tags.length > 0
-                ? (item.description || "No description provided.")
-                : (parseDescriptionAndTags(item.description).description || item.description || "No description provided.")}
-            </p>
+            <h4 className="font-bold text-[16px] leading-snug text-on-surface [overflow-wrap:anywhere]">{item.name}</h4>
+            {item.description?.trim()&&<p className="text-[13px] leading-relaxed font-medium text-on-surface-variant line-clamp-2 mt-1 [overflow-wrap:anywhere]">
+              {item.dietary_tags?.length?item.description:parseDescriptionAndTags(item.description).description||item.description}
+            </p>}
             {item.dietary_tags && item.dietary_tags.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1.5">
                 {item.dietary_tags.map((tag) => (
                   <span
                     key={tag}
-                    className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-surface-container-high text-on-surface-variant"
+                    className="text-[11px] font-semibold [overflow-wrap:anywhere] px-2 py-1 rounded-md bg-surface-container-high text-on-surface-variant"
                   >
                     {tag}
                   </span>
@@ -574,22 +556,22 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
             )}
 
             {userOwnedShops.length > 1 && (
-              <div className="flex items-center gap-1 mt-2 text-[10px] font-bold text-on-surface-variant/80 bg-surface-container-high/60 px-2 py-0.5 rounded-md w-fit">
+              <div className="flex items-center gap-1 mt-2 text-xs font-semibold text-on-surface-variant bg-surface-container-high/60 px-2 py-0.5 rounded-md w-fit">
                 <Store size={10} className="text-primary" />
                 <span>{shops.find((s) => String(s.id) === String(item.shop_id))?.name || `Store #${item.shop_id}`}</span>
               </div>
             )}
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-outline-variant/10">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center pt-2 border-t border-outline-variant/10">
             <button
               onClick={() => handleEdit(item)}
               disabled={menuWritesUnavailable(findVerifiedShop(item.shop_id))}
-              className="text-xs font-bold text-primary hover:underline cursor-pointer"
+              className="min-h-11 text-left text-[13px] font-semibold text-primary hover:underline cursor-pointer"
             >
-              Edit Item
+              Edit item
             </button>
-            <span className="text-[10px] font-mono font-bold text-on-surface-variant">
+            <span className="text-[12px] text-right tabular-nums font-medium text-on-surface-variant">
               Stock: {item.stock_quantity == null ? "Not tracked" : item.stock_quantity === -1 ? "∞" : item.stock_quantity}
             </span>
           </div>
@@ -598,37 +580,30 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     );
   };
 
-  // 3. REACT-WINDOW VIRTUALIZED LIST ROW RENDERER
-  const VirtualRow = ({ index, style }: { index: number; style: React.CSSProperties }) => {
-    const item = filteredItems[index];
-    if (!item) return null;
-    return <div style={style}>{renderItemCard(item)}</div>;
-  };
-
   return (
     <div className="w-full space-y-6">
-      <p className="text-xs text-on-surface-variant" role="status">{editableShop?(editableShop.menu_photos_enabled===true?"Edit names, prices, descriptions, categories, availability and compressed photos. Stock and dietary editing are not yet available.":"Edit names, prices, descriptions, categories and availability. Photo, stock and dietary editing are not yet available."):"Menu is read-only until secure menu editing is enabled for your shop."}</p>
-      {menuError && <p role="alert" className="text-sm text-red-600">{menuError}</p>}
+      {activeMenuSection==="list"&&<p className="text-xs text-on-surface-variant" role="status">{editableShop?(editableShop.menu_photos_enabled===true?"Edit names, prices, descriptions, categories, availability and compressed photos. Stock and dietary editing are not yet available.":"Edit names, prices, descriptions, categories and availability. Photo, stock and dietary editing are not yet available."):"Menu is read-only until secure menu editing is enabled for your shop."}</p>}
+      {menuError && <p role="alert" className="text-sm font-semibold text-error">{menuError}</p>}
       {/* Background Revalidating Indicator */}
       {isBackgroundSyncing && (
-        <div className="flex items-center justify-between p-2.5 px-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs font-bold animate-pulse">
+        <div className="flex items-center justify-between p-2.5 px-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-on-surface-variant text-[13px] font-semibold">
           <div className="flex items-center gap-2">
-            <RotateCw size={14} className="animate-spin text-emerald-600" />
-            <span>Syncing latest menu data in background...</span>
+            <RotateCw size={14} className="motion-safe:animate-spin text-on-surface-variant" />
+            <span>Checking menu…</span>
           </div>
-          <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full uppercase">SWR Active</span>
+
         </div>
       )}
 
-      {/* Header and Controls */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-surface-container-lowest p-6 rounded-3xl border border-outline-variant/15 shadow-xs">
+      {/* Header and Controls: list only, to keep editing focused. */}
+      {activeMenuSection==="list"&&<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-surface-container-lowest p-6 rounded-3xl border border-outline-variant/15 shadow-xs">
         <div>
           <h2 className="text-xl font-extrabold text-on-surface flex items-center gap-2">
             <UtensilsCrossed size={22} className="text-primary" />
-            <span>Menu & Inventory Management</span>
+            <span>Menu & inventory</span>
           </h2>
           <p className="text-xs text-on-surface-variant mt-1">
-            Manage your food items, prices and availability.
+            Items, prices and availability.
           </p>
         </div>
 
@@ -636,23 +611,16 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
           <button
             onClick={handleAdd}
             disabled={!editableShop}
-            className="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 transition-all cursor-pointer"
+            className="min-h-[44px] flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 transition-all cursor-pointer"
           >
             <Plus size={16} />
-            <span>Add New Item</span>
-          </button>
-          <button
-            onClick={() => toast.error("Menu import is unavailable. No change was saved.")}
-            className="px-4 py-2.5 rounded-2xl bg-surface-container-high text-on-surface text-xs font-bold flex items-center gap-2 hover:bg-surface-container-highest transition-all cursor-pointer border border-outline-variant/20"
-          >
-            <Sparkles size={16} className="text-amber-500" />
-            <span className="hidden md:inline">Scan Menu PDF/Image</span>
+            <span>Add item</span>
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* Multi-Store Switcher (if merchant has more than 1 store) */}
-      {userOwnedShops.length > 1 && (
+      {activeMenuSection==="list"&&userOwnedShops.length > 1 && (
         <div className="flex items-center gap-2 p-2 bg-surface-container-lowest rounded-2xl border border-outline-variant/15 overflow-x-auto">
           <div className="flex items-center gap-1.5 px-2 text-xs font-bold text-on-surface-variant shrink-0">
             <Store size={14} className="text-primary" />
@@ -712,14 +680,11 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Instant Fuse.js Search by item name, ingredient, tag or category..."
-                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-surface-container-low border border-outline-variant/20 text-xs font-medium text-on-surface outline-none focus:ring-2 focus:ring-primary/40"
+                aria-label="Search by name, description or category"
+                placeholder="Search menu"
+                className="w-full min-h-[44px] pl-10 pr-12 py-3 rounded-full bg-surface-container-low border border-outline-variant/20 text-sm font-semibold text-on-surface outline-none focus:ring-2 focus:ring-primary/40"
               />
-              {searchTerm && (
-                <span className="absolute right-3.5 top-3.5 text-[10px] font-bold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                  Fuse Indexed
-                </span>
-              )}
+              {searchTerm&&<button type="button" aria-label="Clear search" className="absolute right-1 top-0 min-h-[44px] min-w-[44px] grid place-items-center rounded-full text-on-surface-variant" onClick={()=>setSearchTerm("")}><X size={18}/></button>}
             </div>
 
             {/* Category Pills */}
@@ -728,10 +693,11 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 <button
                   key={cat}
                   onClick={() => setFilterCategory(cat)}
+                  aria-pressed={filterCategory===cat}
                   className={cn(
-                    "px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer",
+                    "le-merchant-filter min-h-[44px] px-3 py-1.5 rounded-full text-[13px] font-semibold shrink-0 cursor-pointer",
                     filterCategory === cat
-                      ? "bg-primary text-on-primary shadow-xs"
+                      ? "bg-primary/10 text-[#9a3412] dark:bg-primary/20 dark:text-orange-200"
                       : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
                   )}
                 >
@@ -744,23 +710,16 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
           {/* Item Count and Bulk Actions Bar */}
           <div className="flex items-center justify-between px-2">
             <span className="text-xs font-bold text-on-surface-variant">
-              Showing {filteredItems.length} of {items.length} items
+              {filteredItems.length?activeMenuPage*MENU_PAGE_SIZE+1:0}–{Math.min(filteredItems.length,(activeMenuPage+1)*MENU_PAGE_SIZE)} of {filteredItems.length} items
             </span>
-            {filteredItems.length > 0 && (
-              <button
-                onClick={handleSelectAll}
-                className="text-xs font-bold text-primary hover:underline cursor-pointer"
-              >
-                {selectedItems.length === filteredItems.length ? "Deselect All" : "Select All"}
-              </button>
-            )}
+
           </div>
 
           {/* Render Items with Virtualization or Responsive Grid */}
           {isMenuLoading ? (
             <div className="py-20 text-center space-y-3 bg-surface-container-lowest rounded-3xl border border-outline-variant/15">
               <RotateCw size={32} className="animate-spin text-primary mx-auto" />
-              <p className="text-xs font-bold text-on-surface-variant">Loading menu inventory...</p>
+              <p className="text-xs font-bold text-on-surface-variant">Loading menu…</p>
             </div>
           ) : filteredItems.length === 0 ? (
             <div className="py-16 text-center space-y-3 bg-surface-container-lowest rounded-3xl border border-outline-variant/15 p-6">
@@ -813,33 +772,27 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 </div>
               )}
             </div>
-          ) : filteredItems.length > 20 ? (
-            /* Virtualized Window for Large Inventory */
-            <div className="bg-surface-container-lowest p-2 rounded-3xl border border-outline-variant/15">
-              <VirtualizedList
-                height={600}
-                itemCount={filteredItems.length}
-                itemSize={220}
-                width="100%"
-              >
-                {VirtualRow}
-              </VirtualizedList>
-            </div>
           ) : (
-            /* Standard Grid for Standard Inventory Size */
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {filteredItems.map((item) => renderItemCard(item))}
+            <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 min-w-0">
+              {pagedItems.map((item) => renderItemCard(item))}
             </div>
+            {maxMenuPage>0&&<nav aria-label="Menu pages" className="flex flex-wrap justify-between items-center gap-2 rounded-xl border border-outline-variant/15 p-2">
+              <button type="button" disabled={activeMenuPage===0} onClick={()=>setMenuPage(activeMenuPage-1)} className="min-h-11 px-3 font-semibold text-sm text-primary disabled:opacity-40">Previous</button>
+              <span className="text-[12px] font-semibold text-on-surface-variant">Page {activeMenuPage+1} of {maxMenuPage+1}</span>
+              <button type="button" disabled={activeMenuPage===maxMenuPage} onClick={()=>setMenuPage(activeMenuPage+1)} className="min-h-11 px-3 font-semibold text-sm text-primary disabled:opacity-40">Next</button>
+            </nav>}
+            </>
           )}
         </div>
       )}
 
       {/* Form View */}
       {activeMenuSection === "form" && (
-        <form onSubmit={handleSave} className="bg-surface-container-lowest p-6 rounded-3xl border border-outline-variant/15 space-y-4">
+        <form onSubmit={handleSave} noValidate className="bg-surface-container-lowest p-4 sm:p-6 rounded-3xl border border-outline-variant/30 space-y-4">
           <h3 className="text-xl font-extrabold text-on-surface flex items-center gap-2">
             <UtensilsCrossed size={22} className="text-primary" />
-            <span>{editingItem ? "Edit Item" : "Add New Item"}</span>
+            <span>{editingItem ? "Edit item" : "Add item"}</span>
           </h3>
 
           <div className="space-y-4">
@@ -864,43 +817,72 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
             )}
 
             <div>
-              <label className="block text-sm font-bold text-on-surface mb-1">Name</label>
+              <label htmlFor="menu-item-name" className="block text-sm font-bold text-on-surface mb-1.5">Item name</label>
               <input
+                id="menu-item-name"
                 type="text"
                 required
+                aria-invalid={!!fieldErrors.name}
+                aria-describedby={fieldErrors.name?"menu-item-name-error":undefined}
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full bg-surface-container-high border-none rounded-xl px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary outline-none"
-                placeholder="e.g. Classic Burger"
+                onChange={(e) => {setFormData({ ...formData, name: e.target.value });setFieldErrors(prev=>({...prev,name:undefined}));}}
+                className="le-menu-input"
+                placeholder="e.g. Classic Kota"
               />
+              {fieldErrors.name&&<p id="menu-item-name-error" role="alert" className="text-xs font-semibold text-error mt-1">{fieldErrors.name}</p>}
             </div>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-bold text-on-surface mb-1">Price (R)</label>
+                <label htmlFor="menu-item-price" className="block text-sm font-bold text-on-surface mb-1.5">Price (R)</label>
                 <input
+                  id="menu-item-price"
                   type="number"
+                  inputMode="decimal"
                   required
                   step="0.01"
                   min="0"
+                  max="99999.99"
+                  aria-invalid={!!fieldErrors.price}
+                  aria-describedby={fieldErrors.price?"menu-item-price-error":undefined}
                   value={formData.price}
-                  onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                  className="w-full bg-surface-container-high border-none rounded-xl px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary outline-none"
+                  onChange={(e) => {setFormData({ ...formData, price: e.target.value });setFieldErrors(prev=>({...prev,price:undefined}));}}
+                  className="le-menu-input"
                   placeholder="0.00"
                 />
+                {fieldErrors.price&&<p id="menu-item-price-error" role="alert" className="text-xs font-semibold text-error mt-1">{fieldErrors.price}</p>}
               </div>
               <div>
-                <label className="block text-sm font-bold text-on-surface mb-1">Category</label>
-                <input
-                  type="text"
-                  value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full bg-surface-container-high border-none rounded-xl px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary outline-none"
-                  placeholder="e.g. Mains, Sides"
-                />
+                <label htmlFor="menu-item-category" className="block text-sm font-bold text-on-surface mb-1.5">Category</label>
+                <select id="menu-item-category" aria-invalid={!!fieldErrors.category} aria-describedby={fieldErrors.category?"menu-category-error":undefined} value={customCategory?CUSTOM_MENU_CATEGORY:menuCategoryValue(formData.category)} onChange={e=>{
+                  const value=e.target.value;setFieldErrors(prev=>({...prev,category:undefined}));
+                  setCustomCategory(value===CUSTOM_MENU_CATEGORY);
+                  setFormData(prev=>({...prev,category:value===CUSTOM_MENU_CATEGORY?"":value.slice("category:".length)}));
+                }} className="le-menu-input">
+                  {!formData.category&&!customCategory&&<option value="category:">Choose category</option>}
+                  {categoryOptions.existing.length>0&&<optgroup label="Your menu categories">{categoryOptions.existing.map(cat=><option key={cat} value={menuCategoryValue(cat)}>{cat}</option>)}</optgroup>}
+                  <optgroup label="Common categories">{categoryOptions.suggestions.map(cat=><option key={cat} value={menuCategoryValue(cat)}>{cat}</option>)}</optgroup>
+                  <option value={CUSTOM_MENU_CATEGORY}>Other — add category</option>
+                </select>
+                {customCategory&&<div className="mt-3"><label htmlFor="menu-custom-category" className="block text-sm font-semibold text-on-surface mb-1.5">New category</label><input id="menu-custom-category" value={formData.category} onChange={e=>{setFormData(prev=>({...prev,category:e.target.value}));setFieldErrors(prev=>({...prev,category:undefined}));}} placeholder="e.g. Family meals" aria-invalid={!!fieldErrors.category} aria-describedby={fieldErrors.category?"menu-category-error":undefined} className="le-menu-input"/></div>}
+                {fieldErrors.category&&<p id="menu-category-error" role="alert" className="text-xs font-semibold text-error mt-1">{fieldErrors.category}</p>}
               </div>
             </div>
 
+            <div>
+              <label htmlFor="menu-item-description" className="block text-sm font-bold text-on-surface mb-1.5">Description <span className="text-on-surface-variant font-medium text-xs">(optional)</span></label>
+              <textarea
+                id="menu-item-description"
+                rows={3}
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                className="le-menu-input resize-y"
+                placeholder="Describe this item..."
+              />
+            </div>
+
+            <details className="rounded-2xl border border-outline-variant/30 p-3 space-y-3">
+              <summary className="min-h-[44px] content-center cursor-pointer text-sm font-semibold text-on-surface focus-visible:outline-2 focus-visible:outline-primary">Photo and other details</summary>
             {/* Photo Upload with Cloudinary direct integration */}
             <div>
               <label className="block text-sm font-bold text-on-surface mb-1.5">
@@ -957,83 +939,36 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-bold text-on-surface mb-1">Description</label>
-              <textarea
-                rows={3}
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                className="w-full bg-surface-container-high border-none rounded-xl px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary outline-none resize-none"
-                placeholder="Describe this item..."
-              />
-            </div>
-
-            {/* Dietary Flags */}
-            <div>
-              <label className="block text-sm font-bold text-on-surface mb-1.5">Dietary flags are read-only</label>
-              <div className="flex flex-wrap gap-1.5">
-                {DIETARY_TAGS.map((tag) => {
-                  const isSelected = selectedDietaryTags.includes(tag);
-                  return (
-                    <button
-                      type="button"
-                      disabled
-                      key={tag}
-                      onClick={() => {
-                        setSelectedDietaryTags((prev) =>
-                          isSelected ? prev.filter((t) => t !== tag) : [...prev, tag]
-                        );
-                      }}
-                      className={cn(
-                        "px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer",
-                        isSelected
-                          ? "bg-primary text-on-primary shadow-xs"
-                          : "bg-surface-container-high text-on-surface-variant hover:bg-surface-container-highest"
-                      )}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            
-            <div className="flex items-center gap-2 mt-2">
-              <input
-                type="checkbox"
-                id="unlimitedStock"
-                disabled
-                checked={formData.is_unlimited}
-                onChange={(e) => setFormData({ ...formData, is_unlimited: e.target.checked })}
-                className="w-4 h-4 rounded text-primary focus:ring-primary"
-              />
-              <label htmlFor="unlimitedStock" className="text-sm font-medium text-on-surface cursor-pointer">
-                Stock quantities are not supported
-              </label>
-            </div>
+            {selectedDietaryTags.length>0&&<div className="space-y-1">
+              <p className="text-xs font-semibold text-on-surface-variant">Existing dietary information</p>
+              <p className="text-sm font-medium text-on-surface">{selectedDietaryTags.join(" · ")}</p>
+            </div>}
+            {editingItem&&editingItem.stock_quantity!=null&&<p className="text-xs text-on-surface-variant">Existing stock: {editingItem.stock_quantity===-1?"Unlimited":editingItem.stock_quantity}</p>}
+            </details>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-outline-variant/15 mt-6">
+          {!editingItem&&<label className="min-h-[44px] flex items-center gap-3 text-sm font-semibold text-on-surface cursor-pointer"><input type="checkbox" className="size-5 accent-primary" checked={keepAdding} onChange={e=>setKeepAdding(e.target.checked)}/>Add another after saving</label>}
+          <div className="flex justify-end gap-3 pt-4 border-t border-outline-variant/30 mt-6">
              <button
                 type="button"
                 onClick={() => setActiveMenuSection("list")}
                 disabled={isSaving||isUploadingImage}
-                className="px-6 py-2.5 bg-surface-container-high text-on-surface font-bold text-sm rounded-xl hover:bg-surface-container-highest cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] px-4 py-2.5 bg-surface-container-high text-on-surface font-bold text-sm rounded-xl hover:bg-surface-container-highest cursor-pointer disabled:opacity-50"
              >
                 Cancel
              </button>
              <button
                 type="submit"
                 disabled={isSaving||isUploadingImage}
-                className="px-6 py-2.5 bg-primary text-on-primary font-bold text-sm rounded-xl hover:bg-primary/90 cursor-pointer disabled:opacity-70 flex items-center gap-2"
+                className="min-h-[44px] px-4 py-2.5 bg-primary text-on-primary font-bold text-sm rounded-xl hover:bg-primary/90 cursor-pointer disabled:opacity-70 flex items-center gap-2"
              >
                 {isSaving ? (
                   <>
-                    <RotateCw className="w-4 h-4 animate-spin" />
-                    <span>{isUploadingImage ? "Uploading to Cloudinary..." : "Saving Item..."}</span>
+                    <RotateCw className="w-4 h-4 motion-safe:animate-spin" />
+                    <span>{isUploadingImage ? "Preparing photo…" : "Saving…"}</span>
                   </>
                 ) : (
-                  editingItem ? "Update Item" : "Save Item"
+                  editingItem ? "Save changes" : "Save item"
                 )}
              </button>
           </div>
