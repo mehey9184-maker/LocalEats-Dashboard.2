@@ -476,14 +476,14 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       <div
         key={item.id}
         className={cn(
-          "group relative min-w-0 bg-surface-container-lowest rounded-2xl md:rounded-[2rem] overflow-hidden shadow-xs hover:shadow-lg transition-all duration-200 border flex flex-col justify-between h-full p-4",
+          "group relative min-w-0 bg-surface-container-lowest rounded-le-card overflow-hidden shadow-xs hover:shadow-lg transition-shadow motion-reduce:transition-none duration-200 border flex flex-col justify-between h-full p-[15px]",
           isLowStock
             ? "border-red-500/30 bg-red-500/[0.01]"
             : "border-outline-variant/10"
         )}
       >
 
-        <div className="relative h-36 bg-surface-container rounded-xl flex items-center justify-center overflow-hidden shrink-0">
+        <div className="relative h-36 -mx-2 -mt-2 bg-surface-container rounded-le-inner flex items-center justify-center overflow-hidden shrink-0">
           <MerchantPhoto
             src={isPlaceholderImage(item.image_url) ? "" : getOptimizedCloudinaryUrl(item.image_url)}
             alt={item.name}
@@ -500,19 +500,19 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               </span>
             </div>
           )}
-          <div className="absolute top-2 right-2 max-w-[calc(100%-16px)] rounded-2xl bg-surface/95 backdrop-blur-md text-primary font-bold tabular-nums text-[13px] shadow-xs z-30">
+          <div className={cn("absolute top-0.5 right-1 max-w-[calc(100%-8px)] text-[#9a3412] dark:text-orange-200 font-bold tabular-nums text-[13px] z-30", editingPriceId===item.id?"rounded-le-compact bg-surface/95 backdrop-blur-md shadow-xs top-2 right-2":"")}>
             {editingPriceId===item.id?(
               <div role="group" aria-label="Quick price editor" className="flex items-center gap-1 p-1">
-                <input type="number" inputMode="decimal" step="0.01" min="0" max="99999.99" autoFocus aria-label={`New price for ${item.name}`} className="w-[84px] min-h-[44px] rounded-xl bg-surface-container-low border border-outline-variant px-2 text-[16px] font-semibold text-on-surface outline-none focus:border-primary" value={quickPrice} disabled={quickPriceSaving}
+                <input type="number" inputMode="decimal" step="0.01" min="0" max="99999.99" autoFocus aria-label={`New price for ${item.name}`} className="w-[84px] min-h-[44px] rounded-le-inner bg-surface-container-low border border-outline-variant px-2 text-[16px] font-semibold text-on-surface outline-none focus:border-primary" value={quickPrice} disabled={quickPriceSaving}
                   onChange={e=>setQuickPrice(e.target.value)}
                   onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void handleQuickPriceUpdate(item.id,quickPrice)}else if(e.key==="Escape"&&!quickPriceSaving)setEditingPriceId(null)}}/>
-                <button type="button" disabled={quickPriceSaving} onClick={()=>void handleQuickPriceUpdate(item.id,quickPrice)} aria-label="Save price" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-xl bg-primary text-on-primary"><Check size={20} aria-hidden="true"/></button>
-                <button type="button" disabled={quickPriceSaving} onClick={()=>setEditingPriceId(null)} aria-label="Cancel price edit" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-xl bg-surface-container-high text-on-surface"><X size={18} aria-hidden="true"/></button>
+                <button type="button" disabled={quickPriceSaving} onClick={()=>void handleQuickPriceUpdate(item.id,quickPrice)} aria-label="Save price" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-le-inner bg-primary text-on-primary"><Check size={20} aria-hidden="true"/></button>
+                <button type="button" disabled={quickPriceSaving} onClick={()=>setEditingPriceId(null)} aria-label="Cancel price edit" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-le-inner bg-surface-container-high text-on-surface"><X size={18} aria-hidden="true"/></button>
               </div>
             ):menuWritesUnavailable(findVerifiedShop(item.shop_id))?(
-              <span className="inline-block px-3 py-2">R {Number(item.price||0).toFixed(2)}</span>
+              <span className="le-compact-static bg-surface/95 shadow-xs mt-2 mr-1">R {Number(item.price||0).toFixed(2)}</span>
             ):(
-              <button type="button" aria-label={`Edit price for ${item.name}, R ${Number(item.price||0).toFixed(2)}`} onClick={()=>{quickPriceExpected.current={id:item.id,price:item.price,scope:selectedMenuScope};setQuickPrice(String(item.price));setEditingPriceId(item.id)}} className="min-h-[44px] px-3 rounded-full font-bold focus-visible:outline-2 focus-visible:outline-primary">R {Number(item.price||0).toFixed(2)}</button>
+              <button type="button" aria-label={`Edit price for ${item.name}, R ${Number(item.price||0).toFixed(2)}`} onClick={()=>{quickPriceExpected.current={id:item.id,price:item.price,scope:selectedMenuScope};setQuickPrice(String(item.price));setEditingPriceId(item.id)}} className="le-compact-target font-bold"><span className="le-compact-visual bg-surface/95 shadow-xs">R {Number(item.price||0).toFixed(2)}</span></button>
             )}
           </div>
         </div>
@@ -528,13 +528,11 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 disabled={menuWritesUnavailable(findVerifiedShop(item.shop_id))||availabilityBusyId===item.id}
                 aria-busy={availabilityBusyId===item.id}
                 className={cn(
-                  "min-h-11 text-[12px] font-semibold px-2 rounded-xl cursor-pointer transition-colors",
-                  item.is_available
-                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
-                    : "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-500/25"
+                  "le-compact-target shrink-0 text-[12px] font-semibold",
+                  item.is_available ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-700 dark:text-zinc-300"
                 )}
               >
-                {availabilityBusyId===item.id?"Saving…":item.is_available ? "Available" : "Hidden"}
+                <span className={cn("le-compact-visual",item.is_available?"bg-emerald-500/15":"bg-zinc-500/15")}>{availabilityBusyId===item.id?"Saving…":item.is_available ? "Available" : "Hidden"}</span>
               </button>
             </div>
 
@@ -547,7 +545,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 {item.dietary_tags.map((tag) => (
                   <span
                     key={tag}
-                    className="text-[11px] font-semibold [overflow-wrap:anywhere] px-2 py-1 rounded-md bg-surface-container-high text-on-surface-variant"
+                    className="text-[11px] font-semibold [overflow-wrap:anywhere] px-2 py-1 rounded-le-tag bg-surface-container-high text-on-surface-variant"
                   >
                     {tag}
                   </span>
@@ -556,7 +554,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
             )}
 
             {userOwnedShops.length > 1 && (
-              <div className="flex items-center gap-1 mt-2 text-xs font-semibold text-on-surface-variant bg-surface-container-high/60 px-2 py-0.5 rounded-md w-fit">
+              <div className="flex items-center gap-1 mt-2 text-xs font-semibold text-on-surface-variant bg-surface-container-high/60 px-2 py-0.5 rounded-le-tag w-fit">
                 <Store size={10} className="text-primary" />
                 <span>{shops.find((s) => String(s.id) === String(item.shop_id))?.name || `Store #${item.shop_id}`}</span>
               </div>
@@ -596,7 +594,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       )}
 
       {/* Header and Controls: list only, to keep editing focused. */}
-      {activeMenuSection==="list"&&<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-surface-container-lowest p-6 rounded-3xl border border-outline-variant/15 shadow-xs">
+      {activeMenuSection==="list"&&<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-surface-container-lowest p-6 rounded-le-surface border border-outline-variant/15 shadow-xs">
         <div>
           <h2 className="text-xl font-extrabold text-on-surface flex items-center gap-2">
             <UtensilsCrossed size={22} className="text-primary" />
@@ -611,7 +609,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
           <button
             onClick={handleAdd}
             disabled={!editableShop}
-            className="min-h-[44px] flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 transition-all cursor-pointer"
+            className="min-h-[44px] flex-1 sm:flex-none px-4 py-2.5 rounded-[14px] bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 transition-all cursor-pointer"
           >
             <Plus size={16} />
             <span>Add item</span>
@@ -636,7 +634,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               }
             }}
             className={cn(
-              "px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer",
+              "min-h-11 px-3 py-1.5 rounded-le-capsule text-xs font-bold shrink-0 transition-colors motion-reduce:transition-none cursor-pointer",
               selectedShopId === "all"
                 ? "bg-primary text-on-primary shadow-xs"
                 : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
@@ -656,7 +654,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 }
               }}
               className={cn(
-                "px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer flex items-center gap-1.5",
+                "min-h-11 px-3 py-1.5 rounded-le-capsule text-xs font-bold shrink-0 transition-colors motion-reduce:transition-none cursor-pointer flex items-center gap-1.5",
                 String(selectedShopId) === String(shop.id)
                   ? "bg-primary text-on-primary shadow-xs"
                   : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
@@ -673,7 +671,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       {activeMenuSection === "list" && (
         <div className="space-y-4">
           {/* Fuse.js Instant Search Bar & Filters */}
-          <div className="bg-surface-container-lowest p-4 rounded-3xl border border-outline-variant/15 space-y-3">
+          <div className="bg-surface-container-lowest p-4 rounded-le-surface border border-outline-variant/15 space-y-3">
             <div className="relative">
               <Search size={18} className="absolute left-3.5 top-3.5 text-on-surface-variant/60" />
               <input
@@ -695,13 +693,11 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                   onClick={() => setFilterCategory(cat)}
                   aria-pressed={filterCategory===cat}
                   className={cn(
-                    "le-merchant-filter min-h-[44px] px-3 py-1.5 rounded-full text-[13px] font-semibold shrink-0 cursor-pointer",
-                    filterCategory === cat
-                      ? "bg-primary/10 text-[#9a3412] dark:bg-primary/20 dark:text-orange-200"
-                      : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
+                    "le-merchant-filter le-compact-target text-[13px] font-semibold shrink-0",
+                    filterCategory === cat ? "text-[#9a3412] dark:text-orange-200" : "text-on-surface-variant"
                   )}
                 >
-                  {cat}
+                  <span className={cn("le-compact-visual",filterCategory === cat?"bg-primary/10 dark:bg-primary/20":"bg-surface-container-low")}>{cat}</span>
                 </button>
               ))}
             </div>
@@ -789,7 +785,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
       {/* Form View */}
       {activeMenuSection === "form" && (
-        <form onSubmit={handleSave} noValidate className="bg-surface-container-lowest p-4 sm:p-6 rounded-3xl border border-outline-variant/30 space-y-4">
+        <form onSubmit={handleSave} noValidate className="bg-surface-container-lowest p-4 sm:p-6 rounded-le-surface border border-outline-variant/30 space-y-4">
           <h3 className="text-xl font-extrabold text-on-surface flex items-center gap-2">
             <UtensilsCrossed size={22} className="text-primary" />
             <span>{editingItem ? "Edit item" : "Add item"}</span>
@@ -881,7 +877,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               />
             </div>
 
-            <details className="rounded-2xl border border-outline-variant/30 p-3 space-y-3">
+            <details className="rounded-le-compact border border-outline-variant/30 p-3 space-y-3">
               <summary className="min-h-[44px] content-center cursor-pointer text-sm font-semibold text-on-surface focus-visible:outline-2 focus-visible:outline-primary">Photo and other details</summary>
             {/* Photo Upload with Cloudinary direct integration */}
             <div>
@@ -889,7 +885,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 Item Photo
               </label>
               <div className="flex flex-col sm:flex-row items-start gap-4">
-                <div className="relative w-32 h-32 rounded-2xl bg-surface-container-high border-2 border-dashed border-outline-variant/30 flex items-center justify-center overflow-hidden shrink-0">
+                <div className="relative w-32 h-32 rounded-le-inner bg-surface-container-high border-2 border-dashed border-outline-variant/30 flex items-center justify-center overflow-hidden shrink-0">
                   {imagePreview && !isPlaceholderImage(imagePreview) ? (
                     <>
                       <MerchantPhoto

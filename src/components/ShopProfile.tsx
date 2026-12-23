@@ -23,6 +23,7 @@ import { supabase } from "../lib/supabase";
 import { updateFirestoreShop } from "../lib/firebase";
 import { Shop, User } from "../types";
 import { LeafletMap } from "./LeafletMap";
+import { shopCategoryOptions } from "../utils/shopCategories";
 import { LocationSyncIndicator } from "./LocationSyncIndicator";
 import {
   parseAndNormalizeZAAddress,
@@ -87,8 +88,8 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
     facebook: shop.facebook || "",
     whatsapp: shop.whatsapp || "",
     logo_url: shop.logo_url || "",
-    lat: shop.lat || -25.9964,
-    lng: shop.lng || 28.2268,
+    lat: shop.lat || 0,
+    lng: shop.lng || 0,
   });
 
   const prevShopRef = useRef<{
@@ -167,8 +168,8 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
         facebook: shop.facebook || "",
         whatsapp: shop.whatsapp || "",
         logo_url: shop.logo_url || "",
-        lat: shop.lat || -25.9964,
-        lng: shop.lng || 28.2268,
+        lat: shop.lat || 0,
+        lng: shop.lng || 0,
       });
     }
   }, [
@@ -275,6 +276,14 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!formData.category.trim()) {
+      toast.error("Choose a category or enter your own.");
+      return;
+    }
+    if (!Number.isFinite(formData.lat) || !Number.isFinite(formData.lng) || !formData.lat || !formData.lng || Math.abs(formData.lat) > 90 || Math.abs(formData.lng) > 180) {
+      toast.error("Set your shop pin on the map before saving.");
+      return;
+    }
     const phoneCleaned = formData.phone.replace(/[\s-]/g, "");
     const whatsappCleaned = (formData.whatsapp || "").replace(/[\s-]/g, "");
     const saRegex = /^(?:\+27|0)[0-9]{9}$/;
@@ -531,7 +540,7 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
                 shop.is_active ? "bg-emerald-500 animate-pulse" : "bg-error",
               )}
             />
-            {shop.is_active ? "Live on App" : "Hidden"}
+            {shop.is_active ? "Shop available" : "Shop unavailable"}
           </div>
         </div>
       </header>
@@ -553,7 +562,7 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
                   Primary Location (City / Township)
                 </label>
                 <select
-                  className="w-full h-10 md:h-12 px-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base font-bold text-on-surface"
+                  className="w-full min-h-11 md:min-h-12 px-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base font-bold text-on-surface"
                   value={formData.city}
                   onChange={(e) =>
                     setFormData({ ...formData, city: e.target.value })
@@ -580,7 +589,7 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
                   Shop Name
                 </label>
                 <input
-                  className="w-full h-10 md:h-12 px-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base font-bold text-on-surface"
+                  className="w-full min-h-11 md:min-h-12 px-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base font-bold text-on-surface"
                   value={formData.name}
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
@@ -595,24 +604,23 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
                   Category
                 </label>
                 <select
-                  className="w-full h-10 md:h-12 px-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base"
-                  value={formData.category}
+                  className="w-full min-h-11 md:min-h-12 px-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base"
+                  value={shopCategoryOptions.some(option => option !== "Other" && option === formData.category) ? formData.category : "Other"}
                   onChange={(e) =>
-                    setFormData({ ...formData, category: e.target.value })
+                    setFormData({ ...formData, category: e.target.value === "Other" ? "" : e.target.value })
                   }
                 >
-                  <option>Restaurant</option>
-                  <option>Bakery</option>
-                  <option>Cafe</option>
-                  <option>Street Food</option>
-                  <option>Home Kitchen</option>
+                  {shopCategoryOptions.map(option => <option key={option}>{option}</option>)}
                 </select>
+                {!shopCategoryOptions.some(option => option !== "Other" && option === formData.category) && (
+                  <input aria-label="Other category" maxLength={100} value={formData.category} placeholder="Your category" onChange={e => setFormData({ ...formData, category: e.target.value })} className="w-full min-h-11 px-4 rounded-xl bg-surface-container-low text-sm" />
+                )}
               </div>
               <div className="space-y-2 opacity-50 grayscale pointer-events-none">
                 <label className="text-[10px] md:text-xs font-bold uppercase text-on-surface-variant/60 ml-1">
                   Unique Shop ID
                 </label>
-                <div className="w-full h-10 md:h-12 px-4 rounded-xl bg-surface-container-low flex items-center text-xs font-mono">
+                <div className="w-full min-h-11 md:min-h-12 px-4 rounded-xl bg-surface-container-low flex items-center text-xs font-mono">
                   #LE-SHP-{shop.id}
                 </div>
               </div>
@@ -651,7 +659,7 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
                   className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/40 md:w-[18px] md:h-[18px]"
                 />
                 <input
-                  className="w-full h-10 md:h-12 pl-10 md:pl-12 pr-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base"
+                  className="w-full min-h-11 md:min-h-12 pl-10 md:pl-12 pr-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base"
                   value={formData.location}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -670,7 +678,7 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
                   center={{ lat: formData.lat || -25.9964, lng: formData.lng || 28.2268 }}
                   zoom={13}
                   deliveryRadiusKm={shop?.delivery_radius_km || 10}
-                  deliveryRadiusEnabled={shop?.delivery_radius_enabled ?? true}
+                  deliveryRadiusEnabled={false}
                   onLocationSelect={(lat, lng) => {
                     setFormData((prev) => ({ ...prev, lat, lng }));
                     const controller = new AbortController();
@@ -716,9 +724,10 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
               {/* Real-time Location Sync Status Indicator */}
               <div className="pt-2">
                 <LocationSyncIndicator
+                  pickupOnly
                   locationState={{
-                    lat: formData.lat || -25.9964,
-                    lng: formData.lng || 28.2268,
+                    lat: formData.lat,
+                    lng: formData.lng,
                     address: formData.location || "",
                     city: formData.city || "Tembisa",
                     deliveryRadiusKm: shop?.delivery_radius_km || 10,
@@ -757,7 +766,7 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
                 </label>
                 <input
                   className={cn(
-                    "w-full h-10 md:h-12 px-4 rounded-xl border-none focus:ring-2 transition-all text-sm md:text-base font-bold text-on-surface",
+                    "w-full min-h-11 md:min-h-12 px-4 rounded-xl border-none focus:ring-2 transition-all text-sm md:text-base font-bold text-on-surface",
                     !formData.phone ? "bg-error/5 ring-1 ring-error/20" : "bg-surface-container-low focus:ring-primary/40"
                   )}
                   value={formData.phone}
@@ -774,7 +783,7 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({
                   Email Address
                 </label>
                 <input
-                  className="w-full h-10 md:h-12 px-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base font-bold text-on-surface"
+                  className="w-full min-h-11 md:min-h-12 px-4 rounded-xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/40 transition-all text-sm md:text-base font-bold text-on-surface"
                   value={formData.email}
                   onChange={(e) =>
                     setFormData({ ...formData, email: e.target.value })

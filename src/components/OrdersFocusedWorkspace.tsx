@@ -230,8 +230,8 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
             {([{key:"all",label:"All"},{key:"pending",label:"New"},{key:"preparing",label:"Preparing"},{key:"ready",label:"Ready"}] as const).map(item=>(
               <button key={item.key} type="button" aria-pressed={stage===item.key}
                 onClick={()=>{setStage(item.key);}}
-                className={`shrink-0 min-h-9 rounded-full px-3 text-xs font-bold border transition-colors motion-reduce:transition-none ${stage===item.key?"bg-primary text-on-primary border-primary":"bg-surface-container-low text-on-surface-variant border-transparent"} ${commonFocus}`}>
-                {item.label} <span className={`ml-1 tabular-nums ${stage===item.key?"opacity-80":"opacity-60"}`}>{stageCounts[item.key]}</span>
+                className="le-compact-target shrink-0 text-xs font-bold">
+                <span className={`le-compact-visual border ${stage===item.key?"bg-primary text-on-primary border-primary":"bg-surface-container-low text-on-surface-variant border-transparent"}`}>{item.label} <span className={`ml-1 tabular-nums ${stage===item.key?"opacity-80":"opacity-60"}`}>{stageCounts[item.key]}</span></span>
               </button>
             ))}
           </div>:<div className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-variant">

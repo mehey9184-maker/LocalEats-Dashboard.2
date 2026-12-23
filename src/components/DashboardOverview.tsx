@@ -663,7 +663,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           </button>
         </div>
       )}
-      {orderReadState!=="fresh" && <div role={orderReadState==="failed" ? "alert" : "status"} className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+      {orderReadState!=="fresh" && <div role={orderReadState==="failed" ? "alert" : "status"} className="w-fit max-w-full md:max-w-[42rem] rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40 p-3 text-sm text-amber-950 dark:text-amber-200">
         <p>{orderReadState==="failed" ? "Pickup statuses could not be refreshed. Open Orders to review the last confirmed statuses and retry." : "Loading verified pickup statuses…"}</p>
         <button type="button" onClick={()=>onNavigate("orders")} className="min-h-11 mt-2 px-3 font-bold underline">Open Orders</button>
       </div>}
@@ -940,7 +940,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
       </div>
 
 
-      {currentShop && (!currentShop.phone || !currentShop.whatsapp) && (
+      {currentShop && !currentShop.phone?.trim() && (
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -1493,20 +1493,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
       )}
 
       {/* Recent Activity Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
         <motion.section
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
-          className="lg:col-span-8 bg-surface-container-lowest rounded-[2rem] p-8 border border-outline-variant/10 shadow-sm"
+          className="lg:col-span-8 bg-surface-container-lowest rounded-[2rem] p-4 sm:p-6 border border-outline-variant/10 shadow-sm"
         >
-          <div className="flex justify-between items-center mb-8">
+          <div className="flex justify-between items-center mb-3 sm:mb-4">
             <h2 className="text-xl font-headline font-bold text-on-surface">
               {orderReadState==="failed" ? "Last Confirmed Activity" : "Recent Activity"}
             </h2>
             <button
               onClick={() => onNavigate("orders")}
-              className="text-xs font-bold text-primary hover:underline"
+              className="min-h-11 inline-flex items-center text-xs font-bold text-primary hover:underline"
             >
               View All Activity
             </button>
@@ -1559,11 +1559,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 </motion.div>
               ))}
             {orders.length === 0 && (
-              <div className="py-20 text-center space-y-6">
-                <div className="relative w-24 h-24 mx-auto">
+              <div className="py-5 text-center space-y-3">
+                <div className="relative w-12 h-12 mx-auto">
                    <div className="absolute inset-0 bg-primary/5 rounded-full animate-pulse-slow font-mono" />
                    <div className="absolute inset-0 flex items-center justify-center opacity-20">
-                     <ReceiptText size={48} />
+                     <ReceiptText size={28} />
                    </div>
                 </div>
                 <div className="max-w-xs mx-auto">
@@ -1581,9 +1581,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6 }}
-          className="lg:col-span-4 bg-surface-container-lowest rounded-[2rem] p-8 border border-outline-variant/10 shadow-sm"
+          className="lg:col-span-4 bg-surface-container-lowest rounded-[2rem] p-4 sm:p-6 border border-outline-variant/10 shadow-sm"
         >
-          <div className="flex justify-between items-center mb-8">
+          <div className="flex justify-between items-center mb-3 sm:mb-4">
             <h2 className="text-xl font-headline font-bold text-on-surface">
               Recent Followers
             </h2>
@@ -1613,9 +1613,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 </div>
               ))
             ) : (
-              <div className="py-12 text-center space-y-4">
-                <div className="w-16 h-16 bg-surface-container rounded-full flex items-center justify-center mx-auto text-on-surface-variant/20">
-                  <Users size={32} />
+              <div className="py-5 text-center space-y-3">
+                <div className="w-12 h-12 bg-surface-container rounded-full flex items-center justify-center mx-auto text-on-surface-variant/20">
+                  <Users size={24} />
                 </div>
                 <p className="text-on-surface-variant text-sm font-medium italic">
                   No followers yet.

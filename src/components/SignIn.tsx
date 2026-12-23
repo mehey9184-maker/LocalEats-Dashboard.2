@@ -118,7 +118,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
             Welcome Back
           </h1>
           <p className="text-on-surface-variant font-medium">
-            Taste the finest flavors from your neighborhood
+            Manage your menu and pickup orders
           </p>
         </header>
 
