@@ -25,9 +25,9 @@ const date = (value: string): string | null => {
 };
 // Never spread a Firebase UserRecord: it may contain password hashes, salt,
 // phone, provider details and custom claims. Plan has no authoritative live source yet.
+const summary=(u:DirectoryRecord)=>({uid:u.uid,email:u.email??null,name:u.displayName??null,disabled:u.disabled});
 const view = (u: DirectoryRecord) => ({
-  uid: u.uid, email: u.email ?? null, name: u.displayName ?? null,
-  disabled: u.disabled, email_verified: u.emailVerified,
+  ...summary(u), email_verified: u.emailVerified,
   created_at: date(u.metadata.creationTime), last_sign_in_at: date(u.metadata.lastSignInTime), plan: null,
 });
 const directoryProvider: DirectoryProvider = {
@@ -58,15 +58,16 @@ export function createAdminUserRouter(
   };
   router.head("/",authenticate,authorize,gate,(_req,res)=>{res.status(405).end()});
   router.get("/",authenticate,authorize,gate,async(req,res)=>{
-    const {limit="25",cursor}=req.query;
-    if(Object.keys(req.query).some(key=>!["limit","cursor"].includes(key)) ||
+    const {limit="25",cursor,view:projection="full"}=req.query;
+    if(Object.keys(req.query).some(key=>!["limit","cursor","view"].includes(key)) ||
+       (projection!=="full"&&projection!=="summary") ||
        typeof limit!=="string" || !/^\d{1,2}$/.test(limit) || Number(limit)<1 || Number(limit)>50 ||
        (cursor!==undefined && (typeof cursor!=="string" || cursor.length<1 || cursor.length>2048 || cursor.trim()!==cursor))){
       res.status(400).json({success:false,error:"Invalid account page."});return;
     }
     try {
       const page=await provider.listUsers(Number(limit),cursor as string|undefined);
-      res.json({success:true,users:page.users.map(view),next_cursor:page.pageToken??null});
+      res.json({success:true,users:page.users.map(projection==="summary"?summary:view),next_cursor:page.pageToken??null});
     } catch {res.status(503).json({success:false,error:"Account directory unavailable. Try again."});}
   });
   // Search body avoids putting email/UID in URL access logs. This is read-only,
@@ -74,7 +75,8 @@ export function createAdminUserRouter(
   router.post("/search",authenticate,authorize,gate,async(req,res)=>{
     const b=req.body;
     if(Object.keys(req.query).length || !b || typeof b!=="object" || Array.isArray(b) ||
-       Object.keys(b).length!==2 || !["uid","email"].includes(b.kind) ||
+       Object.keys(b).some(k=>!["kind","value","view"].includes(k)) || !["uid","email"].includes(b.kind) ||
+       (b.view!==undefined&&b.view!=="summary"&&b.view!=="full") ||
        typeof b.value!=="string" || b.value!==b.value.trim() || b.value.length<1 ||
        b.value.length>(b.kind==="uid"?128:254) || /[\x00-\x1f\x7f]/.test(b.value) ||
        (b.kind==="email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.value))){
@@ -82,12 +84,27 @@ export function createAdminUserRouter(
     }
     try {
       const user=b.kind==="email"?await provider.getUserByEmail(b.value):await provider.getUser(b.value);
-      res.json({success:true,users:[view(user)],next_cursor:null});
+      res.json({success:true,users:[b.view==="summary"?summary(user):view(user)],next_cursor:null});
     } catch(e){
       if(e && typeof e==="object" && "code" in e && e.code==="auth/user-not-found"){
         res.json({success:true,users:[],next_cursor:null});return;
       }
       res.status(503).json({success:false,error:"Account search unavailable. Try again."});
+    }
+  });
+  // The owner only requests a full account record when opening its detail view.
+  // UID is carried in the body rather than an access-log URL.
+  router.post("/details",authenticate,authorize,gate,async(req,res)=>{
+    const b=req.body;
+    if(Object.keys(req.query).length || !b || typeof b!=="object" || Array.isArray(b) ||
+       Object.keys(b).length!==1 || typeof b.uid!=="string" || b.uid.length<1 || b.uid.length>128 ||
+       b.uid!==b.uid.trim() || /[\x00-\x1f\x7f]/.test(b.uid)){
+      res.status(400).json({success:false,error:"Enter an exact account ID."});return;
+    }
+    try {const user=await provider.getUser(b.uid);res.json({success:true,user:view(user)});}
+    catch(e){
+      if(e&&typeof e==="object"&&"code" in e&&e.code==="auth/user-not-found"){res.status(404).json({success:false,error:"Account not found."});return;}
+      res.status(503).json({success:false,error:"Account details unavailable. Try again."});
     }
   });
   return router;

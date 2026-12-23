@@ -1,3 +1,4 @@
+import {invalidateOwnerOverviewCache} from "../lib/adminOverviewCache.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftAssertConsent, draftHash, draftReplayCreation, DraftContractError } from "../contracts/pickupDraft.js";
 import { assertShopCanAcceptOrder, calculateAuthoritativePrice, calculateDistanceKm, OrderContractError,
@@ -117,7 +118,9 @@ export async function createPickup(client: RpcClient, repository: OrderRepositor
     payment_method:input.payment_method,customer_name:customer.name,phone:customer.phone,email:customer.email,
     address:customer.address,city:customer.city,notes:[...input.items.map(l=>l.notes),customer.delivery_instructions].filter(Boolean).join(" • ") || null,
     launch_location:request.location};
-  return persistedResult(await pickupRpc(client,"pickup_create_order",{p_uid:uid,p_intent_hash:hash,p_record:record}));
+  const result=persistedResult(await pickupRpc(client,"pickup_create_order",{p_uid:uid,p_intent_hash:hash,p_record:record}));
+  if(!result.replayed)invalidateOwnerOverviewCache();
+  return result;
 }
 export async function commandPickup(client:RpcClient,uid:string,orderId:string,action:PickupAction,raw:unknown) {
   const body=object(raw); onlyKeys(body,["command_id","expected_revision",...(action==="confirm_payment" ? ["payment_method"] : []),
@@ -128,7 +131,9 @@ export async function commandPickup(client:RpcClient,uid:string,orderId:string,a
   if ((action==="reject" || action==="cancel") && (typeof body.reason!=="string" || !body.reason.trim() || body.reason.trim().length>500)) return fail(400,"INVALID_CANCELLATION");
   if (action==="confirm_payment" && body.payment_method!=="cash" && body.payment_method!=="card_machine") return fail(400,"INVALID_PAYMENT_METHOD");
   if (action==="collect" && body.handover_confirmed!==true) return fail(400,"HANDOVER_CONFIRMATION_REQUIRED");
-  return persistedResult(await pickupRpc(client,"pickup_order_command",{p_uid:uid,p_order_id:orderId,p_action:action,p_command_id:body.command_id,
+  const result=persistedResult(await pickupRpc(client,"pickup_order_command",{p_uid:uid,p_order_id:orderId,p_action:action,p_command_id:body.command_id,
     p_expected_revision:body.expected_revision,p_reason:typeof body.reason==="string" ? body.reason.trim() : null,
     p_payment_method:body.payment_method ?? null,p_handover_confirmed:body.handover_confirmed===true}));
+  if(!result.replayed)invalidateOwnerOverviewCache();
+  return result;
 }

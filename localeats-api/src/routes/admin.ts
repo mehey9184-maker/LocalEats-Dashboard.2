@@ -8,6 +8,7 @@ import { supabaseAdmin } from "../lib/supabaseAdmin.js";
 import { adminRiderRouter } from "./adminRiders.js";
 import { createAdminUserRouter, canReadAdminUsers } from "./adminUsers.js";
 import { createAdminOverviewRouter, canReadAdminOverview } from "./adminOverview.js";
+import { invalidateOwnerOverviewCache } from "../lib/adminOverviewCache.js";
 import { createAdminAccountGrowthRouter, canReadAdminAccountGrowth } from "./adminAccountGrowth.js";
 
 const router = Router();
@@ -255,6 +256,7 @@ router.get(
         email: req.authUser.email,
         role: req.adminUser.role,
         user_directory_enabled: canReadAdminUsers(req.authUser.uid),
+        user_directory_summaries_enabled: canReadAdminUsers(req.authUser.uid),
         owner_overview_enabled: canReadAdminOverview(req.authUser.uid),
         account_growth_enabled: canReadAdminAccountGrowth(req.authUser.uid),
       },
@@ -487,6 +489,7 @@ router.post(
         return;
       }
 
+      invalidateOwnerOverviewCache(); // confirmed database write; process-local only
       const updatedShop = normalizeRpcShop(data);
       if (!updatedShop) {
         console.error("Shop approval RPC returned an invalid result shape");

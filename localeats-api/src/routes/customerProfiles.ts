@@ -1,3 +1,4 @@
+import {invalidateOwnerOverviewCache} from "../lib/adminOverviewCache.js";
 import {Router, type RequestHandler} from "express";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {authenticateFirebase, type AuthenticatedRequest} from "../middleware/authenticateFirebase.js";
@@ -123,6 +124,7 @@ export function makeCustomerProfilesRouter(options:Options){
     try{
       const uid=req.authUser!.uid;
       const profile=await options.store.write(uid,req.authUser!.email,update);
+      invalidateOwnerOverviewCache(); // count may change; process-local only
       if(!profile||profile.user_id!==uid){
         res.status(503).json({success:false,code:"PROFILE_SAVE_UNCONFIRMED"});return;
       }
