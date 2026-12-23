@@ -37,6 +37,14 @@ begin
   if p_actor_uid=p_target_uid or exists(select 1 from public.admin_users where firebase_uid=p_target_uid) then
     raise exception using errcode='LE403',message='ADMIN_TARGET_PROTECTED';
   end if;
+  -- Serialize claims for a target across concurrent transactions. A hash
+  -- collision only delays an unrelated claim; it cannot grant access.
+  perform pg_catalog.pg_advisory_xact_lock(174263,pg_catalog.hashtext(p_target_uid));
+  if exists (
+    select 1 from public.owner_admin_action_requests r
+    left join public.owner_admin_action_results o using(request_id)
+    where r.target_uid=p_target_uid and (o.request_id is null or o.outcome='uncertain')
+  ) then return false; end if;
   insert into public.owner_admin_action_requests(request_id,actor_uid,target_uid,action,reason_code)
     values(p_request_id,p_actor_uid,p_target_uid,p_action,p_reason_code)
     on conflict(request_id) do nothing;

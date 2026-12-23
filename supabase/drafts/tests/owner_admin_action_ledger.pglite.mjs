@@ -27,12 +27,14 @@ try{
  assert.equal(await begin(),true);
  assert.equal(await begin(),false,'repeat request must not re-run provider action');
  assert.equal(await begin(id,'fixture-owner','different-account'),false,'same id never claims another target');
+ assert.equal(await begin(id2,'fixture-owner','fixture-account','unblock_account','access_restored'),false,'a distinct request must not race a pending target');
  assert.equal(await finish(id,'fixture-other'),false,'different actor cannot complete');
  assert.equal(await finish(),true);
  assert.equal(await finish(id,'fixture-owner','failed'),false,'outcome immutable');
  assert.equal(await begin(id2,'fixture-owner','fixture-account','send_password_reset','account_support'),true);
  assert.equal(await finish(id2,'fixture-owner','uncertain'),true);
- assert.equal(await begin(id3,'fixture-owner','fixture-account','unblock_account','access_restored'),true);
+ assert.equal(await begin(id3,'fixture-owner','fixture-account','unblock_account','access_restored'),false,'uncertain target requires reconciliation, not another mutation');
+ assert.equal(await begin(id3,'fixture-owner','another-fictional-account','unblock_account','access_restored'),true);
  const results=(await db.query('select r.request_id,o.outcome from public.owner_admin_action_requests r left join public.owner_admin_action_results o using(request_id) order by r.request_id')).rows;
  assert.deepEqual(results,[{request_id:id,outcome:'succeeded'},{request_id:id2,outcome:'uncertain'},{request_id:id3,outcome:null}]);
  await assert.rejects(db.exec("update public.owner_admin_action_results set outcome='failed'"),/permission denied/);
