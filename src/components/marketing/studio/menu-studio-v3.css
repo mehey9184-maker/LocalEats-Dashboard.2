@@ -138,3 +138,27 @@
 .le-menu-paper-footer b{font-size:11px;overflow-wrap:anywhere}
 .le-menu-paper-footer p{font-size:11px;line-height:1.4}
 @media(max-width:900px){.le-menu-paper:not(.le-menu-clean) .le-menu-kicker{font-size:14px}.le-menu-scan-cta{font-size:12px}}
+
+/* Classic restaurant list is an independent, restrained print design. */
+.le-menu-paper.le-menu-bistro{background:#fff;gap:15px;padding:27px;color:#27231f;border:solid 1px #d9cdc2;box-shadow:0 12px 35px #36241215}
+.le-menu-bistro::before{content:'';position:absolute;inset:12px;border:1px solid var(--menu-accent);pointer-events:none;opacity:.62}
+.le-bistro-header{position:relative;isolation:isolate;min-height:95px;border-bottom:1px solid #d7cec5;padding:6px 0 15px;overflow:hidden}
+.le-bistro-header h2{font-family:LEMenuOutfit,system-ui,sans-serif;font-size:clamp(25px,4vw,37px);font-weight:800;line-height:1.12;overflow-wrap:anywhere;margin:0;color:#27231f}
+.le-bistro-header h3{font-size:16px;letter-spacing:.085em;color:var(--menu-accent);font-weight:800;margin:8px 0}
+.le-bistro-header p{font-size:11px;line-height:1.45;max-width:85%;overflow-wrap:anywhere;margin:3px 0}
+.le-bistro-watermark{position:absolute;right:0;top:-20px;width:42%;height:145px;object-fit:cover;filter:grayscale(1);opacity:.055;z-index:-1;pointer-events:none}
+.le-bistro-list{flex:1;display:block;min-width:0}
+.le-bistro-two{columns:2;column-gap:20px;column-rule:1px solid #eee8e0}
+.le-bistro-list section{margin:0 0 20px;break-inside:avoid}
+.le-bistro-list h3{font-weight:800;font-size:15px;letter-spacing:.07em;color:var(--menu-accent);text-transform:uppercase;margin:0 0 7px;overflow-wrap:anywhere}
+.le-bistro-item{margin:0 0 10px;min-width:0;break-inside:avoid}
+.le-bistro-price-row{display:flex;align-items:baseline;gap:5px;min-width:0;line-height:1.4}
+.le-bistro-price-row strong{font-size:13px;font-weight:750;min-width:0;overflow-wrap:anywhere}
+.le-bistro-price-row b{white-space:nowrap;flex:none;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.le-bistro-leader{flex:1 1 16px;min-width:5px;border-bottom:1px dotted #a89e94;align-self:baseline}
+.le-bistro-item p{font-size:11px;color:#625b53;line-height:1.4;margin:3px 0 0;overflow-wrap:anywhere}
+.le-bistro-footer{border-top:1px solid #d7cec5;padding:12px 0 0;display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:auto}
+.le-bistro-footer>div{min-width:0}
+.le-bistro-footer p,.le-bistro-footer b{font-size:10px;line-height:1.45;margin-top:5px;overflow-wrap:anywhere}
+.le-menu-mini.bistro{background:#fffaf0;border:1px solid #a46146}.le-menu-mini.bistro .mini-line{border-bottom:1px dotted #967567;background:transparent}
+@media(max-width:900px){.le-menu-paper.le-menu-bistro{padding:17px;gap:12px}.le-menu-bistro::before{inset:7px}.le-bistro-two{columns:1}.le-bistro-header h2{font-size:25px}.le-bistro-price-row strong,.le-bistro-price-row b{font-size:12px}.le-bistro-list h3{font-size:13px}}

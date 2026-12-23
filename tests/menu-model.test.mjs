@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {MENU_TEMPLATES,groupRows,loadDesign,money,accentText,paginate} from '../src/components/marketing/studio/menu-studio-model.mjs';
-test('styles are three expressive choices plus an ink saver',()=>{assert.deepEqual(MENU_TEMPLATES.map(x=>x.id),['signature','street','fresh','clean'])});
+test('styles include three expressive choices, a classic restaurant menu and ink saver',()=>{assert.deepEqual(MENU_TEMPLATES.map(x=>x.id),['signature','street','fresh','bistro','clean'])});
 test('price exact and invalid prices rejected',()=>{assert.equal(money(25),'R25.00');assert.equal(money(25.5),'R25.50');for(const x of [-1,NaN,Infinity])assert.throws(()=>money(x))});
 test('unknown preferences are normalised',()=>{const d=loadDesign({template:'foo',accent:'not-css',format:'letter',title:'x'.repeat(100),qr:false});assert.equal(d.template,'signature');assert.equal(d.format,'a4');assert.equal(d.accent,'#C2410C');assert.equal(d.title.length,50);assert.equal(d.qr,false)});
 test('accent text contrast switches by luminance',()=>{assert.equal(accentText('#ffffff'),'#000000');assert.equal(accentText('#000000'),'#ffffff');assert.equal(accentText('#C2410C'),'#ffffff')});

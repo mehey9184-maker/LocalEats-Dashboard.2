@@ -2,6 +2,7 @@ export const MENU_TEMPLATES=[
  {id:'signature',name:'Golden hour',hint:'Warm flowing gold · sculpted photo',accent:'#A63B12',art:'golden'},
  {id:'street',name:'Charcoal flame',hint:'Ember backdrop · dramatic contrast',accent:'#C2410C',art:'street'},
  {id:'fresh',name:'Garden pop',hint:'Lime green · lively layered shapes',accent:'#23583B',art:'fresh'},
+ {id:'bistro',name:'Classic restaurant',hint:'Fine borders · dotted prices',accent:'#9A3412',art:''},
  {id:'clean',name:'Ink saver',hint:'Simple and affordable print',accent:'#334155',art:''}
 ];
 export const menuDefaults={template:'signature',title:'FOOD MENU',tagline:'',accent:'#A63B12',format:'a4',descriptions:true,qr:true,hero:true,heroItemId:'',includeDetails:false,itemPhotos:true};
@@ -32,4 +33,7 @@ export function printShopDetails(shop,enabled){
  return result;
 }
 
-export function thumbnailRows(rows,heroId,enabled,template){return enabled&&template!=='clean'?rows.filter(r=>r.imageUrl&&r.id!==heroId).slice(0,6):[]}
+export function thumbnailRows(rows,heroId,enabled,template){return enabled&&template!=='clean'&&template!=='bistro'?rows.filter(r=>r.imageUrl&&r.id!==heroId).slice(0,6):[]}
+
+export function bistroColumns(format,count){return format==='a4'&&count>=18?2:1}
+export function bistroLeaderBounds(left,nameWidth,right,priceWidth){const from=left+nameWidth+2,to=right-priceWidth-2;return to-from>=4?{from,to}:null}
