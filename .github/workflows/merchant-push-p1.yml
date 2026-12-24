@@ -21,6 +21,11 @@ on:
       - 'src/services/notificationDataSaver.ts'
       - 'supabase/drafts/pickup_notification_shop_context.sql'
       - 'supabase/drafts/tests/pickup_notification_shop_context.pglite.mjs'
+      - 'src/contracts/pickupNotificationTiming*'
+      - 'localeats-api/src/contracts/pickupNotificationTiming*'
+      - 'supabase/drafts/pickup_meal_reviews_15min.sql'
+      - 'tests/review/pickup-review-timing-rehearsal.mjs'
+      - 'tests/timing/**'
       - '.github/workflows/merchant-push-p1.yml'
   workflow_dispatch:
 permissions:
@@ -55,3 +60,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/push-sql" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.6.4
           ln -s "$RUNNER_TEMP/push-sql/node_modules" supabase/drafts/tests/node_modules
           node supabase/drafts/tests/pickup_notification_shop_context.pglite.mjs --candidate
+          export PGLITE_MODULE="$RUNNER_TEMP/push-sql/node_modules/@electric-sql/pglite/dist/index.js"
+          node tests/review/pickup-review-timing-rehearsal.mjs
+          node tests/review/pickup-review-rehearsal.mjs
+          node tests/timing/pending-expiry-rehearsal.mjs

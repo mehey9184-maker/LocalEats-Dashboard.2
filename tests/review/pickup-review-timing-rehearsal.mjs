@@ -1,0 +1,51 @@
+// Isolated disposable PGlite; no Supabase connection, no hosted writes.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
+const db=new PGlite();
+const ids={due:'00000000-0000-4000-8000-000000000001',early:'00000000-0000-4000-8000-000000000002',unpaid:'00000000-0000-4000-8000-000000000003',foreign:'00000000-0000-4000-8000-000000000004'};
+const one=async(sql,params=[])=>Object.values((await db.query(sql,params)).rows[0])[0];
+const action=(uid,id,kind,rating=null,comment=null)=>one('select public.pickup_meal_review_action($1,$2,$3,$4,$5)',[uid,id,kind,rating,comment]);
+const prompt=uid=>one('select public.pickup_meal_review_prompt($1)',[uid]);
+try{
+ await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
+ create table public.shops(id text primary key,name text);
+ create table public.orders(id uuid primary key,shop_id text references public.shops(id),user_id text,delivery_type text,status text,payment_status text);
+ create table public.pickup_order_events(id uuid default gen_random_uuid() primary key,order_id uuid references public.orders(id),kind text,occurred_at timestamptz,unique(order_id,kind));
+ insert into public.shops values('shop','Fixture');
+ insert into public.orders values('${ids.due}','shop','customer','collection','collected','paid'),('${ids.early}','shop','customer','collection','collected','paid'),('${ids.unpaid}','shop','customer','collection','collected','unpaid'),('${ids.foreign}','shop','other','collection','collected','paid');
+ insert into public.pickup_order_events(order_id,kind,occurred_at)values('${ids.due}','collected',now()-interval '16 minutes'),('${ids.early}','collected',now()-interval '14 minutes'),('${ids.unpaid}','collected',now()-interval '16 minutes'),('${ids.foreign}','collected',now()-interval '16 minutes');
+ grant select on public.shops,public.orders,public.pickup_order_events to service_role;`);
+ await db.exec(readFileSync('supabase/drafts/pickup_meal_reviews.sql','utf8'));
+ // Baseline mode intentionally exercises original 20-minute policy, not the candidate.
+ if(process.env.PICKUP_REVIEW_TIMING_BASELINE!=='1')await db.exec(readFileSync('supabase/drafts/pickup_meal_reviews_15min.sql','utf8'));
+ await db.exec('set role service_role');
+ const p=await prompt('customer');
+ assert.equal(p.order_id,ids.due);
+ assert.equal(Date.parse(p.available_at)-Date.parse(p.collected_at),15*60_000);
+ await assert.rejects(()=>action('customer',ids.early,'submit',5),/REVIEW_NOT_DUE/);
+ await assert.rejects(()=>action('customer',ids.unpaid,'submit',5),/REVIEW_NOT_ELIGIBLE/);
+ await assert.rejects(()=>action('customer',ids.foreign,'submit',5),/REVIEW_NOT_ELIGIBLE/);
+ const later=await action('customer',ids.due,'later');
+ assert.equal(later.status,'later');assert.ok(Date.parse(later.available_at)>Date.now()+59*60_000);
+ assert.equal((await action('customer',ids.due,'later')).available_at,later.available_at);
+ await assert.rejects(()=>action('customer',ids.due,'submit',4),/REVIEW_NOT_DUE/);
+ assert.equal((await prompt('customer')).order_id,ids.early);
+ await db.exec('reset role');
+ await db.query("update public.pickup_meal_reviews set available_at=now()-interval '1 minute' where order_id=$1",[ids.due]);
+ await db.exec('set role service_role');
+ assert.equal((await action('customer',ids.due,'submit',4)).status,'submitted');
+ assert.equal((await action('customer',ids.due,'submit',4)).status,'submitted');
+ await assert.rejects(()=>action('customer',ids.due,'skip'),/REVIEW_FINAL/);
+ assert.equal((await action('other',ids.foreign,'skip')).status,'skipped');
+ assert.equal((await action('other',ids.foreign,'skip')).status,'skipped');
+ await assert.rejects(()=>action('other',ids.foreign,'submit',4),/REVIEW_FINAL/);
+ await db.exec('reset role');
+ assert.equal(await one("select count(*)::int from public.orders where status='collected' and payment_status='paid'"),3);
+ await db.exec('set role anon');
+ await assert.rejects(()=>prompt('customer'),/permission denied/);
+ await assert.rejects(()=>action('customer',ids.due,'skip'),/permission denied/);
+ await db.exec('reset role; set role authenticated');
+ await assert.rejects(()=>prompt('customer'),/permission denied/);
+ console.log('PASS 15-minute server eligibility, old 20-minute gate replaced only in fixture, one-hour Later/idempotency, terminal actions, owner/payment/role guards unchanged');
+}finally{await db.close();}
