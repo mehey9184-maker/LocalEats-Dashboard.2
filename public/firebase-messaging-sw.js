@@ -1,6 +1,7 @@
 /* LocalEats merchant FCM worker. Separate scope from PWA offline worker.
  * These Firebase app identifiers are PUBLIC configuration, not credentials.
  */
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const destination = new URL('/',self.location.origin);
@@ -35,10 +36,24 @@ self.addEventListener('push',event=>{
   if(typeof id!=='string'||!id.trim())return;
   event.waitUntil(showMerchantNotification(payload));
 });
+// Serialize authorization and display with sign-out across tabs and worker restarts.
+const PUSH_STATE = 'localeats-merchant-push-state-v1';
+async function withAuthorizedInstallation(data, display) {
+  if(!self.navigator?.locks || typeof data?.installation_id!=='string')return;
+  await self.navigator.locks.request(PUSH_STATE,async()=>{
+    let state;
+    try {
+      const response=await self.caches.match('/__localeats-merchant-push-state',{cacheName:PUSH_STATE});
+      state=await response?.json();
+    }catch{return;}
+    if(state?.enabled!==true || !state.uid || state.installation!==data.installation_id)return;
+    await display();
+  });
+}
 async function showMerchantNotification(payload){
   // Data-only messages: never turn a synthetic connectivity check into an order.
   if(payload.data?.type==='merchant_push_test'){
-    return self.registration.showNotification('LocalEats notification test',{
+    return withAuthorizedInstallation(payload.data,()=>self.registration.showNotification('LocalEats notification test',{
       body:'This is a test alert. No customer order or payment was created.',
       icon:'/pwa-icon-192.png',badge:'/notification-badge.png',
       tag:'localeats-push-test-'+payload.data.test_id.slice(0,80),renotify:false,
@@ -48,7 +63,7 @@ async function showMerchantNotification(payload){
         if(new URL(tab.url).origin===self.location.origin)
           tab.postMessage({type:'merchant-push-test-system-created'});
       }
-    });
+    }));
   }
   if(payload.data?.type!=='pickup_new_order')return;
   const shop=shopPushName(payload.data?.shop_name);
@@ -86,9 +101,12 @@ async function notificationDataSaver(){
 }
 async function showBrandedShopPush(title,options,data) {
   const image=shopPushCover(data?.shop_cover_url);
-  if(image && !(await notificationDataSaver())){
-    try { await self.registration.showNotification(title,{...options,image});return; }
-    catch { /* The system may not support expanded image notifications. */ }
-  }
-  return self.registration.showNotification(title,options);
+  const useImage=image && !(await notificationDataSaver());
+  return withAuthorizedInstallation(data,async()=>{
+    if(useImage){
+      try { await self.registration.showNotification(title,{...options,image});return; }
+      catch { /* The system may not support expanded image notifications. */ }
+    }
+    return self.registration.showNotification(title,options);
+  });
 }

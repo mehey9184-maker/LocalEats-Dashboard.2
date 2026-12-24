@@ -2,6 +2,7 @@ import {useState,useCallback,useEffect,useRef} from "react";
 import {toast} from "sonner";
 import {onAuthStateChanged} from "firebase/auth";
 import {auth,requestNotificationPermissionAndGetToken} from "../lib/firebase";
+import {beginPushRegistration,clearMerchantPush,confirmPushRegistration,reconcileMerchantPush,retryPushRevocations} from "../lib/merchantPushState";
 import {MerchantApi} from "../services/MerchantApi";
 
 export type RoleType="rider"|"client"|"merchant";
@@ -12,16 +13,12 @@ interface PushNotificationHook {
   disablePushNotifications:()=>Promise<void>;
   urlBase64ToUint8Array:(base64String:string)=>Uint8Array;
 }
-const INSTALL_PREFIX="localeats-merchant-push-installation:";
-const VALID_INSTALLATION=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const installationKey=(uid:string)=>INSTALL_PREFIX+uid;
-
 /**
  * Web push registration is a server-acknowledged, account-scoped state:
  * - permission granted does not imply server registration
  * - only a stored, previously acknowledged installation is auto-revalidated
  * - switching Firebase users invalidates prior UI status immediately
- * - disabling requires the API to revoke the installation before reporting off
+ * - disabling turns off browser display immediately and queues server cleanup
  * - no browser permission is requested in background or on a timer
  * The verified API orders inbox remains authoritative if FCM is unavailable.
  */
@@ -38,7 +35,7 @@ export const usePushNotifications=(initialState=false):PushNotificationHook=>{
   },[]);
 
   const canUsePush=()=>typeof window!=="undefined" &&
-    "Notification" in window && "serviceWorker" in navigator &&
+    "Notification" in window && "serviceWorker" in navigator && Boolean(navigator.locks && window.caches) &&
     window.isSecureContext && Boolean(import.meta.env.VITE_FIREBASE_VAPID_KEY);
 
   const revalidate=useCallback(async(uid:string,epoch:number)=>{
@@ -47,15 +44,18 @@ export const usePushNotifications=(initialState=false):PushNotificationHook=>{
       setPushEnabled(false);
       return;
     }
-    const existing=localStorage.getItem(installationKey(uid));
-    if(!existing || !VALID_INSTALLATION.test(existing))return;
     inFlight.current=true;
+    const user=auth.currentUser;
+    const isCurrent=()=>user?.uid===uid && auth.currentUser===user && sequence.current===epoch;
     try {
+      const attempt=await beginPushRegistration(uid,false,isCurrent);
+      if(!attempt)return;
       const token=await requestNotificationPermissionAndGetToken();
-      if(auth.currentUser?.uid!==uid || sequence.current!==epoch)return;
+      if(!isCurrent())return;
       if(!token){setPushEnabled(false);return;}
-      const confirmed=await MerchantApi.registerPushDevice(existing,token);
-      if(sequence.current===epoch && auth.currentUser?.uid===uid) setPushEnabled(confirmed);
+      const confirmed=await confirmPushRegistration(attempt,isCurrent,
+        canSend=>MerchantApi.registerPushDevice(attempt.installation,token,canSend));
+      if(isCurrent())setPushEnabled(confirmed);
     }catch{
       if(sequence.current===epoch)setPushEnabled(false);
     }finally{inFlight.current=false;}
@@ -63,23 +63,34 @@ export const usePushNotifications=(initialState=false):PushNotificationHook=>{
 
   useEffect(()=>{
     const unsubscribe=onAuthStateChanged(auth,user=>{
+      if(user!==auth.currentUser)return;
       const epoch=++sequence.current;
       setPushEnabled(false);
       const uid=user?.uid;
-      if(uid)void revalidate(uid,epoch);
+      void Promise.resolve(reconcileMerchantPush(uid,()=>user===auth.currentUser)).then(()=>{
+        if(uid && user===auth.currentUser){
+          void retryPushRevocations(uid,id=>MerchantApi.revokePushDevice(id,uid)).catch(()=>{});
+          void revalidate(uid,epoch);
+        }
+      }).catch(()=>{});
     });
     // Foreground recovery rechecks existing consent/token after long periods
     // offline; it never silently opts-in an unregistered account.
     const refresh=()=>{
       const uid=auth.currentUser?.uid;
-      if(uid && document.visibilityState==="visible")void revalidate(uid,sequence.current);
+      if(uid && document.visibilityState==="visible"){
+        void retryPushRevocations(uid,id=>MerchantApi.revokePushDevice(id,uid)).catch(()=>{});
+        void revalidate(uid,sequence.current);
+      }
     };
     window.addEventListener("focus",refresh);
+    window.addEventListener("online",refresh);
     document.addEventListener("visibilitychange",refresh);
     return()=>{
       ++sequence.current;
       unsubscribe();
       window.removeEventListener("focus",refresh);
+      window.removeEventListener("online",refresh);
       document.removeEventListener("visibilitychange",refresh);
     };
   },[revalidate]);
@@ -104,23 +115,24 @@ export const usePushNotifications=(initialState=false):PushNotificationHook=>{
     setPushBusy(true);
     setPushEnabled(false);
     const epoch=sequence.current;
+    const user=auth.currentUser;
+    const isCurrent=()=>auth.currentUser===user && sequence.current===epoch;
     try{
+      const attempt=await beginPushRegistration(userId,true,isCurrent);
+      if(!attempt)return;
       const token=await requestNotificationPermissionAndGetToken();
+      if(!isCurrent())return;
       if(!token){
         toast.error("Browser notification permission or device registration failed. Orders still refresh in-app.");
         return;
       }
-      if(auth.currentUser?.uid!==userId || sequence.current!==epoch)return;
-      const key=installationKey(userId);
-      const old=localStorage.getItem(key);
-      const installation=old && VALID_INSTALLATION.test(old) ? old : crypto.randomUUID();
-      const saved=await MerchantApi.registerPushDevice(installation,token);
-      if(auth.currentUser?.uid!==userId || sequence.current!==epoch)return;
+      const saved=await confirmPushRegistration(attempt,isCurrent,
+        canSend=>MerchantApi.registerPushDevice(attempt.installation,token,canSend));
+      if(!isCurrent())return;
       if(!saved){
         toast.error("LocalEats could not confirm this device. Orders still refresh in-app.");
         return;
       }
-      localStorage.setItem(key,installation);
       setPushEnabled(true);
       toast.success("Merchant device registered. Browser delivery still depends on network and system permissions.");
     }catch{
@@ -135,27 +147,18 @@ export const usePushNotifications=(initialState=false):PushNotificationHook=>{
     if(inFlight.current)return;
     const uid=auth.currentUser?.uid;
     if(!uid){setPushEnabled(false);return;}
-    const key=installationKey(uid),installation=localStorage.getItem(key);
-    if(!installation || !VALID_INSTALLATION.test(installation)){
-      localStorage.removeItem(key);
-      setPushEnabled(false);
-      return;
-    }
     inFlight.current=true;
     setPushBusy(true);
-    const epoch=sequence.current;
+    const epoch=++sequence.current;
     try{
-      const revoked=await MerchantApi.unregisterPushDevice(installation);
+      await clearMerchantPush(uid);
       if(auth.currentUser?.uid!==uid || sequence.current!==epoch)return;
-      if(!revoked){
-        toast.error("Could not confirm push was disabled on the server. Retry while connected.");
-        return;
-      }
-      localStorage.removeItem(key);
       setPushEnabled(false);
-      toast.success("LocalEats push notifications disabled for this merchant device.");
+      void retryPushRevocations(uid,id=>MerchantApi.revokePushDevice(id,uid)).catch(()=>{});
+      if(auth.currentUser?.uid===uid && sequence.current===epoch)
+        toast.success("Push notifications turned off on this browser.");
     }catch{
-      toast.error("The server could not confirm device removal. Retry to disable.");
+      toast.error("Could not turn off push on this browser. Please retry.");
     }finally{
       inFlight.current=false;
       setPushBusy(false);

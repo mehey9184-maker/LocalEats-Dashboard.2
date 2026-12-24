@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
+import {authorizedWorkerStorage, installation} from "./helpers/merchant-push-worker.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const sw=read("public/firebase-messaging-sw.js");
 const cfg=JSON.parse(read("firebase-applet-config.json"));
@@ -15,8 +16,9 @@ const delivery=read("localeats-api/src/orders/merchantPush.ts");
 
 test("merchant FCM worker uses complete public configuration and one browser notice",async()=>{
  const seen={};
+ const storage=authorizedWorkerStorage();
  const ctx={
-  self:{location:{origin:"https://dashboard.localeatssa.co.za"},
+  self:{navigator:{locks:storage.locks},caches:{match:storage.match},location:{origin:"https://dashboard.localeatssa.co.za"},
     addEventListener:(name,handler)=>{seen[name]=handler;},
     registration:{showNotification:async(title,options)=>{seen.alert={title,options};}}},
   importScripts:()=>{},URL,clients:{matchAll:async()=>[],openWindow:async()=>{}},
@@ -27,7 +29,7 @@ test("merchant FCM worker uses complete public configuration and one browser not
  for(const key of ["apiKey","appId","projectId","messagingSenderId"]){
   assert.ok(seen.config[key]);assert.equal(seen.config[key],cfg[key]);
  }
- await send({data:{type:"pickup_new_order",order_id:"synthetic-id"}});
+ await send({data:{type:"pickup_new_order",order_id:"synthetic-id",installation_id:installation}});
  assert.equal(seen.alert.title,"LocalEats · New pickup order");
  assert.equal(seen.alert.options.data.type,"pickup_new_order");
  assert.ok(!seen.alert.options.body.includes("synthetic-id"));
@@ -43,9 +45,9 @@ test("merchant push registration never takes over PWA or reports success on OS p
  assert.match(sdk,/scope:"\/firebase-cloud-messaging-push-scope\/"/);
  assert.match(sdk,/if \(!activeVapidKey\) return null/);
  assert.match(hook,/VITE_FIREBASE_VAPID_KEY/);
- assert.match(hook,/await MerchantApi\.registerPushDevice\(installation,token\)/);
+ assert.match(hook,/canSend=>MerchantApi\.registerPushDevice\(attempt\.installation,token,canSend\)/);
  assert.match(hook,/if\(!saved\)\{/);
- assert.match(hook,/if\(auth\.currentUser\?\.uid!==userId \|\| sequence\.current!==epoch\)return;/);
+ assert.match(hook,/if\(!isCurrent\(\)\)return;/);
  assert.match(hook,/setPushEnabled\(true\)/);
  assert.doesNotMatch(hook,/\.from\(['"]push_subscriptions['"]\)/);
  assert.match(api,/this\.getMerchantShop\(\)/);

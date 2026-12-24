@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
+import {authorizedWorkerStorage, installation} from "./helpers/merchant-push-worker.mjs";
 import {readFileSync} from "node:fs";
 const sw=readFileSync("public/firebase-messaging-sw.js","utf8");
 const ORIGIN="https://dashboard.localeatssa.co.za";
 function fixture(visible){
  const listeners=[],alerts=[],messages=[];let backgroundHandler;
  const tabs=[{url:ORIGIN+"/",visibilityState:visible?"visible":"hidden",postMessage:m=>messages.push(m)}];
- const self={location:{origin:ORIGIN},registration:{showNotification:async(title,options)=>{alerts.push({title,options});}},
+ const storage=authorizedWorkerStorage();
+ const self={navigator:{locks:storage.locks},caches:{match:storage.match},location:{origin:ORIGIN},registration:{showNotification:async(title,options)=>{alerts.push({title,options});}},
    addEventListener:(name,fn)=>{if(name==="push")listeners.push(fn);}};
  const firebase={initializeApp:()=>{},messaging:()=>{
   // The SDK forwards data-only pushes to page listeners when any window appears visible.
@@ -23,8 +25,8 @@ function fixture(visible){
  return {alerts,messages,async send(payload){const pending=[];const event={data:{json:()=>payload},waitUntil:p=>pending.push(p)};
   for(const fn of listeners)fn(event);await Promise.all(pending);}};
 }
-const testPush={from:"281496568360",priority:"high",data:{type:"merchant_push_test",test_id:"fixture-1"}};
-const orderPush={from:"281496568360",data:{type:"pickup_new_order",order_id:"fixture-order"}};
+const testPush={from:"281496568360",priority:"high",data:{type:"merchant_push_test",test_id:"fixture-1",installation_id:installation}};
+const orderPush={from:"281496568360",data:{type:"pickup_new_order",order_id:"fixture-order",installation_id:installation}};
 for(const visible of [true,false]){
  test("merchant test creates exactly one system alert regardless of visibility="+visible,async()=>{
   const f=fixture(visible);await f.send(testPush);assert.equal(f.alerts.length,1);

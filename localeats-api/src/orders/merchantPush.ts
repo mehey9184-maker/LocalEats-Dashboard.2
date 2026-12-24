@@ -13,7 +13,7 @@ export interface CommittedPickup {
 export type MerchantPushSender=(token:string,orderId:string,context:Record<string,string>)=>Promise<unknown>;
 export interface MerchantPushLookup {
   findOwner(shopId:string):Promise<string|({uid:string}&ShopPushContext)|null>;
-  findTokens(ownerUid:string):Promise<string[]>;
+  findTokens(ownerUid:string):Promise<{token:string;installationId:string}[]>;
 }
 export async function tryMerchantPickupPush(
   lookup:MerchantPushLookup,order:CommittedPickup,replayed:boolean,
@@ -37,14 +37,14 @@ export async function tryMerchantPickupPush(
     const owner=typeof shop==="string"?shop:shop?.uid;
     const context=shop&&typeof shop==="object"?publicShopPushContext(shop):{};
     if(!owner)return {attempted:0,accepted:0};
-    const tokens=(await budget.run(()=>lookup.findTokens(owner))).filter(t=>typeof t==="string" && t.length>=20).slice(0,5);
-    if(!tokens.length)return {attempted:0,accepted:0};
-    const results=await Promise.allSettled(tokens.map(t=>budget.run(()=>sender(t,order.id,context))));
+    const devices=(await budget.run(()=>lookup.findTokens(owner))).filter(t=>typeof t.token==="string" && t.token.length>=20 && Boolean(t.installationId)).slice(0,5);
+    if(!devices.length)return {attempted:0,accepted:0};
+    const results=await Promise.allSettled(devices.map(({token,installationId})=>budget.run(()=>sender(token,order.id,{...context,installation_id:installationId}))));
     const accepted=results.filter(r=>r.status==="fulfilled").length;
     // No order IDs, tokens or customer PII in provider diagnostics.
-    console.info(`[pickup-push] Merchant provider result attempted=${tokens.length} accepted=${accepted}`);
-    if(accepted<tokens.length) console.warn("[pickup-push] Some merchant FCM attempts were not accepted.");
-    return {attempted:tokens.length,accepted};
+    console.info(`[pickup-push] Merchant provider result attempted=${devices.length} accepted=${accepted}`);
+    if(accepted<devices.length) console.warn("[pickup-push] Some merchant FCM attempts were not accepted.");
+    return {attempted:devices.length,accepted};
   }catch{
     // Never return a fake failure for a successfully persisted pickup order.
     console.warn("[pickup-push] Merchant push unavailable; authoritative inbox remains available.");
