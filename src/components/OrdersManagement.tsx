@@ -65,7 +65,7 @@ import {
   type QueuedPrintJob,
 } from "../utils/escPosEngine";
 import { isRiderOnline } from "../utils/availabilityChecker";
-import { Order, Shop, OrderStatus, RiderProfile, Message, RiderConnection } from "../types";
+import { Order, Shop, OrderStatus, Message, RiderConnection } from "../types";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { Pagination } from "./Pagination";
 import { useAuthGuard } from "../hooks/useAuthGuard";
@@ -664,42 +664,17 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
           }
         }
 
-        const riderIds = finalConns.map((c) => c.rider_id).filter(Boolean) as string[];
-
-        const profiles: Record<string, RiderProfile> = {};
-        if (riderIds.length > 0) {
-          try {
-            const { data: profData, error: profErr } = await supabase
-              .from("rider_profiles")
-              .select("id, is_online, full_name, phone, status, vehicle_type, rating, current_latitude, current_longitude")
-              .in("id", riderIds);
-
-            if (!profErr && profData && Array.isArray(profData)) {
-              (profData as unknown as RiderProfile[]).forEach((p) => {
-                profiles[p.id] = p;
-              });
-            }
-          } catch {
-            // ignore
-          }
-        }
-
         const now = new Date();
         const processed: RiderConnection[] = finalConns.map((conn) => {
-          const profile = conn.rider_id ? profiles[conn.rider_id] : null;
           const isInHouse = conn.connection_code === "IN-HOUSE";
           const isBound = Boolean(conn.rider_id);
           const isExpired = !isBound && !isInHouse && conn.expires_at && new Date(conn.expires_at) < now;
           return {
             ...conn,
-            is_online: profile?.is_online || (isInHouse ? true : (isBound ? (conn.is_online ?? true) : false)),
-            rider_name: profile?.full_name || conn.rider_name || "In-House Express Fleet",
-            rider_phone: profile?.phone || conn.rider_phone || currentShopPhone || "+27 82 000 0000",
-            status: (profile?.status === "online" ? "active" : profile?.status || (isExpired ? "expired" : isInHouse ? "active" : conn.status || "active")) as RiderConnection["status"],
-            vehicle_type: profile?.vehicle_type || "Road",
-            rating: profile?.rating || 5.0,
-            current_latitude: profile?.current_latitude,
-            current_longitude: profile?.current_longitude,
+            is_online: isInHouse ? true : (isBound ? (conn.is_online ?? true) : false),
+            rider_name: conn.rider_name || "In-House Express Fleet",
+            rider_phone: conn.rider_phone || currentShopPhone || "+27 82 000 0000",
+            status: isExpired ? "expired" : isInHouse ? "active" : conn.status || "active",
           };
         });
         const activeConnections = processed.filter((r) => r.rider_id !== null || r.connection_code === "IN-HOUSE");
@@ -736,14 +711,6 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
     "We have received your order and are starting to prepare it!",
   );
   const [estimatedTime, setEstimatedTime] = useState("20-30 mins");
-
-  const avgPrepTime = useMemo(() => {
-    const pendingCount = orders.filter(
-      (o) => o.status === "pending" || o.status === "preparing",
-    ).length;
-    // Base 12 mins + 1.5 mins per pending order, capped at 45
-    return Number(Math.min(12 + pendingCount * 1.5, 45)).toFixed(1);
-  }, [orders]);
 
   const submitRiderRating = async (orderId: string, riderId: string, rating: number) => {
     if(!rating) return;
@@ -1092,35 +1059,6 @@ Notes: "${order.notes || "None"}"
     navigator.clipboard.writeText(textReceipt)
       .then(() => toast.success("Receipt copied as plain-text! Ready to send on WhatsApp."))
       .catch(() => toast.error("Failed to copy receipt to clipboard"));
-  };
-
-  const calculateDynamicETA = (order: Order) => {
-    if (!order.rider_id || !order.lat || !order.lng || order.delivery_status === "delivered") {
-       return order.estimated_delivery_time || "20-30 mins";
-    }
-
-    const assignedRider = connectedRiders.find((r) => r.rider_id === order.rider_id) as RiderConnection & { current_latitude?: number, current_longitude?: number };
-    if (!assignedRider || !assignedRider.current_latitude || !assignedRider.current_longitude) {
-       return order.estimated_delivery_time || "20-30 mins";
-    }
-
-    const R = 6371;
-    const dLat = (order.lat - assignedRider.current_latitude) * Math.PI / 180;
-    const dLon = (order.lng - assignedRider.current_longitude) * Math.PI / 180;
-    const a = 
-      Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(assignedRider.current_latitude * Math.PI / 180) * Math.cos(order.lat * Math.PI / 180) * 
-      Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
-    const d = R * c;
-
-    const timeMinutes = Math.max(5, Math.round(d * 4)); // 15km/h avg
-
-    if (order.delivery_status === "finding_rider" || order.delivery_status === "accepted") {
-        return `${Math.round(timeMinutes + Number(avgPrepTime))} mins`;
-    }
-
-    return `${timeMinutes} mins`;
   };
 
   const [startDate, setStartDate] = useState<string>("");
@@ -1635,10 +1573,10 @@ Notes: "${order.notes || "None"}"
                             )}
                           </div>
                           <div className="flex items-center gap-2 mt-1">
-                            {order.estimated_delivery_time || calculateDynamicETA(order) ? (
+                            {order.estimated_delivery_time ? (
                               <div className="flex items-center gap-2 text-xs text-amber-600 font-bold bg-amber-50 px-2 py-1 rounded-lg">
                                 <Timer size={12} />
-                                <span>ETA: {calculateDynamicETA(order)}</span>
+                                <span>ETA: {order.estimated_delivery_time}</span>
                               </div>
                             ) : (
                               <div className="flex items-center gap-2 text-xs text-zinc-500 font-bold bg-zinc-50 px-2 py-1 rounded-lg">
@@ -1912,13 +1850,13 @@ Notes: "${order.notes || "None"}"
                                 </p>
                               </div>
                             )}
-                            {(order.estimated_delivery_time || calculateDynamicETA(order)) && (
+                            {order.estimated_delivery_time && (
                               <div className="space-y-1">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/60">
                                   Est. Delivery
                                 </span>
                                 <p className="text-sm font-semibold text-primary">
-                                  {calculateDynamicETA(order)}
+                                  {order.estimated_delivery_time}
                                 </p>
                               </div>
                             )}

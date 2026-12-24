@@ -292,7 +292,6 @@ export async function verifyFirestoreCollections(): Promise<{
     orders: number;
     menu_items: number;
     users: number;
-    rider_profiles: number;
     rider_connections: number;
   };
   details: string[];
@@ -305,7 +304,6 @@ export async function verifyFirestoreCollections(): Promise<{
       orders: 0,
       menu_items: 0,
       users: 0,
-      rider_profiles: 0,
       rider_connections: 0,
     },
     details: [] as string[]
@@ -342,15 +340,10 @@ export async function verifyFirestoreCollections(): Promise<{
       // ignore
     }
 
-    // 5. Check Rider Profiles
-    try {
-      const ridersSnap = await getDocs(collection(db, "rider_profiles"));
-      results.collections.rider_profiles = ridersSnap.size;
-    } catch {
-      // ignore
-    }
+    // Private profiles are never scanned by collection diagnostics.
+    results.details.push("Rider profiles count skipped: private profiles");
 
-    // 6. Check Rider Connections
+    // 5. Check Rider Connections
     try {
       const connsSnap = await getDocs(collection(db, "rider_connections"));
       results.collections.rider_connections = connsSnap.size;

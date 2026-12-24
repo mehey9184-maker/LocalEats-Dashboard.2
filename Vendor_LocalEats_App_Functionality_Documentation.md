@@ -115,15 +115,16 @@ The application is natively integrated with Google Cloud Firebase:
 * **Read Access**: Authenticated customer reads own orders (`user_id == auth.uid`); merchant reads own shop orders (`isShopOwner(shop_id)`); riders read unassigned pool orders (`delivery_status == "finding_rider"`) or assigned orders (`rider_id == auth.uid`).
 * **Update Security**: Operational transitions permitted (kitchen workflow `accepted` / `preparing` / `ready_for_pickup`) while financial fields, payment status, customer ID, and shop ID are strictly immutable (`orderFinancialsAndCoreUnchanged()`).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cd213ff2480f4d8a6daa7b608b4f7d2bc857bfd577aa12f05a4f8e3cee8d7886 -->
+
 ### 3.5 Rider Profiles Model (`/rider_profiles/{riderId}`)
-* Stores courier operational fields: `id`, `full_name`, `phone`, `vehicle_type`, `status`, `is_online`, `current_latitude`, `current_longitude`, and `updated_at`.
-* Stores server-managed fields: `total_earnings`, `total_deliveries`, `active_points`, `rating`, `verification_status`.
-* **Current Authenticated-Read Architecture**: 
-  * The Merchant Dashboard queries connected drivers via `supabase.from("rider_profiles").in("id", riderIds)` to render live map telemetry and driver contact cards.
-  * `allow read: if isAuthenticated();` allows authenticated platform users to access active courier operational profiles.
-  * *Security/Privacy Trade-off*: Documented known architectural trade-off necessary to support the current multi-ID query without breaking live map tracking.
-  * *Future Planned Architecture (NOT CURRENT)*: Active delivery coordinates will be mirrored into `orders/{orderId}.rider_location` and driver display metadata embedded into `rider_connections`, enabling `/rider_profiles` to be locked to self-only reads.
-* **Write Security**: Couriers can only update their own profile (`auth.uid == riderId`); server-managed financial, rating, and verification fields remain immutable (`riderFinancialsAndRatingsUnchanged()`).
+
+* Private documents contain the rider’s contact details, current location and operational statistics. The checked-in rule authorizes reads only when the document path matches the authenticated Firebase UID. The profile’s stored `id`, Orders roster and pairing records do not grant profile access.
+* Merchant Orders uses existing rider connection records for roster details and displays the estimate recorded on the order, when present. Collection diagnostics skip private profiles. Profile write rules are unchanged.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### 3.6 Rider Connections Model (`/rider_connections/{connectionId}`)
 * Manages merchant fleet pairings, handshake links, and Pairing Ciphers.
@@ -145,7 +146,15 @@ The application is natively integrated with Google Cloud Firebase:
 
 ---
 
-## 4. Deployed Firestore Security Ruleset
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:413f1f6a909a818746d9f5085a0b02470b4b8d29e99130885c6f87a571148fec -->
+
+## 4. Historical Firestore Security Ruleset
+
+The snapshot and deployment checks in sections 4–6 describe an older release. The current candidate is in `firestore.rules`; this documentation update does not deploy it.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ```javascript
 rules_version = '2';
@@ -327,9 +336,13 @@ All post-deployment operations have been empirically verified with 100% pass rat
 
 ## 7. Known Non-Blocking Environmental & Architectural Notices
 
-1. **Rider Profiles Authenticated-Read Architecture (Known Trade-Off)**:
-   * *Status*: Working by design for current UI.
-   * *Context*: `match /rider_profiles/{riderId}` permits authenticated reads (`allow read: if isAuthenticated();`) so the Merchant Dashboard can perform multi-ID `IN` queries for live driver telemetry without requiring cross-collection rules joins.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:48574d4cba0a97f94467f0288a1d20a142eea00dcc653925c11d3884dfbf6a54 -->
+
+1. **Rider profile access rollout**: Before applying the candidate rules to the intended Firestore database, confirm that rider clients read their own UID-keyed documents and review any legacy clients that still query private profiles for rosters or tracking. Those queries will be denied. Delivery remains inactive for the pickup pilot. Any future delivery tracking flow needs separately authorized data scoped to the active delivery.
+
+<!-- /coderabbit-ai-generated:v1 -->
 2. **Development Sandbox HMR Notices**:
    * *Status*: Informational only.
    * *Context*: `DISABLE_HMR=true` is standard in the development container, resulting in benign `[vite] failed to connect to websocket` console logs that do not affect runtime behavior or production builds.
