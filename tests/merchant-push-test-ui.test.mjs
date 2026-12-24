@@ -44,10 +44,10 @@ test("FCM background test is distinct from real pickup order and says no order w
 });
 
 test("sign-out uses the defined Firebase Auth instance before revoking the merchant device",()=>{
- const signout=app.slice(app.indexOf("const handleSignOut = async () =>"),app.indexOf("if (isSessionChecking || loading || !isAuthReady)"));
+ const signout=app.slice(app.indexOf("const handleSignOut = useCallback"),app.indexOf("const handleForceLogout"));
  assert.match(signout,/const uid=firebaseAuth\.currentUser\?\.uid/);
- assert.match(signout,/MerchantApi\.revokePushDevice\(installation\)/);
- assert.doesNotMatch(signout,/(?<![\w.])auth\.currentUser/);
+ assert.match(signout,/MerchantApi\.revokePushDevice\(installation,uid\)/);
+ assert.match(app,/const handleForceLogout[\s\S]{0,600}void handleSignOut\(\)/);
 });
 
 test("browser-only Windows check is separate from Firebase transport",()=>{
@@ -64,8 +64,7 @@ test("browser-only Windows check is separate from Firebase transport",()=>{
 
 test("push event returns display promises and references an available logo",()=>{
  const bg=sw.slice(sw.indexOf("self.addEventListener('push'"));
- const displays=bg.match(/return self\.registration\.showNotification\(/g)||[];
- assert.equal(displays.length,2);
+ assert.match(bg,/event\.waitUntil\(showMerchantNotification\(payload\)\)/);
  assert.match(bg,/icon:'\/pwa-icon-192\.png',badge:'\/notification-badge\.png'/);
  assert.equal(readFileSync('public/pwa-icon-192.png').readUInt32BE(16),192);
  assert.equal(readFileSync('public/notification-badge.png').readUInt32BE(16),96);

@@ -108,12 +108,14 @@ function observeReadBackoff(scope:string,response:Response){merchantReadBackoff.
 
 export class MerchantApi {
   /** Revoke only this authenticated merchant's device. Never delete another shop's token. */
-  static async revokePushDevice(installationId:string):Promise<boolean> {
+  static async revokePushDevice(installationId:string, expectedUid=auth.currentUser?.uid):Promise<boolean> {
     const uid=auth.currentUser?.uid;
-    if(!uid || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(installationId))return false;
+    if(!uid || uid!==expectedUid || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(installationId))return false;
     try{
+      const headers=await getApiAuthHeaders();
+      if(auth.currentUser?.uid!==uid)return false;
       const response=await fetch(`${getApiUrl()}/api/v1/push-subscriptions/${encodeURIComponent(installationId)}`,{
-        method:"DELETE",headers:await getApiAuthHeaders()
+        method:"DELETE",headers
       });
       const data=await readJsonResponse(response);
       return response.ok && data.success===true;
@@ -123,30 +125,18 @@ export class MerchantApi {
   /** Register a verified merchant's FCM device with the protected pickup API.
    * A browser's permission alone does not mean FCM can reach this merchant.
    */
-  static async registerPushDevice(installationId:string,fcmToken:string):Promise<boolean> {
+  static async registerPushDevice(installationId:string,fcmToken:string,canSend:()=>Promise<boolean>):Promise<boolean> {
     const uid=auth.currentUser?.uid;
     if(!uid || !/^[0-9a-f-]{36}$/i.test(installationId) ||
        typeof fcmToken!=="string" || fcmToken.length<20) return false;
     const shop=await this.getMerchantShop();
     if(!shop || String(shop.owner_id)!==uid || auth.currentUser?.uid!==uid) return false;
     try {
+      const headers=await getApiAuthHeaders();
+      if(!await canSend() || auth.currentUser?.uid!==uid)return false;
       const response=await fetch(`${getApiUrl()}/api/v1/push-subscriptions/${encodeURIComponent(installationId)}`,{
-        method:"PUT",headers:await getApiAuthHeaders(),
+        method:"PUT",headers,
         body:JSON.stringify({fcm_token:fcmToken,permission_granted:true}),
-      });
-      const data=await readJsonResponse(response);
-      return auth.currentUser?.uid===uid && response.ok && data.success===true;
-    }catch{return false;}
-  }
-  /** Revoke the current browser installation at the authenticated server.
-   * Do not claim notifications are disabled until the API acknowledges.
-   */
-  static async unregisterPushDevice(installationId:string):Promise<boolean> {
-    const uid=auth.currentUser?.uid;
-    if(!uid || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(installationId))return false;
-    try {
-      const response=await fetch(`${getApiUrl()}/api/v1/push-subscriptions/${encodeURIComponent(installationId)}`,{
-        method:"DELETE",headers:await getApiAuthHeaders(),
       });
       const data=await readJsonResponse(response);
       return auth.currentUser?.uid===uid && response.ok && data.success===true;

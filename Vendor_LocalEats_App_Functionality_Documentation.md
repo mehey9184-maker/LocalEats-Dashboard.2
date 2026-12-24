@@ -746,6 +746,18 @@ A defaults to the existing full cards and tools; B uses the compact kitchen boar
 - Fictional closed/open flow and order guidance verified at 320/390/768/1440px with no outside calls; no live writes or authorization changes.
 - Order sort Date, Price and Order ID controls also use the 28px painted/44px hit-target pattern; sorting and direction stay intact, with a clear pressed state and no oversized active scale.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:245fabb6d7e4116b752482ff9d917511827a8b8f46bbc7188607875352e2e419 -->
+
 ### 24 December 2026 — installed release identity (candidate, not deployed)
 
 Merchant Settings displays the package-backed app version. The first recorded release patch is `1.0.1`, based on existing `1.0.0` package metadata. New entries in `release-history.json` record only actual changes; see [versioning policy](docs/APP_RELEASE_VERSIONING.md). This local label does not replace exact build identity, alter release gates or initiate a request.
+
+## Merchant pickup push on shared browsers
+
+Pickup and device test alerts carry the server registration's installation ID. The FCM worker displays them only while that installation is authorized in the browser. Sign-out clears that permission and closes merchant alerts before Firebase Auth is cleared, including offline. Turn on push again after signing back in. Turning off push takes effect locally; failed server cleanup can retry when the same merchant is authenticated and online. The verified Orders inbox remains available independently of push.
+
+Release the API payload change before updating the Dashboard and FCM worker. The updated worker discards messages without an installation ID. Existing browsers need to activate the updated worker before the new display protection applies.
+
+<!-- /coderabbit-ai-generated:v1 -->

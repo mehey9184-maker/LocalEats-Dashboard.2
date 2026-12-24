@@ -84,6 +84,7 @@ declare const __MERCHANT_APP_BUILD_ID__: string;
 import { usePageNotificationAttention } from "./hooks/usePageNotificationAttention";
 import { isMerchantPreviewSimulatorEnabled } from "./services/merchantPreviewSimulator";
 import { useAppInitializer } from "./hooks/useAppInitializer";
+import { signOutWithMerchantPush } from "./lib/merchantPushState";
 import { usePushNotifications } from "./hooks/usePushNotifications";
 import { onForegroundMessage } from "./lib/firebase";
 import {
@@ -696,6 +697,19 @@ function App() {
     localStorage.setItem("soundVolume", soundVolume.toString());
   }, [soundVolume]);
 
+  const handleSignOut = useCallback(async () => {
+    const uid=firebaseAuth.currentUser?.uid;
+    setOrders([]);
+    try {
+      if(uid)await signOutWithMerchantPush(uid,
+        ()=>firebaseAuth.currentUser?.uid===uid ? firebaseSignOutUser() : Promise.resolve(),
+        installation=>MerchantApi.revokePushDevice(installation,uid));
+      else await firebaseSignOutUser();
+    } catch {
+      toast.error("Could not safely sign out. Please try again.");
+    }
+  },[]);
+
   useEffect(() => {
     // Read cached UX preferences (like dark mode) without restoring the user session
     try {
@@ -720,7 +734,7 @@ function App() {
       setMerchantShopGate({ status: "checking" });
       setUser(null);
       localStorage.removeItem("localeats_user_session");
-      firebaseSignOutUser().catch(() => {});
+      void handleSignOut();
     };
     window.addEventListener("force_logout", handleForceLogout);
 
@@ -775,7 +789,7 @@ function App() {
       unsubscribe();
       window.removeEventListener("force_logout", handleForceLogout);
     };
-  }, [resolveMerchantShop]);
+  }, [resolveMerchantShop, handleSignOut]);
 
   useEffect(() => {
     // Run storage audit cleanup on initialization to purge stale caches while preserving user shop overrides
@@ -1594,23 +1608,6 @@ function App() {
   // Future auto-accept requires a separately approved server-authoritative policy.
 
 
-  const handleSignOut = async () => {
-    // Protect shared devices: revoke this merchant's FCM device while the
-    // authenticated token is still available. Never block signout on outage.
-    const uid=firebaseAuth.currentUser?.uid;
-    if(uid && typeof navigator!=="undefined" && navigator.onLine){
-      let installation:string|null=null;
-      try{installation=localStorage.getItem("localeats-merchant-push-installation:"+uid);}catch { /* Browser storage may be blocked; continue without a cached push device ID. */ }
-      if(installation){
-        await Promise.race([
-          MerchantApi.revokePushDevice(installation).catch(()=>false),
-          new Promise(resolve=>setTimeout(resolve,1200)),
-        ]);
-      }
-    }
-    setOrders([]);
-    await supabase.auth.signOut();
-  };
 
   if (isSessionChecking || loading || !isAuthReady) {
     return (
