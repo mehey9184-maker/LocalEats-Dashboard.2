@@ -2,7 +2,7 @@
 // Direct browser-to-hardware communication via Web Bluetooth / Web USB
 // Optimized for thermal ESC/POS POS printer slips (58mm / 80mm widths)
 
-import { Order } from "../types";
+import type { Order } from "../types";
 
 const ESC = 0x1b;
 const GS = 0x1d;
@@ -22,7 +22,17 @@ export const COMMANDS = {
 
 export type PrintingFormat = "80mm" | "58mm";
 
-export interface QueuedPrintJob {
+type PrintQueueOwner = {
+  merchantUid: string;
+  shopId: string;
+};
+
+export type PrintQueueSession = Readonly<PrintQueueOwner & {
+  signal: AbortSignal;
+  isCurrent: () => boolean;
+}>;
+
+export interface QueuedPrintJob extends PrintQueueOwner {
   id: string;
   orderId: string;
   customerName: string;
@@ -33,66 +43,86 @@ export interface QueuedPrintJob {
 
 const DB_NAME = "localeats_print_queue_db";
 const STORE_NAME = "failed_prints";
+const OWNER_INDEX = "owner";
 
-// --- IndexedDB Local Slip Queue Storage (Offline fallback) ---
-export function initDb(): Promise<IDBDatabase> {
+function initDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, 2);
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: "id" });
-      }
+      // Version 1 jobs have no trustworthy owner and cannot be recovered.
+      if (db.objectStoreNames.contains(STORE_NAME)) db.deleteObjectStore(STORE_NAME);
+      const store = db.createObjectStore(STORE_NAME, { keyPath: ["merchantUid", "shopId", "id"] });
+      store.createIndex(OWNER_INDEX, ["merchantUid", "shopId"]);
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   });
 }
 
-export async function queueFailedPrint(job: Omit<QueuedPrintJob, "status">): Promise<void> {
+function assertPrintSession(isCurrent: () => boolean) {
+  if (!isCurrent()) throw new DOMException("Print session is no longer current", "AbortError");
+}
+
+async function withPrintQueue<T>(
+  session: PrintQueueSession,
+  mode: IDBTransactionMode,
+  operation: (store: IDBObjectStore, owner: string[]) => IDBRequest<T>,
+): Promise<T> {
+  const isCurrent = () => !session.signal.aborted && Boolean(session.merchantUid && session.shopId) && session.isCurrent();
+  assertPrintSession(isCurrent);
+  const db = await initDb();
   try {
-    const db = await initDb();
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, "readwrite");
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.put({ ...job, status: "failed" });
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
+    assertPrintSession(isCurrent);
+    const result = await new Promise<T>((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, mode);
+      const abort = () => {
+        try { transaction.abort(); } catch { /* The transaction already finished. */ }
+      };
+      const finish = () => session.signal.removeEventListener("abort", abort);
+      session.signal.addEventListener("abort", abort, { once: true });
+      transaction.onabort = () => {
+        finish();
+        reject(transaction.error ?? new DOMException("Print queue transaction aborted", "AbortError"));
+      };
+      transaction.oncomplete = () => {
+        finish();
+        resolve(request.result);
+      };
+      let request: IDBRequest<T>;
+      try {
+        request = operation(transaction.objectStore(STORE_NAME), [session.merchantUid, session.shopId]);
+      } catch (error) {
+        abort();
+        reject(error);
+      }
     });
-  } catch (err) {
-    console.error("Failed to queue print job locally in IndexedDB:", err);
+    assertPrintSession(isCurrent);
+    return result;
+  } finally {
+    db.close();
   }
 }
 
-export async function getFailedPrints(): Promise<QueuedPrintJob[]> {
-  try {
-    const db = await initDb();
-    return await new Promise<QueuedPrintJob[]>((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, "readonly");
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.getAll();
-      request.onsuccess = () => resolve(request.result || []);
-      request.onerror = () => reject(request.error);
-    });
-  } catch (err) {
-    console.error("Failed to fetch queued prints:", err);
-    return [];
-  }
+export async function queueFailedPrint(
+  session: PrintQueueSession,
+  job: Omit<QueuedPrintJob, keyof PrintQueueOwner | "status">,
+): Promise<void> {
+  await withPrintQueue(session, "readwrite", (store) => store.put({
+    ...job, merchantUid: session.merchantUid, shopId: session.shopId, status: "failed",
+  }));
 }
 
-export async function deleteFailedPrint(id: string): Promise<void> {
-  try {
-    const db = await initDb();
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, "readwrite");
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.delete(id);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
-  } catch (err) {
-    console.error("Failed to delete queued print job:", err);
-  }
+export function getFailedPrints(session: PrintQueueSession): Promise<QueuedPrintJob[]> {
+  return withPrintQueue(session, "readonly", (store, owner) => store.index(OWNER_INDEX).getAll(owner));
+}
+
+export async function deleteFailedPrint(session: PrintQueueSession, id: string): Promise<void> {
+  await withPrintQueue(session, "readwrite", (store, owner) => store.delete([...owner, id]));
 }
 
 // --- Text Formatting Helpers for Alignments ---
@@ -323,7 +353,8 @@ export async function checkPrinterConnectivity(method: "bluetooth" | "usb" | "ne
 }
 
 // --- Browser Bluetooth Printing Bridge ---
-export async function printViaBluetooth(binaryData: Uint8Array): Promise<void> {
+export async function printViaBluetooth(binaryData: Uint8Array, isCurrent: () => boolean): Promise<void> {
+  assertPrintSession(isCurrent);
   const nav = getNav();
   if (!nav.bluetooth) {
     throw new Error("Web Bluetooth API is not available on this device/browser.");
@@ -342,6 +373,7 @@ export async function printViaBluetooth(binaryData: Uint8Array): Promise<void> {
       optionalServices: ["000018f0-0000-1000-8000-00805f9b34fb"]
     });
 
+    assertPrintSession(isCurrent);
     const server = await device.gatt?.connect();
     if (!server) throw new Error("GATT Connection handshaking failed.");
 
@@ -369,6 +401,7 @@ export async function printViaBluetooth(binaryData: Uint8Array): Promise<void> {
     // Standard 512-byte payload fragmentation limits over wireless BT SPP profiles
     const MTU = 512;
     for (let offset = 0; offset < binaryData.length; offset += MTU) {
+      assertPrintSession(isCurrent);
       const chunk = binaryData.slice(offset, offset + MTU);
       await writeChar.writeValue(chunk);
     }
@@ -379,7 +412,8 @@ export async function printViaBluetooth(binaryData: Uint8Array): Promise<void> {
 }
 
 // --- Browser Web USB Printing Bridge ---
-export async function printViaUSB(binaryData: Uint8Array): Promise<void> {
+export async function printViaUSB(binaryData: Uint8Array, isCurrent: () => boolean): Promise<void> {
+  assertPrintSession(isCurrent);
   const nav = getNav();
   if (!nav.usb) {
     throw new Error("Web USB API is not supported on this browser.");
@@ -390,34 +424,39 @@ export async function printViaUSB(binaryData: Uint8Array): Promise<void> {
       filters: [{ classCode: 7 }] // Class 7 mapping: PRINTER devices
     });
 
+    assertPrintSession(isCurrent);
     await device.open();
-    await device.selectConfiguration(1);
+    try {
+      await device.selectConfiguration(1);
 
-    let interfaceNum = 0;
-    let endpointOut = 1;
-    let epDiscovered = false;
+      let interfaceNum = 0;
+      let endpointOut = 1;
+      let epDiscovered = false;
 
-    for (const config of device.configurations) {
-      for (const iface of config.interfaces) {
-        for (const alt of iface.alternates) {
-          if (alt.interfaceClass === 7) {
-            interfaceNum = iface.interfaceNumber;
-            const outEp = alt.endpoints.find(ep => ep.direction === "out" && ep.type === "bulk");
-            if (outEp) {
-              endpointOut = outEp.endpointNumber;
-              epDiscovered = true;
-              break;
+      for (const config of device.configurations) {
+        for (const iface of config.interfaces) {
+          for (const alt of iface.alternates) {
+            if (alt.interfaceClass === 7) {
+              interfaceNum = iface.interfaceNumber;
+              const outEp = alt.endpoints.find(ep => ep.direction === "out" && ep.type === "bulk");
+              if (outEp) {
+                endpointOut = outEp.endpointNumber;
+                epDiscovered = true;
+                break;
+              }
             }
           }
+          if (epDiscovered) break;
         }
         if (epDiscovered) break;
       }
-      if (epDiscovered) break;
-    }
 
-    await device.claimInterface(interfaceNum);
-    await device.transferOut(endpointOut, binaryData);
-    await device.close();
+      await device.claimInterface(interfaceNum);
+      assertPrintSession(isCurrent);
+      await device.transferOut(endpointOut, binaryData);
+    } finally {
+      await device.close();
+    }
   } catch (err) {
     console.error("USB printer pipeline failure:", err);
     throw err;

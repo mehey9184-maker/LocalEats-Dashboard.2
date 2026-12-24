@@ -136,7 +136,8 @@ import {
 import {
 } from "./utils/timeSync";
 import {
-  QueuedPrintJob,
+  type PrintQueueSession,
+  type QueuedPrintJob,
   generateReceiptBytes,
   getFailedPrints,
   queueFailedPrint,
@@ -380,11 +381,25 @@ function App() {
     merchantShopGate.status === "ready" && !isSessionChecking && isAuthReady
   );
 
+  const [printAuthRevision, setPrintAuthRevision] = useState(0);
+  const printQueue = useRef<{ session: PrintQueueSession; controller: AbortController } | null>(null);
+  const invalidatePrintQueue = useCallback(() => {
+    printQueue.current?.controller.abort();
+    printQueue.current = null;
+    setFailedPrints([]);
+    setPrintingHardwareLoading(false);
+  }, []);
+
   const merchantShopRequest=useRef(0);
   const verifiedMerchantUid=useRef<string|null>(null);
   const acceptAuthoritativeMerchantShop = useCallback((firebaseUid: string, shop: Shop) => {
     if(firebaseAuth.currentUser?.uid!==firebaseUid)return;
     if(shop.owner_id!==firebaseUid)throw Error("Shop ownership could not be verified for this account.");
+    const printSession = printQueue.current?.session;
+    if (printSession && (printSession.merchantUid !== firebaseUid ||
+      printSession.shopId !== String(shop.id) || shop.approval_status !== "approved")) {
+      invalidatePrintQueue();
+    }
     registerVerifiedShopId(firebaseUid, shop.id);
     setShops([shop]);
     if (shop.approval_status === "approved") {
@@ -397,19 +412,20 @@ function App() {
     setMenuItems([]);
     verifiedMerchantUid.current=null;
     setMerchantShopGate({ status: "approval-required", shop });
-  }, []);
+  }, [invalidatePrintQueue]);
 
   const resolveMerchantShop = useCallback(async (firebaseUid: string,background=false): Promise<Shop | null> => {
     if(firebaseAuth.currentUser?.uid!==firebaseUid)return null;
     const request=++merchantShopRequest.current;
     const sameVerifiedAccount=background && verifiedMerchantUid.current===firebaseUid && firebaseAuth.currentUser?.uid===firebaseUid;
-    if(!sameVerifiedAccount){setOrders([]);setMerchantShopGate({ status: "checking" });}
+    if(!sameVerifiedAccount){invalidatePrintQueue();setOrders([]);setMerchantShopGate({ status: "checking" });}
     const current=()=>request===merchantShopRequest.current && firebaseAuth.currentUser?.uid===firebaseUid;
     let deadline:ReturnType<typeof setTimeout>|undefined;
     try {
       const verifiedShop = await Promise.race([MerchantApi.getMerchantShop(),new Promise<never>((_resolve,reject)=>{deadline=setTimeout(()=>reject(Error("Shop verification timed out. Retry verification.")),15000);})]);
       if(!current())return null;
       if (!verifiedShop || verifiedShop.id === null || verifiedShop.id === undefined) {
+        invalidatePrintQueue();
         verifiedMerchantUid.current=null;
         clearVerifiedShopOwnership();
         clearMerchantShopOperationalCache();
@@ -426,6 +442,7 @@ function App() {
     } catch (error) {
       if(!current())return null;
       verifiedMerchantUid.current=null;
+      invalidatePrintQueue();
       console.warn("[Shop Discovery] API verification failed closed:", error);
       clearVerifiedShopOwnership();
       clearMerchantShopOperationalCache();
@@ -435,7 +452,7 @@ function App() {
       setMerchantShopGate({ status: "error", message: getMerchantShopErrorMessage(error) });
       return null;
     }finally{clearTimeout(deadline);}
-  }, [acceptAuthoritativeMerchantShop]);
+  }, [acceptAuthoritativeMerchantShop, invalidatePrintQueue]);
 
   const handleCreatedMerchantShop = useCallback(async (shop: Shop) => {
     const firebaseUid = firebaseAuth.currentUser?.uid;
@@ -711,6 +728,7 @@ function App() {
     }
 
     const handleForceLogout = () => {
+      invalidatePrintQueue();
       console.log("Force logout triggered");
       clearVerifiedShopOwnership();
       clearMerchantShopOperationalCache();
@@ -724,10 +742,16 @@ function App() {
     };
     window.addEventListener("force_logout", handleForceLogout);
 
+    const unsubscribeBeforeAuth = firebaseAuth.beforeAuthStateChanged(nextUser => {
+      if (nextUser?.uid !== firebaseAuth.currentUser?.uid) invalidatePrintQueue();
+    });
+
     // Listen for Firebase Auth state changes
     console.log("[Auth Init] Registering Firebase onAuthStateChanged listener...");
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
       if((fbUser?.uid ?? null)!==(firebaseAuth.currentUser?.uid ?? null))return;
+      // Firebase can skip beforeAuthStateChanged for changes from another tab.
+      if (printQueue.current?.session.merchantUid !== fbUser?.uid) invalidatePrintQueue();
       console.log(`[Auth Listener] Firebase Auth event triggered, user: ${fbUser?.uid || 'none'}`);
       if (fbUser) {
         try {
@@ -738,12 +762,14 @@ function App() {
           if(firebaseAuth.currentUser?.uid!==fbUser.uid)return;
 
           setUser(sessionUser);
+          setPrintAuthRevision(revision => revision + 1);
           localStorage.setItem("localeats_user_session", JSON.stringify(sessionUser));
           if (sessionUser.user_metadata?.dark_mode !== undefined) {
             setDarkMode(Boolean(sessionUser.user_metadata.dark_mode));
           }
         } catch (e) {
           if(firebaseAuth.currentUser?.uid!==fbUser.uid)return;
+          invalidatePrintQueue();
           console.warn("[Auth Listener] Warning formatting Firebase user session:", e);
           clearVerifiedShopOwnership();
           clearMerchantShopOperationalCache();
@@ -772,10 +798,11 @@ function App() {
     });
 
     return () => {
+      unsubscribeBeforeAuth();
       unsubscribe();
       window.removeEventListener("force_logout", handleForceLogout);
     };
-  }, [resolveMerchantShop]);
+  }, [resolveMerchantShop, invalidatePrintQueue]);
 
   useEffect(() => {
     // Run storage audit cleanup on initialization to purge stale caches while preserving user shop overrides
@@ -1377,15 +1404,41 @@ function App() {
     fetchOrders,
   });
 
-  // --- Real-Time Connection Heartbeat & Print Queue Manager ---
-  const loadFailedPrints = useCallback(async () => {
-    const list = await getFailedPrints();
-    setFailedPrints(list);
+  const loadFailedPrints = useCallback(async (session: PrintQueueSession) => {
+    try {
+      const list = await getFailedPrints(session);
+      if (session.isCurrent()) setFailedPrints(list);
+    } catch (error) {
+      if (session.isCurrent()) console.error("Failed to load the receipt queue:", error);
+    }
   }, []);
 
-  useEffect(() => {
-    loadFailedPrints();
-  }, [loadFailedPrints]);
+  const printMerchantUid = user?.id;
+  const printShopId = merchantShopGate.status === "ready" &&
+    currentShop?.owner_id === printMerchantUid &&
+    String(currentShop?.id) === String(merchantShopGate.shop.id) ? orderReadShopId : null;
+
+  // Clear the previous scope before painting and revoke pending work on cleanup.
+  useLayoutEffect(() => {
+    invalidatePrintQueue();
+    if (!printShopId || !printMerchantUid || firebaseAuth.currentUser?.uid !== printMerchantUid) return;
+    const controller = new AbortController();
+    const session: PrintQueueSession = {
+      merchantUid: printMerchantUid,
+      shopId: printShopId,
+      signal: controller.signal,
+      isCurrent: () => !controller.signal.aborted && firebaseAuth.currentUser?.uid === printMerchantUid,
+    };
+    printQueue.current = { controller, session };
+    void loadFailedPrints(session);
+    return () => controller.abort();
+  }, [printMerchantUid, printShopId, printAuthRevision, invalidatePrintQueue, loadFailedPrints]);
+
+  const getCurrentPrintSession = () => {
+    const session = printQueue.current?.session;
+    return session?.isCurrent() && session.merchantUid === printMerchantUid &&
+      session.shopId === printShopId ? session : null;
+  };
 
   // Handle automatic database connection re-hydration upon recovery
   useEffect(() => {
@@ -1487,106 +1540,94 @@ function App() {
   }, [fetchOrders, fetchShops, fetchAllMenuItems, merchantShopGate.status, currentShop,menuReadNeeded,orderReadNeeded]);
 
   // --- ESC/POS Printing Actions ---
-  const handlePrintBluetoothDirect = async (order: Order) => {
+  const printDirect = async (order: Order, method: "bluetooth" | "usb") => {
+    const session = getCurrentPrintSession();
+    if (!session || String(order.shop_id) !== session.shopId) return;
+    const label = method === "bluetooth" ? "Bluetooth" : "USB";
     toast.info("Running pre-flight printer diagnostic...");
     setPrintingHardwareLoading(true);
+    let bytes: Uint8Array | undefined;
     try {
-      const diag = await checkPrinterConnectivity("bluetooth");
+      const diag = await checkPrinterConnectivity(method);
+      if (!session.isCurrent()) return;
       if (!diag.supported) {
         toast.error(`Diagnostic: ${diag.statusText}`);
-        setPrintingHardwareLoading(false);
         return;
       }
-      const bytes = generateReceiptBytes(order, currentShop?.name || "LocalEats Merchant", printingFormat === "58mm" ? 58 : 80);
-      await printViaBluetooth(bytes);
-      toast.success("Receipt printed successfully via Web Bluetooth!");
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      console.error("Direct bluetooth printing failed:", err);
-      toast.error(`Web Bluetooth print failed: ${errorMsg}. Saved to offline queue.`);
-      
-      // Queue failed print
-      await queueFailedPrint({
-        id: `print-${Date.now()}-${order.id}`,
-        orderId: order.id,
-        customerName: order.customer_name || "Guest",
-        createdAt: new Date().toISOString(),
-        binaryData: Array.from(generateReceiptBytes(order, currentShop?.name || "LocalEats Merchant", printingFormat === "58mm" ? 58 : 80)),
-      });
-      // Trigger reload of failed queue
-      void loadFailedPrints();
-    } finally {
-      setPrintingHardwareLoading(false);
-    }
-  };
-
-  const handlePrintUSBDirect = async (order: Order) => {
-    toast.info("Running pre-flight printer diagnostic...");
-    setPrintingHardwareLoading(true);
-    try {
-      const diag = await checkPrinterConnectivity("usb");
-      if (!diag.supported) {
-        toast.error(`Diagnostic: ${diag.statusText}`);
-        setPrintingHardwareLoading(false);
+      bytes = generateReceiptBytes(order, currentShop?.name || "LocalEats Merchant", printingFormat === "58mm" ? 58 : 80);
+      const print = method === "bluetooth" ? printViaBluetooth : printViaUSB;
+      await print(bytes, session.isCurrent);
+      if (session.isCurrent()) toast.success(`Receipt printed successfully via Web ${label}!`);
+    } catch (error) {
+      if (!session.isCurrent()) return;
+      const message = error instanceof Error ? error.message : String(error);
+      if (!bytes) {
+        toast.error(`Web ${label} print failed: ${message}.`);
         return;
       }
-      const bytes = generateReceiptBytes(order, currentShop?.name || "LocalEats Merchant", printingFormat === "58mm" ? 58 : 80);
-      await printViaUSB(bytes);
-      toast.success("Receipt printed successfully via Web USB!");
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      console.error("Direct USB printing failed:", err);
-      toast.error(`Web USB print failed: ${errorMsg}. Saved to offline queue.`);
-      
-      // Queue failed print
-      await queueFailedPrint({
-        id: `print-${Date.now()}-${order.id}`,
-        orderId: order.id,
-        customerName: order.customer_name || "Guest",
-        createdAt: new Date().toISOString(),
-        binaryData: Array.from(generateReceiptBytes(order, currentShop?.name || "LocalEats Merchant", printingFormat === "58mm" ? 58 : 80)),
-      });
-      // Trigger reload of failed queue
-      void loadFailedPrints();
+      try {
+        await queueFailedPrint(session, {
+          id: `print-${Date.now()}-${order.id}`,
+          orderId: order.id,
+          customerName: order.customer_name || "Guest",
+          createdAt: new Date().toISOString(),
+          binaryData: Array.from(bytes),
+        });
+        if (!session.isCurrent()) return;
+        toast.error(`Web ${label} print failed: ${message}. Saved to offline queue.`);
+        void loadFailedPrints(session);
+      } catch {
+        if (session.isCurrent()) toast.error(`Web ${label} print failed and could not be saved to the offline queue.`);
+      }
     } finally {
-      setPrintingHardwareLoading(false);
+      if (session.isCurrent()) setPrintingHardwareLoading(false);
     }
   };
+  const handlePrintBluetoothDirect = (order: Order) => printDirect(order, "bluetooth");
+  const handlePrintUSBDirect = (order: Order) => printDirect(order, "usb");
 
   const retryQueuedPrintDirect = async (job: QueuedPrintJob) => {
+    const session = getCurrentPrintSession();
+    if (!session || !failedPrints.includes(job) ||
+      job.merchantUid !== session.merchantUid || job.shopId !== session.shopId) return;
     toast.info("Receipt Printing Requested");
     setPrintingHardwareLoading(true);
     try {
       const bytes = new Uint8Array(job.binaryData);
-      // Attempt Web Bluetooth or Web USB fallback
-      if ((navigator as Navigator & { bluetooth?: unknown }).bluetooth) {
-        toast.info("Attempting print retry over Bluetooth...");
-        await printViaBluetooth(bytes);
-      } else {
-        toast.info("Attempting print retry over USB...");
-        await printViaUSB(bytes);
+      const bluetooth = Boolean((navigator as Navigator & { bluetooth?: unknown }).bluetooth);
+      toast.info(`Attempting print retry over ${bluetooth ? "Bluetooth" : "USB"}...`);
+      await (bluetooth ? printViaBluetooth : printViaUSB)(bytes, session.isCurrent);
+      if (!session.isCurrent()) return;
+      try {
+        await deleteFailedPrint(session, job.id);
+        if (!session.isCurrent()) return;
+        toast.success("Retry print succeeded. Receipt removed from queue.");
+        void loadFailedPrints(session);
+      } catch {
+        if (session.isCurrent()) toast.error("Receipt printed, but could not be removed from the queue.");
       }
-      toast.success("Retry Print Succeeded! Removing job from queue.");
-      await deleteFailedPrint(job.id);
-      void loadFailedPrints();
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      console.error("Failed to retry print job:", err);
-      toast.error(`Print retry failed: ${errorMsg}. Retaining in queue.`);
+    } catch {
+      if (session.isCurrent()) toast.error("Print retry failed. Retaining job in queue.");
     } finally {
-      setPrintingHardwareLoading(false);
+      if (session.isCurrent()) setPrintingHardwareLoading(false);
     }
   };
 
   const clearPrintQueue = async () => {
+    const session = getCurrentPrintSession();
+    if (!session) return;
     try {
       for (const job of failedPrints) {
-        await deleteFailedPrint(job.id);
+        if (!session.isCurrent()) return;
+        if (job.merchantUid === session.merchantUid && job.shopId === session.shopId) {
+          await deleteFailedPrint(session, job.id);
+        }
       }
-      toast.info("Offline failed print queue cleared completely.");
-      void loadFailedPrints();
-    } catch (err) {
-      console.error("Clear queue error:", err);
+      if (session.isCurrent()) toast.info("Offline failed print queue cleared.");
+    } catch {
+      if (session.isCurrent()) toast.error("Could not clear the offline print queue.");
+    } finally {
+      if (session.isCurrent()) void loadFailedPrints(session);
     }
   };
 
@@ -1595,6 +1636,7 @@ function App() {
 
 
   const handleSignOut = async () => {
+    invalidatePrintQueue();
     // Protect shared devices: revoke this merchant's FCM device while the
     // authenticated token is still available. Never block signout on outage.
     const uid=firebaseAuth.currentUser?.uid;
@@ -2405,6 +2447,7 @@ function App() {
                     </div>
                   )}
                 <OrdersManagement
+                  key={JSON.stringify([printMerchantUid, printShopId, printAuthRevision])}
                   orders={orders}
                   onUpdateStatus={updateOrderStatus}
                   onDispatchToRider={dispatchOrderToRider}
