@@ -22,7 +22,7 @@ function fixture(){
  const history=[];let gate,shop,user,apiReads=0;
  const identity={currentUser:{uid:'A'}};
  const controls={format:async fb=>({id:fb.uid}),read:async()=>({id:'shop-'+identity.currentUser.uid,owner_id:identity.currentUser.uid,approval_status:'approved'})};
- const dependencies={useRef:value=>({current:value}),useCallback:callback=>callback,firebaseAuth:identity,
+ const dependencies={printQueue:{current:null},invalidatePrintQueue(){},setPrintAuthRevision(){},useRef:value=>({current:value}),useCallback:callback=>callback,firebaseAuth:identity,
   MerchantApi:{getMerchantShop:()=>{apiReads++;return controls.read();}},
   formatFirebaseUserSession:fb=>controls.format(fb),registerVerifiedShopId(){},clearVerifiedShopOwnership(){},clearMerchantShopOperationalCache(){},
   setShops:rows=>shop=rows[0],setOrders(){},setMenuItems(){},setMerchantShopGate:value=>{gate=value;history.push(value.status);},setUser:value=>user=value,

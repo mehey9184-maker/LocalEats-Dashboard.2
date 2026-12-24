@@ -1,4 +1,14 @@
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8ba970e7081d460ea57032f58327f5c3eb646c7e3b0491d433862b80e4c68470 -->
+
 # LocalEats Vendor App - Functionality & Architecture Documentation
+
+## Offline receipt queue
+
+Failed Bluetooth and USB receipts remain available to the same Firebase merchant and API-verified approved shop. The dashboard clears the visible queue when the merchant or shop changes and cancels pending queue work. The local database upgrade discards older receipts whose owners cannot be verified; reprint them from the verified order inbox if needed.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Merchant menu entry shortcuts (draft)
 Choose an existing or common food category from a native select, or explicitly choose Other and enter a custom name. Suggestions do not become actual filter categories until a verified save. Optional add-another mode only repeats after API confirmation, preserves shop/category, creates a fresh ID and clears item details. The menu removes selection checkboxes with no bulk action, supports one-tap clear search, and exposes keyboard-accessible quick price editing with explicit Save/Cancel, unchanged expected price and a scope guard. Availability remains a one-tap authoritative mutation with pending feedback; no live write gates change.
