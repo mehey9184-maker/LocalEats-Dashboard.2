@@ -594,7 +594,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       )}
 
       {/* Header and Controls: list only, to keep editing focused. */}
-      {activeMenuSection==="list"&&<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-surface-container-lowest p-6 rounded-le-surface border border-outline-variant/15 shadow-xs">
+      {activeMenuSection==="list"&&<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-1 py-2">
         <div>
           <h2 className="text-xl font-extrabold text-on-surface flex items-center gap-2">
             <UtensilsCrossed size={22} className="text-primary" />

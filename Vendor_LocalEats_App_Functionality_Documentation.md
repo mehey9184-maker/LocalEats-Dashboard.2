@@ -745,3 +745,7 @@ A defaults to the existing full cards and tools; B uses the compact kitchen boar
 - The five-destination floating mobile capsule is capped at 360px with at least 8px lateral gutters. All labels and 44px minimum targets are maintained; desktop navigation is unchanged in structure.
 - Fictional closed/open flow and order guidance verified at 320/390/768/1440px with no outside calls; no live writes or authorization changes.
 - Order sort Date, Price and Order ID controls also use the 28px painted/44px hit-target pattern; sorting and direction stay intact, with a clear pressed state and no oversized active scale.
+
+### 24 December 2026 — installed release identity (candidate, not deployed)
+
+Merchant Settings displays the package-backed app version. The first recorded release patch is `1.0.1`, based on existing `1.0.0` package metadata. New entries in `release-history.json` record only actual changes; see [versioning policy](docs/APP_RELEASE_VERSIONING.md). This local label does not replace exact build identity, alter release gates or initiate a request.

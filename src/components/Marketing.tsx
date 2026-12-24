@@ -1134,7 +1134,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
                   )}
 
                   {selectedPreset === "discount" && (
-                    <p className="rounded-xl bg-surface-container-low p-3 text-xs text-on-surface-variant">
+                    <p className="text-xs leading-5 text-on-surface-variant">
                       This message only links to offers confirmed inside LocalEats. It does not create or activate a voucher code.
                     </p>
                   )}

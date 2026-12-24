@@ -1,0 +1,10 @@
+{
+  "app": "LocalEats Merchant",
+  "releases": [
+    {
+      "version": "1.0.1",
+      "recordedOn": "2026-12-24",
+      "notes": ["Added the installed app version to Settings and started a recorded release history.", "Simplified decorative boxes around static menu and marketing information while keeping controls and safety notices."]
+    }
+  ]
+}

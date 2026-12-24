@@ -10,13 +10,15 @@ import { readFileSync } from 'node:fs';
 // Owner approved the combined spacing, proportional shapes, compact pills, contextual
 // notices and navigation preview on 2026-12-23. Eight reviewed presentation files
 // receive exact new fingerprints; all unaffected fingerprints and assertions remain.
+// Owner requested fewer decorative boxes on 2026-12-24: update only the Menu title
+// row and Marketing static discount helper class fingerprints; count stays fixed.
 // Protects source className sequences, not a substitute for pixel-level device acceptance.
 const freeze={
  'src/App.tsx': [530,'dc4eef67'],
  'src/components/ShopProfile.tsx': [115,'d6fd82f4'],
  'src/components/OnboardingTour.tsx': [23,'1049ddad'],
- 'src/components/MenuManagement.tsx': [120,'9637542e'],
- 'src/components/Marketing.tsx': [246,'f861fbf'],
+ 'src/components/MenuManagement.tsx': [120,'ef6ccf20'],
+ 'src/components/Marketing.tsx': [246,'13f2c59f'],
  'src/components/OrdersFocusedWorkspace.tsx': [66,'a53abf45'],
  'src/components/OrdersStyleBoard.tsx': [38,'2f1af71f'],
  'src/components/MerchantMobileNavigation.tsx': [16,'7d07c90f'],
