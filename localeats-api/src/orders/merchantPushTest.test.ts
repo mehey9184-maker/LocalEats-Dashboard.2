@@ -4,11 +4,11 @@ import {createMerchantPushTestService,type MerchantPushTestDependencies} from ".
 const valid="12345678-1234-4123-8123-123456789abc";
 const token="fictional-fcm-token-"+("x".repeat(35));
 function fakeDeps(overrides:Partial<MerchantPushTestDependencies>={}){
- const sent:{token:string;nonce:string}[]=[];
+ const sent:{token:string;nonce:string;installation:string}[]=[];
  const deps:MerchantPushTestDependencies={
    hasApprovedShop:async uid=>uid==="owner-a",
    findOwnedActiveDevice:async(uid,id)=>uid==="owner-a"&&id===valid?token:null,
-   send:async(t,nonce)=>{sent.push({token:t,nonce});},
+   send:async(t,nonce,installation)=>{sent.push({token:t,nonce,installation});},
    now:()=>1_000_000,
    ...overrides
  };
@@ -19,7 +19,7 @@ test("approved merchant can trigger exactly one labeled device-only test, no ord
  const result=await run("owner-a",valid);
  assert.deepEqual(result,{status:202,code:"FCM_ACCEPTED_NOT_DEVICE_DELIVERED"});
  assert.equal(sent.length,1);
- assert.equal(sent[0].token,token);
+ assert.equal(sent[0].token,token);assert.equal(sent[0].installation,valid);
  assert.match(sent[0].nonce,/^[0-9a-f-]{36}$/);
  assert.equal(JSON.stringify(result).includes(token),false);
  assert.equal(await run("owner-a",valid).then(x=>x.status),429);

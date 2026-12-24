@@ -111,8 +111,8 @@ router.post("/", authenticateFirebase, async (req: AuthenticatedRequest, res: Re
         },
         findTokens: async(ownerUid)=>{
           const {data,error}=await supabaseAdmin.from("pickup_push_subscriptions")
-            .select("fcm_token").eq("user_id",ownerUid).is("revoked_at",null).limit(5);
-          return error ? [] : (data??[]).map(s=>s.fcm_token).filter((token):token is string=>typeof token==="string");
+            .select("fcm_token,installation_id").eq("user_id",ownerUid).is("revoked_at",null).limit(5);
+          return error ? [] : (data??[]).flatMap(s=>typeof s.fcm_token==="string"&&typeof s.installation_id==="string"?[{token:s.fcm_token,installationId:s.installation_id}]:[]);
         }
       },{id:result.order.id,shop_id:String(result.order.shop_id),
          status:String(result.order.status),delivery_type:String(result.order.delivery_type)},false);

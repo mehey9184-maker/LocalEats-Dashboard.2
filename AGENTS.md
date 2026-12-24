@@ -1,5 +1,8 @@
 # LocalEats Platform - Persistent System Instructions
 
+## Security consolidation (2026-12-24; v1.0.2 candidate)
+- Firestore direct legacy access is restricted by immutable field diffs, order participant relationships, canonical rider UID and role-bound chat senders. Raw rider-pool/telemetry reads stay disabled; pickup remains API-authoritative. Both single and bulk HTML receipts encode text and deny iframe scripts; print jobs are scoped to authenticated merchant and API-verified shop, with stale-session fencing and unowned v1 purge. Device push must match the active locally confirmed installation generation; retire locally before sign-out, and send data-only merchant payloads bound to that installation. Preserve zero-write preview and separate Firebase-rule rollout approval. API sender first, gated worker second; physical-device acceptance and staging rules remain outstanding. See docs/MERCHANT_SECURITY_CONSOLIDATION_20261224.md.
+
 ## Draft merchant image defaults — 2026-11-22
 On branch `review/merchant-missing-image-defaults-20261122`, missing or failed customer-facing merchant images display `MerchantPhoto` branded defaults for shop/menu, and the merchant account profile displays local initials. Keep uploaded photos primary, never write placeholder URLs to the database, never imply the merchant photographed a generic stock item. Read `Vendor_LocalEats_App_Functionality_Documentation.md` and run `tests/default-image-fallback.test.mjs`. Draft only; no Production or pickup-activation approval.
 

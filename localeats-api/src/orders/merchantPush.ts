@@ -13,7 +13,7 @@ export interface CommittedPickup {
 export type MerchantPushSender=(token:string,orderId:string,context:Record<string,string>)=>Promise<unknown>;
 export interface MerchantPushLookup {
   findOwner(shopId:string):Promise<string|({uid:string}&ShopPushContext)|null>;
-  findTokens(ownerUid:string):Promise<string[]>;
+  findTokens(ownerUid:string):Promise<{token:string;installationId:string}[]>;
 }
 export async function tryMerchantPickupPush(
   lookup:MerchantPushLookup,order:CommittedPickup,replayed:boolean,
@@ -37,9 +37,9 @@ export async function tryMerchantPickupPush(
     const owner=typeof shop==="string"?shop:shop?.uid;
     const context=shop&&typeof shop==="object"?publicShopPushContext(shop):{};
     if(!owner)return {attempted:0,accepted:0};
-    const tokens=(await budget.run(()=>lookup.findTokens(owner))).filter(t=>typeof t==="string" && t.length>=20).slice(0,5);
+    const tokens=(await budget.run(()=>lookup.findTokens(owner))).filter(t=>typeof t?.token==="string" && t.token.length>=20 && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(t.installationId)).slice(0,5);
     if(!tokens.length)return {attempted:0,accepted:0};
-    const results=await Promise.allSettled(tokens.map(t=>budget.run(()=>sender(t,order.id,context))));
+    const results=await Promise.allSettled(tokens.map(t=>budget.run(()=>sender(t.token,order.id,{...context,installation_id:t.installationId}))));
     const accepted=results.filter(r=>r.status==="fulfilled").length;
     // No order IDs, tokens or customer PII in provider diagnostics.
     console.info(`[pickup-push] Merchant provider result attempted=${tokens.length} accepted=${accepted}`);

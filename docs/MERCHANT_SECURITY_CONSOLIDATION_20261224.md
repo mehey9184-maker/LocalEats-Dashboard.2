@@ -1,0 +1,24 @@
+# Merchant security consolidation — 24 December 2026
+
+Candidate from Merchant main `fdca2f87408f914aa4c5958dc7332c5260a38c3d`. Scope: eight CodeRabbit findings in the owner-provided report. Verification uses fictional data only; no live order, user, payment, notification, rule or configuration changes.
+
+| Finding | Verified source issue and candidate remediation |
+| --- | --- |
+| F-001 | Missing resulting fields passed the previous `unchanged` guard. Document diff now rejects additions, removals and changes of protected fields. |
+| F-002 | An unrelated authenticated account could read waiting orders by status. Full documents now require customer, assigned rider or owning merchant; deferred delivery needs a separately authorized minimal-offer projection. |
+| F-003 | Direct merchant delivery status mutation succeeded. Both customer and merchant direct updates now preserve delivery state, including field removal. Pickup remains on the authenticated API. |
+| F-004 | Authentication alone exposed rider profiles. Raw canonical UID documents now use self-only reads; identity cannot be rewritten or created under another user's path. Legacy fleet tracking must be rebuilt against minimized authorized data before delivery activation. |
+| F-005 | An order participant could falsely attribute a chat message to the shop. New writes must bind shop/customer relationship, role and sender to the canonical order. Existing historical messages have not been audited or modified. |
+| F-006 | Both receipt HTML templates interpolated untrusted customer and other data. Dynamic text is escaped; print iframes permit same-origin parent access and modals, not scripts. |
+| F-007 | Best-effort remote revocation was insufficient for shared-device notification privacy. Candidate binds data-only merchant alerts to a locally authorized random installation generation and fences stale registrations/foreground display. |
+| F-008 | The version-1 receipt queue had no owner scope. Version 2 uses exact merchant UID and API-verified shop, removes unowned legacy receipts rather than guessing ownership, and fences stale asynchronous loads, writes, deletes and transfer operations. This is app-level isolation, not at-rest encryption. |
+
+## Evidence and remaining gates
+
+- Final integrated verification: **295/295 Merchant frontend tests, 290/290 API tests, 5/5 Firestore emulator groups**. TypeScript and both builds passed; full ESLint returned zero errors and 26 warnings. Focused push lifecycle tests exercised offline sign-out, account changes, old/missing IDs, late acknowledgements, failed local-storage fallback and no-push sign-out. The current verified-shop failure aborts its print session immediately; a stale account callback cannot invalidate the current owner.
+
+- Firestore emulator in a disposable demo project: **five initial finding tests failed on original rules; five passed on repaired rules**, including authorized reads, customer/shop/rider query scopes, protected-field additions/deletion, merchant kitchen updates and valid role attribution. The emulator suite ran on loopback only. Firebase CLI 14.22.0 / emulator 1.19.8. Node Firebase SDK 13.5.0 and rules-unit-testing installed temporarily, not added to application dependencies. See `tests/firestore-security-emulator.mjs` for the executable fixture. The second run's script passed; its CLI emitted an unexpected error during shutdown, after all test results and emulator stop were recorded.
+- Receipt test fixture verifies output encoding for both actual print templates and sandbox rendering; Chromium IndexedDB fixture covers migration, exact scope, stale sessions and mocked printer transfer. Physical printing remains unverified.
+- Browser queue stress regression: 10 independent accept actions per viewport at 320, 390 and 1440px; controls remain at least 44px, no clipping. All synthetic, no real API writes.
+- Customer counterpart: owner approved bell timing candidate `3767cd51b70df5479b1b7d7fba82eac4ddfa06ad` (419 tests passed, isolated preview at three widths). The combined Cloudflare preview uses the exact previously tested customer assets and isolated Merchant queue UI, not live database rules or real OS notifications.
+- **Deployment order:** verify exact currently deployed rules and database selection, test rule compatibility in a separately approved staging project, and request explicit rules deployment approval. Source merge alone does not change Firestore security rules. API sender compatibility must precede the updated Merchant messaging worker; unbound old payloads fail closed and normal API order reconciliation remains the recovery source. A real signed-out/active-account phone and shared-browser push test is still required. No rules deployment, database migration, feature activation, notification send or Production changes are part of this candidate.

@@ -8,12 +8,13 @@ const pickup=readFileSync(new URL("../src/components/PickupOrderActions.tsx",imp
 
 test("merchant logout revokes the local authenticated installation before signout",()=>{
  assert.match(api,/static async revokePushDevice\(installationId:string\)/);
- assert.match(api,/method:"DELETE",headers:await getApiAuthHeaders\(\)/);
+ assert.match(api,/const headers=await getApiAuthHeaders\(\);\s*if\(auth\.currentUser!==user\)return false;[\s\S]*?method:"DELETE",headers/);
  const logout=app.slice(app.indexOf("const handleSignOut = async () => {"),app.indexOf("if (isSessionChecking || loading || !isAuthReady)"));
- assert.ok(logout.length>100 && logout.length<1800);
+ assert.ok(logout.length>100 && logout.length<2200);
  assert.match(logout,/MerchantApi\.revokePushDevice\(installation\)/);
  assert.match(logout,/localeats-merchant-push-installation:/);
- assert.match(logout,/setTimeout\(resolve,1200\)/);
+ assert.match(logout,/setTimeout\(\(\)=>resolve\(false\),1200\)/);
+ assert.ok(logout.indexOf("retireMerchantDevice")<logout.indexOf("revokePushDevice"),"retire local gate before network");
  assert.ok(logout.indexOf("revokePushDevice")<logout.indexOf("supabase.auth.signOut"),"revoke before losing authentication");
  assert.match(logout,/await supabase\.auth\.signOut\(\)/);
 });

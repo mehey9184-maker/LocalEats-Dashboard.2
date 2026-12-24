@@ -1,20 +1,50 @@
 /* LocalEats merchant FCM worker. Separate scope from PWA offline worker.
  * These Firebase app identifiers are PUBLIC configuration, not credentials.
  */
+const MERCHANT_PUSH_LOCK='localeats-merchant-push-session-v1';
+const MERCHANT_PUSH_CACHE='localeats-merchant-push-session-v1';
+const VALID_INSTALLATION=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+async function withActiveMerchantInstallation(installation,action){
+  if(typeof installation!=='string'||!VALID_INSTALLATION.test(installation)||
+    !self.navigator?.locks||!self.caches)return;
+  try{
+    // Match and display under the same browser-wide lock as logout. Logout
+    // invalidates the binding before closing any previously shown notices.
+    await self.navigator.locks.request(MERCHANT_PUSH_LOCK,async()=>{
+      const response=await self.caches.match(new URL('/__localeats-merchant-push-session',self.location.origin),{cacheName:MERCHANT_PUSH_CACHE});
+      const state=response?await response.json():null;
+      if(state?.current?.phase!=='active'||state.current.installation!==installation||
+          typeof state.current.uid!=='string'||!state.current.uid)return;
+      await action();
+    });
+  }catch{/* Persistence/access failure means no account-bound alert. */}
+}
 self.addEventListener('notificationclick', event => {
+  event.stopImmediatePropagation?.();
   event.notification.close();
+  const installation=event.notification.data?.installation_id;
   const destination = new URL('/',self.location.origin);
-  if(event.notification.data?.type==='pickup_new_order')destination.searchParams.set('tab','orders');
-  event.waitUntil((async()=>{
+  const isOrder=event.notification.data?.type==='pickup_new_order';
+  if(isOrder)destination.searchParams.set('tab','orders');
+  event.waitUntil(withActiveMerchantInstallation(installation,async()=>{
     const tabs=await clients.matchAll({type:'window',includeUncontrolled:true});
     const existing=tabs.find(tab=>new URL(tab.url).origin===self.location.origin);
     if(existing){
       await existing.focus();
-      if(event.notification.data?.type==='pickup_new_order') existing.postMessage({type:'merchant-pickup-order-push'});
+      if(isOrder) existing.postMessage({type:'merchant-pickup-order-push',installation_id:installation});
       return;
     }
     await clients.openWindow(destination.href);
-  })());
+  }));
+});
+
+// Dedicated FCM worker only: activate the privacy gate without changing the PWA worker.
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+// SDK notification payloads auto-display independently of the custom handler.
+// Our authenticated merchant and device-test senders use data-only messages.
+// Drop notification payloads before the SDK listener can display them.
+self.addEventListener('push',event=>{
+  try{if(event.data?.json()?.notification)event.stopImmediatePropagation();}catch{/* Malformed payload cannot produce a trusted notice. */}
 });
 
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
@@ -24,7 +54,7 @@ firebase.initializeApp({"apiKey":"AIzaSyBuX3QvWFTWSLoaEsMPE7TsQLEodAaFS1M","auth
 // onBackgroundMessage callback is skipped whenever *any* client is visible.
 // Handle our two existing data-only message types in the actual PushEvent so
 // creating a system alert does not depend on that visibility classification.
-// Leave notification-payload messages to the SDK (no duplicate display).
+// Only scoped, data-only merchant events can produce account-bound alerts.
 firebase.messaging();
 self.addEventListener('push',event=>{
   let payload;
@@ -33,7 +63,7 @@ self.addEventListener('push',event=>{
   const id=payload.data?.type==='merchant_push_test'
     ? payload.data.test_id : payload.data?.event_id||payload.data?.order_id;
   if(typeof id!=='string'||!id.trim())return;
-  event.waitUntil(showMerchantNotification(payload));
+  event.waitUntil(withActiveMerchantInstallation(payload.data?.installation_id,()=>showMerchantNotification(payload)));
 });
 async function showMerchantNotification(payload){
   // Data-only messages: never turn a synthetic connectivity check into an order.
@@ -42,11 +72,11 @@ async function showMerchantNotification(payload){
       body:'This is a test alert. No customer order or payment was created.',
       icon:'/pwa-icon-192.png',badge:'/notification-badge.png',
       tag:'localeats-push-test-'+payload.data.test_id.slice(0,80),renotify:false,
-      data:{type:'merchant_push_test'},
+      data:{type:'merchant_push_test',installation_id:payload.data.installation_id},
     }).then(()=>clients.matchAll({type:'window',includeUncontrolled:true})).then(tabs=>{
       for(const tab of tabs){
         if(new URL(tab.url).origin===self.location.origin)
-          tab.postMessage({type:'merchant-push-test-system-created'});
+          tab.postMessage({type:'merchant-push-test-system-created',installation_id:payload.data.installation_id});
       }
     });
   }
@@ -57,7 +87,7 @@ async function showMerchantNotification(payload){
     timestamp:Date.now(),
     icon:'/pwa-icon-192.png',badge:'/notification-badge.png',
     tag:'localeats-new-order-'+String(payload.data.event_id||payload.data.order_id).slice(0,80),renotify:false,
-    data:{type:'pickup_new_order'},
+    data:{type:'pickup_new_order',installation_id:payload.data.installation_id},
   },payload.data);
 }
 
