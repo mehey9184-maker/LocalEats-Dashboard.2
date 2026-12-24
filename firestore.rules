@@ -28,7 +28,7 @@ service cloud.firestore {
     }
 
     function unchanged(field) {
-      return !(field in request.resource.data) || request.resource.data[field] == resource.data[field];
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([field]);
     }
 
     // Locks critical financial, payment, customer, and shop identity fields
