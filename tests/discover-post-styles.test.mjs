@@ -24,3 +24,26 @@ test('saved style is retained when editing a draft and unknown styles recover sa
  const rows=upsertDraft([{id:'a',style:'photo'}],{id:'a',style:'fresh',kind:'Menu spotlight'});
  assert.equal(rows.length,1);assert.equal(normalizePostStyle(rows[0].style,rows[0].kind),'fresh');
 });
+
+test('Discover photo is never selected by default or by an older unchecked reference',async()=>{
+ const {choosePostPhoto,resolvePostPhoto,restorePostPhoto}=await import('../src/components/marketing/studio/post-model.mjs');
+ assert.equal(resolvePostPhoto(item,'data:image/jpeg;base64,abcd',null),null);
+ assert.equal(restorePostPhoto({itemId:item.id,photo:true},item),null);
+ assert.equal(choosePostPhoto(item,'data:image/jpeg;base64,abcd','none'),null);
+});
+test('explicit menu and upload photos are separate, scoped and cannot fall back on changes',async()=>{
+ const {choosePostPhoto,resolvePostPhoto,restorePostPhoto,persistPostPhoto}=await import('../src/components/marketing/studio/post-model.mjs');
+ const upload='data:image/jpeg;base64,abcd',changed='data:image/jpeg;base64,efgh';
+ const menu=choosePostPhoto(item,upload,'menu'),custom=choosePostPhoto(item,upload,'upload');
+ assert.equal(resolvePostPhoto(item,upload,menu).url,item.imageUrl);
+ assert.equal(resolvePostPhoto(item,upload,custom).url,upload);
+ assert.equal(resolvePostPhoto(item,changed,custom),null);
+ assert.equal(resolvePostPhoto(item,undefined,custom),null);
+ assert.equal(resolvePostPhoto({...item,id:'another'},upload,custom),null);
+ assert.equal(resolvePostPhoto({...item,imageUrl:'/changed.jpg'},upload,menu),null);
+ assert.deepEqual(persistPostPhoto(custom),{photo:false});
+ assert.deepEqual(persistPostPhoto(menu),{photo:true,photoRef:'/kota.jpg'});
+ assert.deepEqual(restorePostPhoto({itemId:item.id,photo:true,photoRef:item.imageUrl},item),menu);
+ assert.equal(restorePostPhoto({itemId:item.id,photo:true,photoRef:'/old.jpg'},item),null);
+ assert.equal(choosePostPhoto(item,'https://external.example/track','upload'),null);
+});

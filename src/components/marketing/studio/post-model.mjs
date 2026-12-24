@@ -21,3 +21,25 @@ export function postFields(kind,item,caption,usePhoto,style){
  return {item:selected,itemId:selected?.id||'',caption:message||String(selected?.description||'').slice(0,280),photo:!!(look!=='text'&&usePhoto&&selected?.imageUrl),ready:!!selected,style:look};
 }
 export function upsertDraft(drafts,draft){return [draft,...drafts.filter(d=>d.id!==draft.id)].slice(0,12)}
+
+// A photo choice records the exact existing item and source. Never substitute another
+// photo when the product, public reference or temporary upload changes.
+const menuPhotoRef=value=>typeof value==='string'&&value.length<=2048&&/^(?:https:\/\/|\/(?!\/))/.test(value);
+const temporaryPhotoRef=value=>typeof value==='string'&&value.length<=2_000_000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value);
+export function choosePostPhoto(item,uploaded,source){
+ if(!item||!item.id)return null;
+ const url=source==='menu'&&menuPhotoRef(item.imageUrl)?item.imageUrl:source==='upload'&&temporaryPhotoRef(uploaded)?uploaded:null;
+ return url?{itemId:item.id,source,url}:null;
+}
+export function resolvePostPhoto(item,uploaded,choice){
+ if(!choice||choice.itemId!==item?.id)return null;
+ const exact=choosePostPhoto(item,uploaded,choice.source);
+ return exact&&exact.url===choice.url?exact:null;
+}
+export function persistPostPhoto(choice){
+ return choice?.source==='menu'&&menuPhotoRef(choice.url)?{photo:true,photoRef:choice.url}:{photo:false};
+}
+export function restorePostPhoto(draft,item){
+ if(!draft?.photo||draft.itemId!==item?.id||draft.photoRef!==item?.imageUrl)return null;
+ return choosePostPhoto(item,null,'menu');
+}
