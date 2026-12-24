@@ -168,11 +168,27 @@ service cloud.firestore {
     // 7. CHAT MESSAGES
     // =====================================================================
     match /chat_messages/{messageId} {
+      function hasVerifiedSender(message) {
+        let orderPath = /databases/$(database)/documents/orders/$(string(message.order_id));
+        let order = exists(orderPath) ? get(orderPath).data : null;
+        return order != null &&
+          message.user_id == order.user_id &&
+          (message.shop_id is int || message.shop_id is string) &&
+          string(message.shop_id) == string(order.shop_id) && (
+            (message.sender_type == 'customer' &&
+             message.sender_id == request.auth.uid && order.user_id == request.auth.uid) ||
+            (message.sender_type == 'rider' &&
+             message.sender_id == request.auth.uid && order.get('rider_id', null) == request.auth.uid) ||
+            (message.sender_type == 'shop' &&
+             message.sender_id == string(order.shop_id) && isShopOwner(order.shop_id))
+          );
+      }
+
       // Reading restricted to verified order participants
       allow read: if isAuthenticated() && isOrderParticipant(resource.data.order_id);
 
-      // Creation validates order participation using the incoming request payload
-      allow create: if isAuthenticated() && isOrderParticipant(request.resource.data.order_id);
+      // Bind attribution to the authenticated participant and the stored order.
+      allow create: if isAuthenticated() && hasVerifiedSender(request.resource.data);
 
       // Updates strictly restricted to read-receipt timestamps
       allow update: if isAuthenticated() && isOrderParticipant(resource.data.order_id) &&
