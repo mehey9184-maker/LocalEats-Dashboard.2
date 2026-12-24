@@ -137,11 +137,18 @@ The application is natively integrated with Google Cloud Firebase:
 ### 3.7 Chat Messages Model (`/chat_messages/{messageId}`)
 * Order-scoped direct communication between customer, merchant, and assigned courier.
 * Stores `order_id`, `shop_id`, `user_id`, `sender_id`, `sender_type`, `content`, `is_read`, `read_at`, `created_at`.
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:751c26230289c29a2a67b275d12ec3839de02a9b555c5d12c6c54c5ec78d2bc5 -->
+
 * **Access Rules**:
   * `read`: Restricted to verified order participants (`isOrderParticipant(resource.data.order_id)`).
-  * `create`: Evaluates incoming payload (`isOrderParticipant(request.resource.data.order_id)`).
+  * `create` (checkout rules): The message shop and customer must match the stored order. Customers and assigned riders send with their authenticated UID as `sender_id`. Only the order shop's owner can use `sender_type: 'shop'`, with the order shop ID as a string for `sender_id`.
   * `update`: Strictly restricted to read-receipt timestamps via affected keys whitelist (`['is_read', 'read_at', 'updated_at']`).
   * `delete`: Blocked (`allow delete: if false;`).
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
 
