@@ -113,7 +113,14 @@ The application is natively integrated with Google Cloud Firebase:
 * Central fulfillment collection storing `shop_id`, `user_id` (customer), `rider_id` (assigned courier), `delivery_status`, and financial fields (`total_price`, `subtotal`, `delivery_fee`, `service_fee`, `payment_status`).
 * **Creation Security**: Direct client creation is blocked (`allow create: if false;`). Order creation is strictly server-authoritative via the `createOrder` Cloud Function.
 * **Read Access**: Authenticated customer reads own orders (`user_id == auth.uid`); merchant reads own shop orders (`isShopOwner(shop_id)`); riders read unassigned pool orders (`delivery_status == "finding_rider"`) or assigned orders (`rider_id == auth.uid`).
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:6cd3fd75c6ac52909a4c3d638aa61f46a43552d6be26d9d3c9cce5b41337dabc -->
+
 * **Update Security**: Operational transitions permitted (kitchen workflow `accepted` / `preparing` / `ready_for_pickup`) while financial fields, payment status, customer ID, and shop ID are strictly immutable (`orderFinancialsAndCoreUnchanged()`).
+* **Checked-in delivery status protection**: Customer and merchant Firestore updates must preserve `delivery_status`, including its presence or absence. The browser migration merges other fields without writing delivery status. The rules example below is a historical deployment snapshot.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### 3.5 Rider Profiles Model (`/rider_profiles/{riderId}`)
 * Stores courier operational fields: `id`, `full_name`, `phone`, `vehicle_type`, `status`, `is_online`, `current_latitude`, `current_longitude`, and `updated_at`.
