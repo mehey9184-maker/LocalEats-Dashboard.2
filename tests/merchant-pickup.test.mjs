@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+import {runInNewContext} from 'node:vm';
 import {receiptText} from '../src/utils/receiptText.ts';
 import {isPickupOrder,requireOwnedShop,pickupState,mapApiOrder,pickupCommand,pickupMutationsDisabled,pickupPaymentLabel} from '../src/services/merchantPickupPolicy.ts';
 const order={id:'o',shop_id:'shop-string',delivery_type:'collection',status:'pending',payment_status:'unpaid',revision:0,total_price:25,items:[{name:'Meal',quantity:1,unit_price:25,line_total:25}]};
@@ -18,6 +20,37 @@ test('pickup item presentation uses server prices and keeps named kitchen instru
 
 test('receipt instructions remain literal text in generated HTML',()=>{
  assert.equal(receiptText('<img src=x onerror="alert(1)"> & no atchar'), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; no atchar');
+});
+test('single and batch print render stored customer fields as literal text',()=>{
+ const source=readFileSync(new URL('../src/components/OrdersManagement.tsx',import.meta.url),'utf8');
+ const handlers=source.slice(source.indexOf('  const handleIframePrint ='),source.indexOf('  const copyReceiptToClipboard ='));
+ const fixture={...order,created_at:'2026-01-01',items:[],product_name:'Fish & chips',
+  customer_name:"D'Angelo & <b>Name</b>",phone:'+27 712 345 678',
+  address:'12 <i>Market</i> & Main',city:'<em>City</em>'};
+ let html;
+ const iframe={style:{},contentDocument:{write(markup){html=markup;},close(){}}};
+ const {handleIframePrint,handleBulkPrint}=runInNewContext(
+  stripTypeScriptTypes(handlers)+'\n;({handleIframePrint,handleBulkPrint});',
+  {receiptText,safeGetOrderItems:(items)=>items,isOrderDelivery:()=>false,
+   document:{createElement:()=>iframe,body:{appendChild(){}}},
+   toast:{info(){}},setTimeout(){}}
+ );
+ for(const print of [
+  (row,includeAddress)=>handleIframePrint(row,'58mm',includeAddress),
+  (row,includeAddress)=>handleBulkPrint([row],'80mm',includeAddress),
+ ]){
+  html=undefined;
+  print(fixture,true);
+  assert.match(html,/Customer: D&#39;Angelo &amp; &lt;b&gt;Name&lt;\/b&gt;<\/p>/);
+  assert.match(html,/Addr: 12 &lt;i&gt;Market&lt;\/i&gt; &amp; Main, &lt;em&gt;City&lt;\/em&gt;<\/p>/);
+  assert.match(html,/Phone: \+27 712 345 678/);
+  assert.match(html,/1x Fish &amp; chips/);
+  html=undefined;
+  print({...fixture,customer_name:'',items:[{name:'Meal',quantity:2,price:12.5}]},false);
+  assert.match(html,/Customer: Guest<\/p>/);
+  assert.match(html,/2x Meal/);
+  assert.doesNotMatch(html,/Addr:|Market/);
+ }
 });
 test('shop authority requires actual Firebase UID equality',()=>{
  assert.equal(requireOwnedShop({id:'s',owner_id:'u'},'u').id,'s');

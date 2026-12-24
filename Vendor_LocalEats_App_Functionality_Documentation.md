@@ -1,5 +1,15 @@
 # LocalEats Vendor App - Functionality & Architecture Documentation
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c532829efab55af662cba42bf7fab694e59400f98a0347d23647242b76359246 -->
+
+## Merchant receipt printing
+
+Single and batch receipts escape order text before writing the printable HTML. Customer names, phone numbers, and optional addresses display as literal text. Receipt layout and address visibility still follow the selected print options.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 ## Merchant menu entry shortcuts (draft)
 Choose an existing or common food category from a native select, or explicitly choose Other and enter a custom name. Suggestions do not become actual filter categories until a verified save. Optional add-another mode only repeats after API confirmation, preserves shop/category, creates a fresh ID and clears item details. The menu removes selection checkboxes with no bulk action, supports one-tap clear search, and exposes keyboard-accessible quick price editing with explicit Save/Cancel, unchanged expected price and a scope guard. Availability remains a one-tap authoritative mutation with pending feedback; no live write gates change.
 
