@@ -10,6 +10,7 @@ class FakeSupabase {
   mockShopData: Record<string,unknown>[] | Record<string,unknown> | null = null;
   mockMenuData: Record<string,unknown>[] | null = null;
   mockError: unknown = null;
+  mockExactCount: number | null | undefined = undefined;
 
   from(table: string) {
     const queryBuilder = {
@@ -18,19 +19,26 @@ class FakeSupabase {
       mockShopData: this.mockShopData,
       mockMenuData: this.mockMenuData,
       mockError: this.mockError,
+      mockExactCount: this.mockExactCount,
+      exact: false,
       allowedIds: null as string[] | null,
-      select(fields: string) { this.calls.push({ method: 'select', args: [fields] }); return this; },
+      select(fields: string, options?: {count: 'exact'}) { this.calls.push({ method: 'select', args: [fields, options] }); this.exact = options?.count === 'exact'; return this; },
       eq(col: string, val: unknown) { this.calls.push({ method: 'eq', args: [col, val] }); return this; },
       is(col: string, val: unknown) { this.calls.push({ method: 'is', args: [col, val] }); return this; },
       in(col: string, vals: string[]) { this.calls.push({ method: 'in', args: [col, vals] }); if(col==='id')this.allowedIds=vals;return this; },
       maybeSingle() { this.calls.push({ method: 'maybeSingle', args: [] }); return this; },
-      then(resolve: (result:{data:unknown;error:null})=>void, reject:(reason:unknown)=>void) {
+      then(resolve: (result:{data:unknown;error:null;count?:number|null})=>void, reject:(reason:unknown)=>void) {
         this.calls.push({ method: 'execute', table: this.table, args: [] });
         if (this.mockError) return reject(this.mockError);
         
-        if (this.table === 'shops_with_availability') {const map=(s:Record<string,unknown>)=>({...s,effective_is_active:s.is_active===true,availability_revision:0});resolve({data:Array.isArray(this.mockShopData)?this.mockShopData.filter(row=>this.allowedIds===null||this.allowedIds.includes(String(row.id))).map(map):this.mockShopData?map(this.mockShopData):null,error:null});}
-        else if (this.table === 'menu_items') resolve({ data: this.mockMenuData, error: null });
-        else resolve({ data: null, error: null });
+        let data: unknown = null;
+        if (this.table === 'shops_with_availability') {
+          const map=(s:Record<string,unknown>)=>({...s,effective_is_active:s.is_active===true,availability_revision:0});
+          data = Array.isArray(this.mockShopData)
+            ? this.mockShopData.filter(row=>this.allowedIds===null||this.allowedIds.includes(String(row.id))).map(map)
+            : this.mockShopData ? map(this.mockShopData) : null;
+        } else if (this.table === 'menu_items') data = this.mockMenuData;
+        resolve({data,error:null,...(this.exact?{count:this.mockExactCount===undefined?(Array.isArray(data)?data.length:0):this.mockExactCount}:{})});
       }
     };
     this.calls.push({ method: 'from', args: [table] });
@@ -282,7 +290,7 @@ test("H4C batch fails closed on unexpected menu ownership",async()=>{
 });
 test("H4C repository applies allowlists, IN predicates, publication and exact-count truncation guard",async()=>{
  const calls:Array<[string,...unknown[]]>=[];
- let result:{data:unknown;error:null;count?:number}={data:[{id:"a",is_active:false,effective_is_active:false,availability_revision:0}],error:null};
+ let result:{data:unknown;error:null;count?:number}={data:[{id:"a",is_active:false,effective_is_active:false,availability_revision:0}],error:null,count:1};
  const builder={
   select(...args:unknown[]){calls.push(["select",...args]);return this;},
   in(...args:unknown[]){calls.push(["in",...args]);return this;},
@@ -346,4 +354,47 @@ test("PG3 fallback preserves absent, empty, large and unsupported publication be
  const legacy={getApprovedShops:async()=>[valid,excluded],getApprovedShopById:async()=>null,getMenuByShopId:async()=>[]};
  const app=express();app.use("/api/v1/catalog",makeCatalogRouter(legacy,new Set(["allowed"])));
  await runWithServer(app,async base=>assert.deepEqual((await (await fetch(base+"/api/v1/catalog/shops")).json()).shops.map((x:{id:string})=>x.id),["allowed"]));
+});
+
+test("Public list and individual menu fail closed on a truncated or unknown exact count",async()=>{
+  const {app,fakeDb}=createTestApp();
+  fakeDb.mockShopData=[{id:"a",lat:-26,lng:28,is_active:false}];
+  fakeDb.mockMenuData=[{id:"m",shop_id:"a",price:25}];
+  await runWithServer(app,async base=>{
+    for(const path of ["/shops","/pickup-shops?lat=-26&lng=28"]){
+      for(const count of [2,null]){
+        fakeDb.mockExactCount=count;
+        const result=await fetch(base+"/api/v1/catalog"+path);
+        assert.equal(result.status,503);
+        assert.equal(result.headers.get("cache-control"),"no-store");
+        assert.equal((await result.json()).shops,undefined);
+      }
+      fakeDb.mockExactCount=1;
+      assert.equal((await fetch(base+"/api/v1/catalog"+path)).status,200);
+    }
+    fakeDb.mockShopData={id:"a",is_active:false};
+    const menu=base+"/api/v1/catalog/shops/a/menu";
+    for(const count of [2,null]){
+      fakeDb.mockExactCount=count;
+      const result=await fetch(menu);
+      assert.equal(result.status,503);
+      assert.equal(result.headers.get("cache-control"),"no-store");
+      assert.equal((await result.json()).menu_items,undefined);
+    }
+    fakeDb.mockExactCount=1;
+    assert.equal((await fetch(menu)).status,200);
+    fakeDb.mockMenuData=[];fakeDb.mockExactCount=0;
+    assert.deepEqual(await (await fetch(menu)).json(),{success:true,menu_items:[]});
+  });
+});
+
+test("Exact count detects a cap-plus-one result in both all-shop and bounded pilot list queries",async()=>{
+  const db=new FakeSupabase(),repo=new SupabaseCatalogRepository(db);
+  db.mockShopData=Array.from({length:1000},(_,i)=>({id:"shop-"+i,is_active:true}));
+  db.mockExactCount=1000;
+  assert.equal((await repo.getApprovedShops()).length,1000);
+  db.mockExactCount=1001;
+  await assert.rejects(()=>repo.getApprovedShops(),/./);
+  db.mockExactCount=2;
+  await assert.rejects(()=>repo.getApprovedShopsByIds(["shop-0"]),/./);
 });

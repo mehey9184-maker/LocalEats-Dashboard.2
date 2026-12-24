@@ -3,6 +3,9 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'localeats-api/package.json'
+      - 'localeats-api/package-lock.json'
+      - 'localeats-api/scripts/run-api-tests.mjs'
       - 'localeats-api/src/routes/catalog.ts'
       - 'localeats-api/src/routes/catalog.test.ts'
       - 'localeats-api/src/routes/adminRiders.ts'

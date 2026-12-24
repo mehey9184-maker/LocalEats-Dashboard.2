@@ -37,8 +37,8 @@ test("L4-R1C availability only invokes the server-authoritative API", () => {
 });
 
 test("L4-R1C type interfaces reflect actual Firebase and merchant adapters", () => {
-  assert.ok(monitor.includes("typeof import('../lib/supabase').supabase"));
-  assert.ok(monitor.includes("ReturnType<typeof getFreshChannel>"));
+  assert.ok(monitor.includes("healthStatus: ConnectionHealth"));
+  assert.ok(!monitor.includes("getFreshChannel"));
   assert.ok(!monitor.includes("supabase: SupabaseClient;"));
   assert.ok(marketing.includes('import { Shop, MenuItem, Order, type User } from "../types"'));
   assert.ok(!marketing.includes('import type { User } from "@supabase/supabase-js"'));

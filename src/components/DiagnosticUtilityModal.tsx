@@ -17,16 +17,15 @@ import {
   Globe,
 } from "lucide-react";
 import { toast } from "sonner";
-import { validateFirestoreConnection } from "../lib/firebase";
-import { supabase as supabaseClient } from "../lib/supabase";
 import { useErrorHandler } from "../hooks/useErrorHandler";
 import { ServiceLoadingState } from "../hooks/useAppInitializer";
-import { getWebSocketCloseCodeInfo, LoggedNetworkError, logNetworkError } from "../utils/errorHandler";
+import { getWebSocketCloseCodeInfo, LoggedNetworkError } from "../utils/errorHandler";
 
 interface DiagnosticUtilityModalProps {
   isOpen: boolean;
   onClose: () => void;
-  supabase?: unknown;
+  verifyShopConnection:()=>Promise<boolean>;
+  orderReadState:"fresh"|"unverified"|"failed";
   serviceLoading?: ServiceLoadingState;
 }
 
@@ -35,20 +34,12 @@ type FilterCategory = "all" | "websocket" | "api_gateway" | "offline_sync";
 export const DiagnosticUtilityModal: React.FC<DiagnosticUtilityModalProps> = ({
   isOpen,
   onClose,
-  serviceLoading,
+  serviceLoading,verifyShopConnection,orderReadState,
 }) => {
   const { errorLog, clearLog, isOnline, refreshLog } = useErrorHandler();
   const [activeCategory, setActiveCategory] = useState<FilterCategory>("all");
   const [testingPing, setTestingPing] = useState(false);
-  const [testingWs, setTestingWs] = useState(false);
   const [copiedReport, setCopiedReport] = useState(false);
-
-  const [wsResult, setWsResult] = useState<{
-    status: "idle" | "success" | "error";
-    message?: string;
-    closeCode?: number;
-  }>({ status: "idle" });
-
   const [pingResult, setPingResult] = useState<{
     status: "idle" | "success" | "error";
     latencyMs?: number;
@@ -57,71 +48,20 @@ export const DiagnosticUtilityModal: React.FC<DiagnosticUtilityModalProps> = ({
 
   const [expandedErrorId, setExpandedErrorId] = useState<string | null>(null);
 
-  // Connection Diagnostics test (Ping API + WebSocket connection check)
-  const testSupabaseConnectivity = useCallback(async () => {
+  const testConnectivity = useCallback(async () => {
     setTestingPing(true);
     setPingResult({ status: "idle" });
-    const startTime = performance.now();
-
+    const startTime=performance.now();
     try {
-      const { error } = await supabaseClient.from("shops").select("id").limit(1);
-      const endTime = performance.now();
-      const latency = Math.round(endTime - startTime);
+      const verified=await verifyShopConnection();
+      const latencyMs=Math.round(performance.now()-startTime);
+      setPingResult({status:verified?"success":"error",latencyMs,message:verified?"Shop API verified":"Shop API unverified"});
+    }catch{
+      setPingResult({status:"error",message:"Shop API unverified"});
+    }finally{setTestingPing(false);}
+  },[verifyShopConnection]);
 
-      if (error) {
-        setPingResult({
-          status: "error",
-          latencyMs: latency,
-          message: (error as Error).message || "Database returned an error code",
-        });
-        logNetworkError("diagnostic_ping_failure", error as Error, { latencyMs: latency, type: "api_gateway" });
-      } else {
-        setPingResult({
-          status: "success",
-          latencyMs: latency,
-          message: `API Gateway responsive (${latency}ms)`,
-        });
-      }
-    } catch (err: unknown) {
-      const endTime = performance.now();
-      const latency = Math.round(endTime - startTime);
-      setPingResult({
-        status: "error",
-        latencyMs: latency,
-        message: err instanceof Error ? err.message : "Network request failed to reach Supabase API Gateway",
-      });
-      logNetworkError("diagnostic_ping_exception", err, { latencyMs: latency, type: "api_gateway" });
-    } finally {
-      setTestingPing(false);
-    }
-
-    // Test Firestore Realtime Channel
-    setTestingWs(true);
-    setWsResult({ status: "idle" });
-
-    try {
-      const isLive = await validateFirestoreConnection();
-      if (isLive) {
-        setWsResult({ status: "success", message: "Google Cloud Firestore connection active and verified" });
-      } else {
-        setWsResult({ status: "error", message: "Firestore is reconnecting in background" });
-      }
-    } catch (err: unknown) {
-      setWsResult({
-        status: "error",
-        message: err instanceof Error ? err.message : "Firestore probe notice",
-      });
-    } finally {
-      setTestingWs(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isOpen) {
-      refreshLog();
-      void testSupabaseConnectivity();
-    }
-  }, [isOpen, refreshLog, testSupabaseConnectivity]);
+  useEffect(()=>{if(isOpen){refreshLog();setPingResult({status:"idle"});}},[isOpen,refreshLog]);
 
   // Copy structured diagnostic report
   const handleCopyDiagnosticReport = () => {
@@ -130,7 +70,7 @@ export const DiagnosticUtilityModal: React.FC<DiagnosticUtilityModalProps> = ({
       navigatorOnline: isOnline,
       userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
       apiGatewayPing: pingResult,
-      websocketProbe: wsResult,
+      orderReadState,
       serviceHealth: serviceLoading || null,
       loggedNetworkErrors: errorLog,
     };
@@ -176,7 +116,7 @@ export const DiagnosticUtilityModal: React.FC<DiagnosticUtilityModalProps> = ({
                 Network & Gateway Diagnostics
               </h3>
               <p className="text-xs text-on-surface-variant font-medium">
-                WebSocket closing code inspector & API gateway health
+                Verified shop and order connection status
               </p>
             </div>
           </div>
@@ -232,33 +172,23 @@ export const DiagnosticUtilityModal: React.FC<DiagnosticUtilityModalProps> = ({
             <div className="p-3.5 rounded-2xl bg-surface-container-high border border-outline-variant/10 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] uppercase font-mono font-bold tracking-wider text-on-surface-variant">
-                  Realtime WS
+                  Order sync
                 </span>
                 <Radio
                   size={14}
-                  className={testingWs ? "text-amber-500 animate-spin" : wsResult.status === "success" ? "text-emerald-500" : "text-rose-500"}
+                  className={orderReadState==="fresh"?"text-emerald-500":"text-amber-500"}
                 />
               </div>
               <p className="text-xs font-bold text-on-surface truncate">
-                {testingWs ? (
-                  <span className="text-amber-500 animate-pulse">Handshaking...</span>
-                ) : wsResult.status === "success" ? (
-                  <span className="text-emerald-600 dark:text-emerald-400">Connected</span>
-                ) : wsResult.status === "error" ? (
-                  <span className="text-rose-600 dark:text-rose-400 font-mono text-[11px]">
-                    {wsResult.closeCode ? `Code ${wsResult.closeCode}` : "Failed"}
-                  </span>
-                ) : (
-                  "Idle"
-                )}
+                {orderReadState==="fresh"?"Verified":orderReadState==="failed"?"Refresh failed":"Unverified"}
               </p>
             </div>
 
-            {/* 3. API Gateway Ping */}
+            {/* 3. Shop API check */}
             <div className="p-3.5 rounded-2xl bg-surface-container-high border border-outline-variant/10 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] uppercase font-mono font-bold tracking-wider text-on-surface-variant">
-                  API Gateway Ping
+                  Shop API check
                 </span>
                 <Database size={13} className="text-primary" />
               </div>
@@ -468,11 +398,11 @@ export const DiagnosticUtilityModal: React.FC<DiagnosticUtilityModalProps> = ({
         <div className="p-4 bg-surface-container-high border-t border-outline-variant/10 flex items-center justify-between text-xs text-on-surface-variant shrink-0">
           <span className="font-mono text-[11px]">LocalEats Connectivity Telemetry v1.3</span>
           <button
-            onClick={testSupabaseConnectivity}
-            disabled={testingPing || testingWs}
+            onClick={testConnectivity}
+            disabled={testingPing}
             className="px-4 py-2 rounded-xl bg-primary text-on-primary font-bold hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-2 shadow-sm"
           >
-            <RefreshCw size={14} className={testingPing || testingWs ? "animate-spin" : ""} />
+            <RefreshCw size={14} className={testingPing ? "animate-spin" : ""} />
             Re-test Connectivity
           </button>
         </div>

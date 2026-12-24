@@ -22,6 +22,14 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
     rpcCalls.push([name,args]);
     if(unavailable) return {data:null,error:{message:"offline"}};
     if(args.p_uid==="other") return {data:null,error:{message:"FORBIDDEN"}};
+    if(name==="pickup_order_command" && (args.p_action==="accept" || args.p_action==="ready")){
+      const ready=args.p_action==="ready";
+      const revision=Number(args.p_expected_revision)+1;
+      return {data:{
+        order:{id,shop_id:orderShop,user_id:orderCustomer,status:ready?"ready_for_pickup":"preparing",payment_status:"unpaid",revision,create_intent_hash:"a".repeat(64)},
+        replayed:false,event:{command_id:args.p_command_id,order_id:id,actor_uid:args.p_uid,kind:ready?"ready":"accepted",revision}
+      },error:null};
+    }
     return {data:{order:{id,user_id:"customer",shop_id:"shop-my-kota-ivory-park",status:"pending",payment_status:"unpaid",create_intent_hash:"a".repeat(64)},replayed:false},error:null};
   }});
   Object.assign(supabaseAdmin,{from:(table:string)=>{
@@ -109,6 +117,21 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
       }
       assert.equal(rpcCalls.length,before);
       orderShop=input.shop_id;orderCustomer="customer";
+    }
+    for(const [action,revision,status,kind] of [["accept",1,"preparing","accepted"],["ready",2,"ready_for_pickup","ready"]] as const){
+      const before=rpcCalls.length;
+      const result=await call(`/api/v1/merchant/orders/${id}/${action}`,"merchant",{command_id:id,expected_revision:revision-1});
+      assert.equal(result.status,200);
+      assert.equal(result.body.success,true);
+      assert.equal(result.body.replayed,false);
+      assert.equal(result.body.order.status,status);
+      assert.equal(result.body.order.payment_status,"unpaid");
+      assert.equal(result.body.order.create_intent_hash,undefined);
+      assert.deepEqual(result.body.command_receipt,{command_id:id,order_id:id,actor_uid:"merchant",kind,revision});
+      assert.equal(rpcCalls.length,before+1);
+      assert.equal(rpcCalls[before]?.[0],"pickup_order_command");
+      assert.equal(rpcCalls[before]?.[1].p_action,action);
+      assert.equal(rpcCalls[before]?.[1].p_expected_revision,revision-1);
     }
     orderShop="other-shop";const before=rpcCalls.length;
     assert.equal((await call(`/api/v1/orders/${id}/cancel`,"customer",{command_id:id,expected_revision:0,reason:"Fixture reason"})).status,403);

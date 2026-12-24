@@ -1,30 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import vm from 'node:vm';
-import ts from 'typescript';
 import {receiptText} from '../src/utils/receiptText.ts';
+import {buildReceiptDocument,printReceiptDocument} from '../src/utils/receiptDocument.ts';
 
-const source = readFileSync(new URL('../src/components/OrdersManagement.tsx',import.meta.url),'utf8');
-// Execute the actual component receipt handlers with synthetic, non-printing DOM
-// stubs. The handlers contain no React state dependencies beyond toast/copy.
+const source=readFileSync(new URL('../src/components/OrdersManagement.tsx',import.meta.url),'utf8');
+// Test the actual shared implementation delegated to by both component handlers.
 function captureReceipts(order, bulk) {
-  const from=source.indexOf('  const handleIframePrint =');
-  const to=source.indexOf('  const copyReceiptToClipboard =',from);
-  assert.ok(from>0&&to>from,'both receipt handlers present');
-  const {outputText}=ts.transpileModule(source.slice(from,to),{compilerOptions:{
-    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None,
-  }});
+  assert.match(source,/printReceiptDocument\(buildReceiptDocument\(\[order\]/);
+  assert.match(source,/printReceiptDocument\(buildReceiptDocument\(ordersToPrint/);
   let markup='',sandbox='';
   const doc={write(value){markup=value},close(){}};
-  const iframe={style:{},contentWindow:{document:doc},setAttribute(name,value){if(name==='sandbox')sandbox=value}};
-  const context=vm.createContext({order,bulk,receiptText,
-    document:{createElement:()=>iframe,body:{appendChild(){}}},
-    toast:{info(){},error(){}},copyReceiptToClipboard(){},console,
-    safeGetOrderItems:(items)=>items??[],isOrderDelivery:()=>true,
-    setTimeout(){},Date,Number,
-  });
-  vm.runInContext(outputText+"\nif (bulk) handleBulkPrint([order],'58mm',true); else handleIframePrint(order,'80mm',true);",context);
+  const iframe={style:{},contentWindow:{document:doc},setAttribute(name,value){if(name==='sandbox')sandbox=value},remove(){}};
+  const page={createElement:()=>iframe,body:{appendChild(){}}};
+  const previousTimeout=globalThis.setTimeout;
+  try{
+    globalThis.setTimeout=()=>0;
+    printReceiptDocument(buildReceiptDocument([order],bulk?'58mm':'80mm',true,bulk,items=>items??[],()=>true),page);
+  }finally{globalThis.setTimeout=previousTimeout;}
   return {markup,sandbox};
 }
 
