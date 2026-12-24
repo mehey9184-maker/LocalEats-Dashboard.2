@@ -33,13 +33,16 @@ export function enhancePixels(src,width,height){
  const quantile=q=>{let count=0;for(let i=0;i<256;i++){count+=hist[i];if(count>=pixels*q)return i}return 255};
  const median=quantile(.5),hi=quantile(.97);
  // Lift shadows, compress overly bright scenes slightly; neutral scenes are nearly unchanged.
- const gamma=clamp(Math.log(.5)/Math.log(clamp(median/255,.01,.99)),.72,1.18);
+ const gamma=clamp(Math.log(.5)/Math.log(clamp(median/255,.01,.99)),.82,1.12);
  const g=median<112?Math.min(1,gamma):median>185&&hi>235?Math.max(1,gamma):1;
  const table=Array.from({length:256},(_,v)=>255*Math.pow(v/255,g));
  const out=new Uint8ClampedArray(src.length);
  for(let i=0;i<src.length;i+=4){
   const lum=luminance(src[i],src[i+1],src[i+2]),lift=table[Math.round(lum)]-lum;
-  const delta=clamp(lift,-22,38)*(hi>247&&lum>185?.35:1);
+  const desired=clamp(lift,-18,26)*(hi>247&&lum>185?.35:1);
+  // Apply equal RGB movement inside channel headroom; avoid new clipping or hue shift.
+  const peak=Math.max(src[i],src[i+1],src[i+2]),floor=Math.min(src[i],src[i+1],src[i+2]);
+  const delta=clamp(desired,-Math.max(0,floor-2),Math.max(0,253-peak));
   for(let c=0;c<3;c++)out[i+c]=src[i+c]+delta;
   out[i+3]=src[i+3];
  }
@@ -48,8 +51,8 @@ export function enhancePixels(src,width,height){
  for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
   const i=(y*width+x)*4,l=luminance(base[i],base[i+1],base[i+2]);
   let avg=0;for(const j of [i-4,i+4,i-width*4,i+width*4])avg+=luminance(base[j],base[j+1],base[j+2])/4;
-  const edge=l-avg;if(Math.abs(edge)<9||Math.abs(edge)>95)continue;
-  const boost=clamp(edge*.17,-9,9);for(let c=0;c<3;c++)out[i+c]=base[i+c]+boost;
+  const edge=l-avg;if(Math.abs(edge)<14||Math.abs(edge)>85)continue;
+  const peak=Math.max(base[i],base[i+1],base[i+2]),floor=Math.min(base[i],base[i+1],base[i+2]);const boost=clamp(clamp(edge*.10,-5,5),-Math.max(0,floor-2),Math.max(0,253-peak));for(let c=0;c<3;c++)out[i+c]=base[i+c]+boost;
  }
  return out;
 }

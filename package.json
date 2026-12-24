@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:merchant-pickup": "node --experimental-strip-types --test tests/merchant-pickup.test.mjs tests/merchant-handover.test.mjs tests/merchant-rewards-flyer.test.mjs",
-    "test:merchant-marketing": "node --test tests/merchant-marketing-counter.test.mjs tests/merchant-rewards-flyer.test.mjs tests/menu-model.test.mjs tests/merchant-studio-model.test.mjs tests/post-model.test.mjs tests/marketing-studio-confidence.test.mjs tests/marketing-photo-session.test.mjs tests/bistro-menu.test.mjs"
+    "test:merchant-marketing": "node --test tests/merchant-marketing-counter.test.mjs tests/merchant-rewards-flyer.test.mjs tests/menu-model.test.mjs tests/merchant-studio-model.test.mjs tests/post-model.test.mjs tests/marketing-studio-confidence.test.mjs tests/marketing-photo-session.test.mjs tests/bistro-menu.test.mjs tests/marketing-print-refinement.test.mjs tests/discover-post-styles.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.47.0",

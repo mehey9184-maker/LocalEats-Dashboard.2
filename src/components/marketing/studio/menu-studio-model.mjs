@@ -43,3 +43,9 @@ export function bistroInk(hex){
  const luminance=.2126*linear[0]+.7152*linear[1]+.0722*linear[2];
  return 1.05/(luminance+.05)>=4.5?color:'#27231F';
 }
+
+// Spread very short A4 menus with measured space, never enlarge crowded or A5 menus.
+export function shortMenuRowPadding(count,capacity,used,a5){
+ if(a5||count<1||count>6)return 0;
+ return Math.min(14,Math.max(0,(capacity-used-10)/count));
+}
