@@ -112,7 +112,13 @@ The application is natively integrated with Google Cloud Firebase:
 ### 3.4 Orders Model (`/orders/{orderId}`)
 * Central fulfillment collection storing `shop_id`, `user_id` (customer), `rider_id` (assigned courier), `delivery_status`, and financial fields (`total_price`, `subtotal`, `delivery_fee`, `service_fee`, `payment_status`).
 * **Creation Security**: Direct client creation is blocked (`allow create: if false;`). Order creation is strictly server-authoritative via the `createOrder` Cloud Function.
-* **Read Access**: Authenticated customer reads own orders (`user_id == auth.uid`); merchant reads own shop orders (`isShopOwner(shop_id)`); riders read unassigned pool orders (`delivery_status == "finding_rider"`) or assigned orders (`rider_id == auth.uid`).
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0cbb1d8c3821ba4ce7d3d9825b01b48796977c1577944054e0dc2664bd4430bc -->
+
+* **Read Access**: The checked-in rules restrict full order documents to the authenticated customer (`user_id == auth.uid`), assigned rider (`rider_id == auth.uid`), or shop owner (`isShopOwner(shop_id)`). The legacy Firestore waiting-order feed is closed. The authenticated rider API (`GET /api/v1/rider/orders/available`) provides limited offer details for approved, online riders with an approved shop pairing that has not expired.
+
+<!-- /coderabbit-ai-generated:v1 -->
 * **Update Security**: Operational transitions permitted (kitchen workflow `accepted` / `preparing` / `ready_for_pickup`) while financial fields, payment status, customer ID, and shop ID are strictly immutable (`orderFinancialsAndCoreUnchanged()`).
 
 ### 3.5 Rider Profiles Model (`/rider_profiles/{riderId}`)
@@ -216,7 +222,6 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (
         resource.data.user_id == request.auth.uid ||
         resource.data.rider_id == request.auth.uid ||
-        resource.data.delivery_status == "finding_rider" ||
         isShopOwner(resource.data.shop_id)
       );
       allow create: if false;

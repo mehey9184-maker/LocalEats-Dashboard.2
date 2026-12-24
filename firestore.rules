@@ -83,11 +83,11 @@ service cloud.firestore {
     // 3. ORDERS
     // =====================================================================
     match /orders/{orderId} {
-      // Read access: Customers read own orders, Merchants read shop orders, Riders read pool or assigned
+      // Full order documents are private to the customer, assigned rider, and shop owner.
+      // Unclaimed delivery offers are served by the rider API.
       allow read: if isAuthenticated() && (
         resource.data.user_id == request.auth.uid ||
         resource.data.rider_id == request.auth.uid ||
-        resource.data.delivery_status == "finding_rider" ||
         isShopOwner(resource.data.shop_id)
       );
 
