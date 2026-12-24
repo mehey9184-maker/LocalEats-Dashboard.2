@@ -94,14 +94,13 @@ service cloud.firestore {
       // Order creation is strictly server-authoritative via createOrder Cloud Function
       allow create: if false;
 
-      // Updates: Client or Merchant operational transitions only (Financials locked)
-      // Rider status transitions (claim, pickup, complete) are managed via Cloud Functions
-      allow update: if isAuthenticated() && (
+      // Customers and merchants can make operational updates, but delivery state is server-managed.
+      allow update: if isAuthenticated() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['delivery_status']) && (
         // Customer updates (e.g. cancellation / notes before prep)
         (resource.data.user_id == request.auth.uid &&
          orderFinancialsAndCoreUnchanged() &&
-         unchanged('rider_id') &&
-         unchanged('delivery_status')) ||
+         unchanged('rider_id')) ||
 
         // Merchant kitchen status workflow (e.g. accepted, preparing, ready_for_pickup)
         (isShopOwner(resource.data.shop_id) &&

@@ -458,7 +458,7 @@ export async function migrateDataToFirestore(params: {
     await menuBatch.commit().catch(e => console.warn("[Firestore Migration] Menu items batch error:", e));
   }
 
-  // 3. Migrate Orders (with normalized fields)
+  // 3. Migrate Orders without overwriting server-managed delivery status.
   if (orders.length > 0) {
     const orderBatch = writeBatch(db);
     for (const order of orders) {
@@ -483,7 +483,6 @@ export async function migrateDataToFirestore(params: {
         subtotal: Number(order.subtotal) || Number(order.total_price) || 0,
         delivery_fee: Number(order.delivery_fee) || 25,
         status: order.status || "pending",
-        delivery_status: order.delivery_status || "finding_rider",
         payment_method: order.payment_method || "cash_on_delivery",
         pairing_cipher: order.pairing_cipher || "",
         customer_name: order.customer_name || "Customer",

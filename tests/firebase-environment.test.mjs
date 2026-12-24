@@ -7,7 +7,7 @@ const source=await readFile(new URL('../src/lib/firebase.ts',import.meta.url),'u
 const bundled={apiKey:'bundled-key',authDomain:'bundled.firebaseapp.com',projectId:'bundled-production',storageBucket:'bundled.appspot.com',messagingSenderId:'111',appId:'bundled-app',measurementId:'G-BUNDLED',firestoreDatabaseId:'bundled-database'};
 const env={VITE_FIREBASE_API_KEY:'staging-key',VITE_FIREBASE_AUTH_DOMAIN:'staging.firebaseapp.com',VITE_FIREBASE_PROJECT_ID:'isolated-staging',VITE_FIREBASE_STORAGE_BUCKET:'staging.appspot.com',VITE_FIREBASE_MESSAGING_SENDER_ID:'222',VITE_FIREBASE_APP_ID:'staging-app',VITE_FIREBASE_MEASUREMENT_ID:'G-STAGING',VITE_FIREBASE_FIRESTORE_DATABASE_ID:'isolated-database'};
 
-async function initialize(environment){
+async function initialize(environment, firestoreImplementations={}){
  const result=await build({entryPoints:['src/lib/firebase.ts'],bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.env':JSON.stringify(environment)},plugins:[{
   name:'capture-firebase-destinations',setup(api){
    api.onLoad({filter:/firebase-applet-config\.json$/},()=>({loader:'json',contents:JSON.stringify(bundled)}));
@@ -15,6 +15,7 @@ async function initialize(environment){
    api.onLoad({filter:/.*/,namespace:'firebase-test'},args=>{
     const declarations=[...source.matchAll(/import\s*\{([^}]+)\}\s*from\s*["'](firebase\/[^"']+)["']/g)].filter(m=>m[2]===args.path).flatMap(m=>m[1].split(',').map(name=>name.trim().split(/\s+as\s+/)[0]).filter(Boolean));
     const implementations={initializeApp:'config=>({config})',getApps:'()=>[]',getApp:'()=>{throw Error("Unexpected existing app")}',getAuth:'app=>({app})',getFirestore:'(app,databaseId="(default)")=>({app,databaseId})',getStorage:'(app,bucket)=>({app,bucket})',isSupported:'async()=>false'};
+    if(args.path==='firebase/firestore') Object.assign(implementations,firestoreImplementations);
     return {loader:'js',contents:declarations.map(name=>`export const ${name}=${implementations[name]??'()=>undefined'};`).join('\n')};
    });
   }
@@ -48,4 +49,15 @@ test('existing environment variables do not change a bundled deployment without 
 
 test('an incomplete environment configuration fails before Firebase initializes',async()=>{
  await assert.rejects(()=>initialize({VITE_FIREBASE_CONFIG_SOURCE:'environment',VITE_FIREBASE_PROJECT_ID:'isolated-staging'}),/Firebase environment configuration is incomplete/);
+});
+
+test('browser order migration preserves server-managed delivery status',async()=>{
+ const {db,migrateDataToFirestore}=await initialize({},{
+  getFirestore:'()=>({order:{delivery_status:"picked_up"}})',
+  doc:'(db,collection,id)=>({db,collection,id})',
+  writeBatch:'()=>({set(ref,data,options){if(ref.collection==="orders" && ref.id==="example-order") ref.db.order=options.merge ? {...ref.db.order,...data} : data;},commit:async()=>{}})',
+ });
+ await migrateDataToFirestore({orders:[{id:'example-order',shop_id:'example-shop',status:'preparing',delivery_status:'finding_rider'}],menuItems:[]});
+ assert.equal(db.order.status,'preparing');
+ assert.equal(db.order.delivery_status,'picked_up');
 });
