@@ -14,7 +14,7 @@ async function initialize(environment){
    api.onResolve({filter:/^firebase\//},args=>({path:args.path,namespace:'firebase-test'}));
    api.onLoad({filter:/.*/,namespace:'firebase-test'},args=>{
     const declarations=[...source.matchAll(/import\s*\{([^}]+)\}\s*from\s*["'](firebase\/[^"']+)["']/g)].filter(m=>m[2]===args.path).flatMap(m=>m[1].split(',').map(name=>name.trim().split(/\s+as\s+/)[0]).filter(Boolean));
-    const implementations={initializeApp:'config=>({config})',getApps:'()=>[]',getApp:'()=>{throw Error("Unexpected existing app")}',getAuth:'app=>({app})',getFirestore:'(app,databaseId="(default)")=>({app,databaseId})',getStorage:'(app,bucket)=>({app,bucket})',isSupported:'async()=>false'};
+    const implementations={initializeApp:'config=>({config})',getApps:'()=>[]',getApp:'()=>{throw Error("Unexpected existing app")}',getAuth:'app=>({app})',getFirestore:'(app,databaseId="(default)")=>({app,databaseId,collectionReads:[]})',collection:'(db,name)=>({db,name})',getDocs:'async({db,name})=>{db.collectionReads.push(name);return {size:2}}',getStorage:'(app,bucket)=>({app,bucket})',isSupported:'async()=>false'};
     return {loader:'js',contents:declarations.map(name=>`export const ${name}=${implementations[name]??'()=>undefined'};`).join('\n')};
    });
   }
@@ -48,4 +48,14 @@ test('existing environment variables do not change a bundled deployment without 
 
 test('an incomplete environment configuration fails before Firebase initializes',async()=>{
  await assert.rejects(()=>initialize({VITE_FIREBASE_CONFIG_SOURCE:'environment',VITE_FIREBASE_PROJECT_ID:'isolated-staging'}),/Firebase environment configuration is incomplete/);
+});
+
+test('collection diagnostics keep working without reading private rider profiles',async()=>{
+ const {db,verifyFirestoreCollections}=await initialize({});
+ const result=await verifyFirestoreCollections();
+ assert.equal(result.connected,true);
+ assert.equal(result.collections.shops,2);
+ assert.equal(result.collections.rider_connections,2);
+ assert.ok(!db.collectionReads.includes('rider_profiles'));
+ assert.ok(!Object.hasOwn(result.collections,'rider_profiles'));
 });

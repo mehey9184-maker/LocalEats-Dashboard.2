@@ -123,16 +123,9 @@ service cloud.firestore {
     // =====================================================================
     // 5. RIDER PROFILES (Includes live telemetry current_latitude / current_longitude)
     // =====================================================================
-    // ARCHITECTURAL LIMITATION NOTE:
-    // The Merchant Dashboard queries connected drivers via .in("id", riderIds) and
-    // reads live telemetry directly from rider_profiles. Firestore rules cannot perform
-    // cross-collection JOINs inside IN queries.
-    // Sensitive fields: phone, full_name, current_latitude, current_longitude.
-    // FUTURE FIX: Mirror delivery telemetry to orders/{orderId}.rider_location and
-    // embed driver display info in rider_connections.
     match /rider_profiles/{riderId} {
-      // Authenticated platform read required for current Merchant/Client tracking
-      allow read: if isAuthenticated();
+      // Private profiles are readable only at the caller's Firebase UID path.
+      allow read: if isAuthenticated() && request.auth.uid == riderId;
       // Rider creates their own profile document
       allow create: if isAuthenticated() && (request.auth.uid == riderId || request.auth.uid == request.resource.data.id);
       // Rider updates operational status and GPS telemetry; server-managed stats remain locked
