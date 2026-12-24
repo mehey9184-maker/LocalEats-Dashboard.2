@@ -4,7 +4,7 @@ import {MenuStudioV3} from './menu-studio-v3.js';
 import {CounterSignStudio} from './CreativeCounterSign.js';
 import {FoodPostCard} from './food-post-card.js';
 import {normalizeMenu,withSessionPhotos,cleanSessionPhoto} from './normalize.mjs';
-import {postFields,upsertDraft} from './post-model.mjs';
+import {postFields,upsertDraft,POST_STYLES,postStyleForKind,normalizePostStyle,postCaptionSuggestion} from './post-model.mjs';
 import {createCounterQr,shopMenuUrl} from '../counterSign';
 import type {Shop,MenuItem} from '../../../types';
 import './menu-studio-v3.css';
@@ -15,32 +15,34 @@ const tools=[{id:'print',label:'Printable menu',short:'Menu',detail:'Print your 
 type Tool=typeof tools[number]['id']|'more';
 const makeQr=(id:string|number)=>createCounterQr(shopMenuUrl(id),true,'classic');
 type Kind='Menu spotlight'|'New dish'|'Shop update';
-const kinds:Record<Kind,string>={'Menu spotlight':'Food spotlight','New dish':'Bold price','Shop update':'Shop update'};
-type Draft={id:string;kind:Kind;itemId:string;caption:string;photo:boolean;savedAt:string};
+const kinds:Record<Kind,string>={'Menu spotlight':'Menu item','New dish':'New dish','Shop update':'Shop update'};
+type Draft={id:string;kind:Kind;itemId:string;caption:string;photo:boolean;style?:string;savedAt:string};
 type Row=ReturnType<typeof normalizeMenu>[number];
 const pane="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 sm:p-5";
 const field="mt-2 w-full min-h-11 rounded-xl bg-surface-container-low p-3 text-on-surface border border-outline-variant/20";
 function loadDrafts(key:string):Draft[]{try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value.filter(d=>d&&typeof d.id==='string'&&Object.hasOwn(kinds,d.kind)&&typeof d.itemId==='string'&&typeof d.caption==='string'&&d.caption.length<=280&&typeof d.photo==='boolean'&&typeof d.savedAt==='string').slice(0,12):[]}catch{return[]}}
 function PostStudio({shop,rows,actorUid}:{shop:Shop;rows:Row[];actorUid:string}){
  const key='localeats-discover-drafts:v1:'+actorUid+':'+shop.id;
- const [kind,setKind]=useState<Kind>('Menu spotlight'),[id,setId]=useState(rows[0]?.id||''),[caption,setCaption]=useState(''),[photo,setPhoto]=useState(true),[drafts,setDrafts]=useState(()=>loadDrafts(key)),[edit,setEdit]=useState<string|null>(null),[status,setStatus]=useState('');
- const item=rows.find(r=>r.id===id);const f=postFields(kind,item,caption,photo);
+ const [kind,setKind]=useState<Kind>('Menu spotlight'),[id,setId]=useState(rows[0]?.id||''),[caption,setCaption]=useState(''),[photo,setPhoto]=useState(true),[style,setStyle]=useState('photo'),[drafts,setDrafts]=useState(()=>loadDrafts(key)),[edit,setEdit]=useState<string|null>(null),[status,setStatus]=useState('');
+ const item=rows.find(r=>r.id===id);const f=postFields(kind,item,caption,photo,style);
  function write(next:Draft[]){try{localStorage.setItem(key,JSON.stringify(next));setDrafts(next);return true}catch{setStatus('Could not save on this device. Try again.');return false}}
- function save(){if(!f.ready)return;const draft={id:edit||crypto.randomUUID(),kind,itemId:f.itemId,caption:f.caption.slice(0,280),photo:f.photo&&!f.item?.sessionPhoto,savedAt:new Date().toISOString()};if(write(upsertDraft(drafts,draft))){setEdit(null);setStatus(f.item?.sessionPhoto?'Draft text saved. Temporary photo is not saved or published.':'Draft saved on this device. Not published.');}}
+ function loadDraft(d:Draft,variant=false){setEdit(variant?null:d.id);setKind(d.kind);setId(d.itemId);setCaption(d.caption);setPhoto(d.photo);setStyle(normalizePostStyle(d.style,d.kind));setStatus(variant?'Choose another style, then save a new draft.':'Draft loaded for editing. Not published.');}
+ function save(){if(!f.ready)return;const draft={id:edit||crypto.randomUUID(),kind,itemId:f.itemId,caption:f.caption.slice(0,280),photo:f.photo&&!f.item?.sessionPhoto,style:f.style,savedAt:new Date().toISOString()};if(write(upsertDraft(drafts,draft))){setEdit(null);setStatus(f.item?.sessionPhoto?'Draft text saved. Temporary photo is not saved or published.':'Draft saved on this device. Not published.');}}
  return <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] gap-4 sm:gap-6">
  <section className={pane+' space-y-5 self-start'}>
  <h3 className="text-lg font-extrabold">Create a post</h3><p className="text-sm text-on-surface-variant">Share a meal or shop update.</p>
  <p role="note" className="rounded-2xl bg-primary/5 border border-primary/20 p-3 text-sm">Draft only · Not published</p>
- <label className="block text-sm font-bold">Post type<select className={field} value={kind} onChange={e=>setKind(e.target.value as Kind)}>{Object.entries(kinds).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
+ <label className="block text-sm font-bold">Post type<select className={field} value={kind} onChange={e=>{const next=e.target.value as Kind;setKind(next);setStyle(normalizePostStyle(undefined,next));setCaption('')}}>{Object.entries(kinds).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
  {kind!=='Shop update'&&<label className="block text-sm font-bold">Menu item<select className={field} value={id} onChange={e=>setId(e.target.value)}><option value="">Choose an item</option>{rows.map(row=><option key={row.id} value={row.id}>{row.name} · R{row.price.toFixed(2)}</option>)}</select></label>}
+ <fieldset className="le-post-styles"><legend>Choose a style</legend><div className="le-post-style-grid">{postStyleForKind(kind).map((look:{id:string;label:string;hint:string;swatch:string})=><button key={look.id} type="button" aria-pressed={f.style===look.id} className={'le-post-style le-post-style-'+look.id} onClick={()=>setStyle(look.id)}><span className={'le-post-sample le-post-sample-'+look.id} aria-hidden="true"><i/><b/><i/></span><span className="le-post-style-label">{kind==='Shop update'&&look.id==='price'?'Bold update':look.label}</span><small>{look.hint}</small>{f.style===look.id&&<span className="le-post-style-check" aria-hidden="true">✓</span>}</button>)}</div></fieldset>
  <label className="block text-sm font-bold">{kind==='Shop update'?'Write your shop update':'Caption (optional)'}<textarea className={field+' font-normal resize-y'} rows={4} maxLength={280} value={caption} onChange={e=>setCaption(e.target.value)} placeholder={kind==='Shop update'?'Tell customers what has changed…':'Add a short caption…'}/></label>
- <p className="text-xs text-right text-on-surface-variant">{caption.length}/280</p>
- {f.item&&<label className="flex items-center gap-3 min-h-11 text-sm"><input type="checkbox" checked={!!f.item.imageUrl&&photo} disabled={!f.item.imageUrl} onChange={e=>setPhoto(e.target.checked)}/>Use food photo{!f.item.imageUrl?' (none available)':''}</label>}
+ <div className="flex justify-between items-center gap-2 text-xs text-on-surface-variant">{kind!=='Shop update'&&item?<button type="button" className="le-post-text-action" onClick={()=>setCaption(postCaptionSuggestion(item,kind))}>Use menu text</button>:<span/>}<span>{caption.length}/280</span></div>
+ {f.item&&f.style!=='text'&&<label className="flex items-center gap-3 min-h-11 text-sm"><input type="checkbox" checked={!!f.item.imageUrl&&photo} disabled={!f.item.imageUrl} onChange={e=>setPhoto(e.target.checked)}/>Use food photo{!f.item.imageUrl?' (none available)':''}</label>}
  <button type="button" disabled={!f.ready} onClick={save} className="min-h-12 w-full rounded-2xl bg-primary text-on-primary font-bold disabled:opacity-50">{edit?'Update draft':'Save draft'}</button>
  {status&&<p role="status" className="text-sm">{status}</p>}
  <h4 className="font-extrabold">Your drafts</h4>{!drafts.length&&<p className="text-sm text-on-surface-variant">Saved posts appear here. Nothing is published automatically.</p>}
- {drafts.map(d=><div key={d.id} className="rounded-xl border border-outline-variant/20 p-3 space-y-1"><p className="text-xs font-bold text-primary">Not published · {kinds[d.kind]}</p><p className="text-sm break-words">{rows.find(r=>r.id===d.itemId)?.name||d.caption||'Menu item unavailable'}</p><div className="flex gap-3"><button className="min-h-11 underline text-sm" onClick={()=>{setEdit(d.id);setKind(d.kind);setId(d.itemId);setCaption(d.caption);setPhoto(d.photo);setStatus('Draft loaded for editing. Not published.')}}>Edit draft</button><button className="min-h-11 text-sm" onClick={()=>{if(write(drafts.filter(x=>x.id!==d.id))){if(edit===d.id)setEdit(null);setStatus('Draft removed from this device.')}}}>Delete draft</button></div></div>)}
- </section><aside className={pane+' self-start'}><div className="flex justify-between mb-3 gap-2"><strong className="text-sm">Customer post preview</strong><span className="text-xs">Not published</span></div><FoodPostCard shopName={shop.name} item={f.item} caption={caption} kind={kind} usePhoto={f.photo}/><p className="text-xs mt-3 text-on-surface-variant">Preview only. No post or notification is sent.</p></aside>
+ {drafts.map(d=><div key={d.id} className="rounded-xl border border-outline-variant/20 p-3 space-y-1"><p className="text-xs font-bold text-primary">Not published · {POST_STYLES.find(s=>s.id===normalizePostStyle(d.style,d.kind))?.label}</p><p className="text-sm break-words">{rows.find(r=>r.id===d.itemId)?.name||d.caption||'Menu item unavailable'}</p><div className="flex flex-wrap gap-x-3 gap-y-0"><button className="min-h-11 underline text-sm" onClick={()=>loadDraft(d)}>Edit</button><button className="min-h-11 text-sm" onClick={()=>loadDraft(d,true)}>Make variation</button><button className="min-h-11 text-sm" onClick={()=>{if(write(drafts.filter(x=>x.id!==d.id))){if(edit===d.id)setEdit(null);setStatus('Draft removed from this device.')}}}>Delete draft</button></div></div>)}
+ </section><aside className={pane+' self-start'}><div className="flex justify-between mb-3 gap-2"><strong className="text-sm">Customer post preview</strong><span className="text-xs">Not published</span></div><FoodPostCard shopName={shop.name} item={f.item} caption={caption} kind={kind} usePhoto={f.photo} style={f.style}/><p className="text-xs mt-3 text-on-surface-variant">Preview only. No post or notification is sent.</p></aside>
  </div>;
 }
 function SessionPhotoPicker({rows,photos,onPhoto}:{rows:Row[];photos:Map<string,string>;onPhoto:(id:string,value:string|null)=>void}){
