@@ -136,7 +136,7 @@ export function MerchantSubscriptionPlans({shop,verified}:{shop?:Shop;verified:b
         })}
       </div>
     </section>
-    <p role="note" className="rounded-xl border border-outline-variant/15 p-3 text-xs text-on-surface-variant leading-5">
+    <p role="note" className="text-xs text-on-surface-variant leading-5">
       <Info size={14} aria-hidden="true" className="inline mr-1"/>
       Expiry notifications and face-to-face payment confirmation for Super Admin are proposed for a later, separately approved backend phase.
       <ShieldAlert size={14} aria-hidden="true" className="inline ml-1"/>
