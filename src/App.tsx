@@ -1,3 +1,4 @@
+import { merchantConnectionHealth } from "./services/merchantConnectionHealth";
 import { AppVersion } from "./components/AppVersion";
 import {syncNotificationDataSaver} from "./services/notificationDataSaver";
 import {createMerchantAlertAudio,merchantAlertStyle} from "./services/merchantAlertAudio";
@@ -67,7 +68,7 @@ import {
   QrCode,
   Download
 } from "lucide-react";
-import { supabase, isSupabaseMocked } from "./lib/supabase";
+import { supabase } from "./lib/supabase";
 import {
   auth as firebaseAuth,
   firebaseSignOutUser,
@@ -253,12 +254,12 @@ function App() {
   const handleTestConnection = async () => {
     setTestingConnection(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 800));
-      if (navigator.onLine) {
-        toast.success("Connection to relay nodes is optimal.");
-      } else {
-        toast.error("Cannot reach dispatch edge servers.");
+      if (!navigator.onLine) {
+        toast.error("Your device is offline.");
+        return;
       }
+      if(await verifyShopConnection())toast.success("Shop connection verified. Checking current orders.");
+      else toast.error("LocalEats connection could not be verified. Retry when connected.");
     } finally {
       setTestingConnection(false);
     }
@@ -266,7 +267,6 @@ function App() {
   const [isOffline, setIsOffline] = useState<boolean>(() => typeof navigator !== "undefined" ? !navigator.onLine : false);
 
   // --- Real-Time Heartbeat Telemetry & State Re-hydration ---
-  const [isHeartbeatFailed, setIsHeartbeatFailed] = useState<boolean>(false);
   const [dismissedOfflineOverlay, setDismissedOfflineOverlay] = useState<boolean>(false);
   const wasOffline = useRef(false);
 
@@ -369,6 +369,7 @@ function App() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [merchantShopGate, setMerchantShopGate] = useState<MerchantShopGateState>({ status: "checking" });
+  const [merchantShopVerifiedAt,setMerchantShopVerifiedAt]=useState<number|null>(null);
     const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [isPwaInstalled, setIsPwaInstalled] = useState(() => appAlreadyInstalled());
   const [isPwaInstallAvailable, setIsPwaInstallAvailable] = useState(() => Boolean(availableInstallEvent()));
@@ -407,6 +408,7 @@ function App() {
     setShops([shop]);
     if (shop.approval_status === "approved") {
       verifiedMerchantUid.current=firebaseUid;
+      setMerchantShopVerifiedAt(Date.now());
       setMerchantShopGate({ status: "ready", shop });
       return;
     }
@@ -1259,6 +1261,15 @@ function App() {
     setOrderReadStatus({state:"fresh",lastSuccessAt:Date.now()});
   }, [orderReadScope,orderReadShopId,processAndSetOrders]);
 
+  const verifyShopConnection = useCallback(async()=>{
+    const uid=firebaseAuth.currentUser?.uid;
+    if(!uid||!navigator.onLine)return false;
+    const verifiedShop=await resolveMerchantShop(uid,true);
+    if(!verifiedShop||firebaseAuth.currentUser?.uid!==uid)return false;
+    void fetchOrders();
+    return true;
+  },[resolveMerchantShop,fetchOrders]);
+
   const menuReadShopId=currentShop?.id == null ? null : String(currentShop.id);
   const menuReadRevision=verifiedMenuRevision(currentShop?.menu_revision);
   const menuReadScope=user && merchantShopGate.status==="ready" && menuReadShopId ? `${user.id}:${menuReadShopId}` : null;
@@ -1464,7 +1475,7 @@ function App() {
 
   // Handle automatic database connection re-hydration upon recovery
   useEffect(() => {
-    const isCurrentlyOffline = isOffline || isHeartbeatFailed;
+    const isCurrentlyOffline = isOffline;
     if (!isCurrentlyOffline && wasOffline.current) {
       toast.info("Connection detected. Verifying orders with LocalEats...", {
         description: "The order list remains unverified until a successful API refresh. Old offline edits are not replayed.",
@@ -1473,57 +1484,7 @@ function App() {
       void fetchOrders();
     }
     wasOffline.current = isCurrentlyOffline;
-  }, [isOffline, isHeartbeatFailed, fetchOrders]);
-
-  // Active 30-second Supabase Connection Heartbeat Probe
-  useEffect(() => {
-    if (merchantShopGate.status !== "ready" || !currentShop || !user) return;
-    if (isSupabaseMocked()) {
-      setIsHeartbeatFailed(false);
-      return;
-    }
-    
-    let intervalId: NodeJS.Timeout | null = null;
-    
-    const runHeartbeatCheck = async () => {
-      if(document.visibilityState!=="visible")return;
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        setIsHeartbeatFailed(true);
-        return;
-      }
-
-      try {
-        const { error } = await supabase.from("shops").select("id").limit(1);
-        if (error) {
-          const isFetchError =
-            compatErrorMessage(error)?.includes("Failed to fetch") ||
-            compatErrorMessage(error)?.includes("NetworkError") ||
-            compatErrorMessage(error)?.includes("network");
-          if (isFetchError) {
-            setIsHeartbeatFailed(true);
-          } else {
-            setIsHeartbeatFailed(false);
-          }
-        } else {
-          setIsHeartbeatFailed(false);
-        }
-      } catch (err: unknown) {
-        const errStr = String(err);
-        if (errStr.includes("Failed to fetch") || errStr.includes("NetworkError") || !navigator.onLine) {
-          setIsHeartbeatFailed(true);
-        } else {
-          setIsHeartbeatFailed(false);
-        }
-      }
-    };
-
-    runHeartbeatCheck();
-    intervalId = setInterval(runHeartbeatCheck, 60000);
-
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-    };
-  }, [user?.id, merchantShopGate.status, menuReadShopId]);
+  }, [isOffline, fetchOrders]);
 
   // Recover authoritative server state only. Never replay legacy IndexedDB
   // order/menu commands directly into Firestore on reconnect or SW messages.
@@ -1536,12 +1497,13 @@ function App() {
     };
     const handleOnline = () => {
       setIsOffline(false);
-      setIsHeartbeatFailed(false);
+      setOrderReadStatus({state:"unverified",lastSuccessAt:null});
       setDismissedOfflineOverlay(false);
       reconcileFromServer();
     };
     const handleOffline = () => {
       setIsOffline(true);
+      setOrderReadStatus({state:"unverified",lastSuccessAt:null});
       setDismissedOfflineOverlay(false);
     };
     const handleSWMessage = (event: MessageEvent) => {
@@ -1971,7 +1933,7 @@ function App() {
       )}
 
       {/* 2. Real-Time Connection Lost / Database Uplink Overlay */}
-      {(!dismissedOfflineOverlay && (isOffline || (isHeartbeatFailed && !currentShop && shops.length === 0 && orders.length === 0))) && (
+      {(!dismissedOfflineOverlay && isOffline) && (
         <div className="fixed inset-0 bg-zinc-950/95 backdrop-blur-md z-[9999] flex flex-col items-center justify-center p-4 select-none">
           <div className="bg-white dark:bg-zinc-900 border border-amber-500/30 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl text-center space-y-6">
             <div className="mx-auto w-16 h-16 bg-amber-500/10 rounded-full flex items-center justify-center text-amber-500">
@@ -2014,9 +1976,8 @@ function App() {
               <button
                 type="button"
                 onClick={() => {
-                  toast.info("Retrying connection probe...");
-                  setIsHeartbeatFailed(false);
-                  void fetchOrders();
+                  toast.info("Checking LocalEats connection...");
+                  void handleTestConnection();
                 }}
                 className="w-full py-3 px-4 bg-[#FF5A36] hover:bg-[#e04f2f] text-white font-bold text-xs rounded-xl transition-all cursor-pointer shadow-md tracking-wide uppercase"
               >
@@ -2290,7 +2251,7 @@ function App() {
 
             <div className="flex items-center gap-0 sm:gap-1 md:gap-2 shrink-0">
               <ConnectivityMonitor
-                supabase={supabase}
+                healthStatus={merchantConnectionHealth({online:!isOffline,shopVerified:merchantShopGate.status==="ready",shopVerifiedAt:merchantShopVerifiedAt,orderReadNeeded,orderReadState:orderReadStatus.state,lastSuccessAt:orderReadStatus.lastSuccessAt})}
                 onOpenDiagnostics={() => setIsDiagnosticOpen(true)}
               />
               {currentShop && (
@@ -2461,16 +2422,8 @@ function App() {
               {activeTab === "menu" && (
                 <MenuManagement
                   shops={shops}
-                  loading={loading}
                   user={user}
-                  onRefreshMenu={() => {
-                    fetchAllMenuItems();
-                    fetchShops();
-                  }}
-                  setIsSaving={setIsSaving}
-                  setIsSaveSuccess={setIsSaveSuccess}
-                  isSaving={isSaving}
-                  dataSaverMode={dataSaverMode}
+                  menuSnapshot={{...menuReadStatus,items:menuItems}}
                 />
               )}
               {activeTab === "orders" && (
@@ -4316,7 +4269,8 @@ function App() {
       <DiagnosticUtilityModal
         isOpen={isDiagnosticOpen}
         onClose={() => setIsDiagnosticOpen(false)}
-        supabase={supabase}
+        verifyShopConnection={verifyShopConnection}
+        orderReadState={orderReadStatus.state==="failed"?"failed":orderReadNeeded&&orderReadStatus.lastSuccessAt!==null&&Date.now()-orderReadStatus.lastSuccessAt<=30_000?orderReadStatus.state:"unverified"}
         serviceLoading={serviceLoading}
       />
 

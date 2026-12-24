@@ -1,3 +1,4 @@
+import {selectMerchantMenuSnapshot,type MerchantMenuSnapshot} from "../services/merchantMenuSnapshot";
 import {MerchantApi} from "../services/MerchantApi";
 import {prepareMenuPhoto} from "../services/menuPhotoCompression";
 import {menuWritesUnavailable} from "../services/merchantMenuPolicy";
@@ -112,18 +113,16 @@ export const parseDescriptionAndTags = (descString?: string): { tags: string[]; 
 
 interface MenuManagementProps {
   shops: Shop[];
-  loading: boolean;
   user: User | null;
-  onRefreshMenu?: () => void;
-  setIsSaving?: (val: boolean) => void;
-  setIsSaveSuccess?: (val: boolean) => void;
-  isSaving?: boolean;
-  dataSaverMode?: boolean;
+  menuSnapshot: MerchantMenuSnapshot<MenuItem>;
+  isBackgroundSyncing?:boolean;
 }
 
 export const MenuManagement: React.FC<MenuManagementProps> = ({
   shops,
   user,
+  menuSnapshot,
+  isBackgroundSyncing=false,
 }) => {
 
   const userOwnedShops = useMemo(
@@ -185,14 +184,12 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     }
   }, [selectedShopId, userOwnedShops]);
 
-  const [items, setItems] = useState<MenuItem[]>([]);
-  const [menuError, setMenuError] = useState<string | null>(null);
-
-  const [isMenuLoading, setIsMenuLoading] = useState<boolean>(() => {
-    return items.length === 0;
-  });
-  const [isBackgroundSyncing, setIsBackgroundSyncing] = useState<boolean>(false);
-
+  const selectedMenuShopId=String((selectedShopId==="all"?userOwnedShops[0]:findVerifiedShop(selectedShopId))?.id??"");
+  const selectedMenuScope=user?.id && selectedMenuShopId ? `${user.id}:${selectedMenuShopId}` : null;
+  const visibleMenu=selectMerchantMenuSnapshot(selectedMenuScope,menuSnapshot);
+  const items=visibleMenu.items;
+  const menuError=visibleMenu.state==="failed"?"Unable to load menu. Refresh the dashboard or try again.":null;
+  const isMenuLoading=visibleMenu.state==="loading";
   const [activeMenuSection, setActiveMenuSection] = useState<"list" | "form">("list");
 
   // Search and Filter states
@@ -299,32 +296,8 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     if (!categories.includes(filterCategory)) setFilterCategory("All");
   }, [categories, filterCategory]);
 
-  const selectedMenuShopId=String((selectedShopId==="all"?userOwnedShops[0]:findVerifiedShop(selectedShopId))?.id??"");
-  const selectedMenuScope=user?.id && selectedMenuShopId ? `${user.id}:${selectedMenuShopId}` : null;
-  const menuRequest = React.useRef(0);
   const activeMenuScope=React.useRef(selectedMenuScope);activeMenuScope.current=selectedMenuScope;
-  const fetchMenu = useCallback(async (showLoadingSpinner = true) => {
-    const request = ++menuRequest.current;
-    setMenuError(null);
-    if(showLoadingSpinner)setIsMenuLoading(true);
-    try {
-      const rows = selectedMenuScope ? await MerchantApi.getMenuItems(selectedMenuShopId) : [];
-      if (request === menuRequest.current) setItems(rows);
-    } catch (error) {
-      if (request === menuRequest.current) {setItems([]);setMenuError(error instanceof Error ? error.message : "Unable to load menu.");}
-    } finally {
-      if (request === menuRequest.current) { setIsMenuLoading(false); setIsBackgroundSyncing(false); }
-    }
-  }, [selectedMenuScope,selectedMenuShopId]);
-  React.useLayoutEffect(()=>{menuRequest.current++;setItems([]);++photoGeneration.current;setImageFile(null);setImagePreview(null);setRemovePhoto(false);setIsUploadingImage(false);setEditingItem(null);setEditingPriceId(null);quickPriceExpected.current=null;setActiveMenuSection("list");},[selectedMenuScope]);
-  useEffect(() => {
-    void fetchMenu();
-    const refresh=()=>{if(document.visibilityState==="visible"&&navigator.onLine)void fetchMenu(false);};
-    const timer=window.setInterval(refresh,120_000);
-    window.addEventListener("focus",refresh);
-    document.addEventListener("visibilitychange",refresh);
-    return ()=>{++menuRequest.current;window.clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
-  }, [fetchMenu]);
+  React.useLayoutEffect(()=>{++photoGeneration.current;setImageFile(null);setImagePreview(null);setRemovePhoto(false);setIsUploadingImage(false);setEditingItem(null);setEditingPriceId(null);quickPriceExpected.current=null;setActiveMenuSection("list");},[selectedMenuScope]);
 
   const handleAdd = () => {
     setFieldErrors({});setCustomCategory(false);setKeepAdding(false);
@@ -416,7 +389,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       if(activeMenuScope.current!==requestScope)return;
       if(editingItem&&(imageFile||removePhoto)){
         try{await MerchantApi.writeMenuPhoto(shop.id,itemId,editingItem.image_url??null,removePhoto?null:imageFile);}
-        catch(error){setEditingItem(saved as unknown as MenuItem);toast.error((textChanged?"Menu details saved. ":"")+(error instanceof Error?error.message:"Photo was not confirmed. Refresh the menu before retrying."));void fetchMenu(false);return;}
+        catch(error){setEditingItem(saved as unknown as MenuItem);toast.error((textChanged?"Menu details saved. ":"")+(error instanceof Error?error.message:"Photo was not confirmed. Refresh the menu before retrying."));return;}
       }
       if(activeMenuScope.current!==requestScope)return;
       toast.success(editingItem?"Item updated":"Item added");setImageFile(null);setImagePreview(null);setRemovePhoto(false);
@@ -426,7 +399,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
         setFormData(prev=>({...prev,name:"",price:"",description:""}));
         document.getElementById("menu-item-name")?.focus();
       }else{newMenuId.current=null;setActiveMenuSection("list");}
-      void fetchMenu(false);
+
     }catch(error){if(activeMenuScope.current===requestScope)toast.error(error instanceof Error?error.message:"Menu save was not confirmed. Refresh before retrying.");}
     finally{menuWriteInFlight.current=false;setIsSaving(false);}
   };
@@ -439,8 +412,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     try{
       await MerchantApi.writeMenuItem(shop.id,item.id,"update",{is_available:!item.is_available},{is_available:item.is_available});
       if(activeMenuScope.current!==requestScope)return;
-      setItems(prev=>prev.map(i=>i.id===item.id?{...i,is_available:!item.is_available}:i));
-      toast.success(item.is_available?"Item hidden":"Item available");void fetchMenu(false);
+      toast.success(item.is_available?"Item hidden":"Item available");
     }catch(error){if(activeMenuScope.current===requestScope)toast.error(error instanceof Error?error.message:"Availability was not confirmed.");}
     finally{menuWriteInFlight.current=false;setAvailabilityBusyId(null);}
   };
@@ -457,8 +429,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     try{
       await MerchantApi.writeMenuItem(shop.id,item.id,"update",{price:Math.round(val*100)/100},{price:original.price});
       if(activeMenuScope.current!==requestScope)return;
-      setItems(prev=>prev.map(i=>i.id===item.id?{...i,price:val}:i));
-      toast.success("Price updated");setEditingPriceId(null);void fetchMenu(false);
+      toast.success("Price updated");setEditingPriceId(null);
     }catch(error){if(activeMenuScope.current===requestScope)toast.error(error instanceof Error?error.message:"Price was not confirmed.");}
     finally{menuWriteInFlight.current=false;setQuickPriceSaving(false);}
   };

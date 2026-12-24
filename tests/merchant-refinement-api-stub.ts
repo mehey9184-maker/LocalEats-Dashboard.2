@@ -10,6 +10,6 @@ export const MerchantApi={getMenuItems:async(shopId:string)=>{if(shopId!=="1")th
  await new Promise(resolve=>setTimeout(resolve,450));
  const updated={...(index>=0?sampleMenu[index]:{id:String(itemId),shop_id:1,name:"",price:0,image_url:"",is_available:true,created_at:new Date().toISOString(),category:"",description:""}),...changes};
  if(!updated.name||!Number.isFinite(Number(updated.price))||Number(updated.price)<0)throw Error("Invalid sample item.");
- if(index>=0)sampleMenu[index]=updated;else sampleMenu.push(updated);return {...updated};
+ if(index>=0)sampleMenu[index]=updated;else sampleMenu.push(updated);window.dispatchEvent(new Event("merchant-menu-confirmed"));return {...updated};
  },writeMenuPhoto:async()=>{throw Error("Preview only. No live uploads.")}};
 export class MerchantApiError extends Error {}

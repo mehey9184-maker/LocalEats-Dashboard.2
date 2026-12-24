@@ -2,6 +2,14 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.3",
+      "recordedOn": "2026-12-24",
+      "notes": [
+        "Clearer connection and order verification status.",
+        "Simplified menu refresh and receipt rendering."
+      ]
+    },
+    {
       "version": "1.0.2",
       "recordedOn": "2026-12-24",
       "notes": [

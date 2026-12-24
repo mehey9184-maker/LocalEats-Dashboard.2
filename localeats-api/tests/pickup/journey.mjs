@@ -23,17 +23,24 @@ const sql=statement=>execFileSync(bin,["-X","--no-password","-d",connection,"-v"
 const jsonSql=statement=>JSON.parse(sql(statement) || "null");
 const allowed=["orders","shops_with_availability","shops","menu_items","pickup_order_events","pickup_push_subscriptions","rider_profiles"];
 let failDatabase=false;
+let fixtureReadLimit=250;
 supabaseAdmin.from=table=>{
  if(!allowed.includes(table))throw Error("Unexpected fixture table "+table);
- const where=[];let limit=250;let offset=0;let ordering=[];let single=false;
+ const where=[];let limit=fixtureReadLimit;let offset=0;let ordering=[];let single=false;let exactCount=false;
  const load=()=>{
-  if(failDatabase)return {data:null,error:{message:"Simulated offline database"}};
-  const rows=jsonSql("select coalesce(jsonb_agg(to_jsonb(q)),'[]'::jsonb) from (select * from public."+ident(table)+
-   (where.length ? " where "+where.join(" and ") : "")+
-   (ordering.length ? " order by "+ordering.join(",") : "")+" limit "+limit+" offset "+offset+")q");
-  return {data:single ? rows[0] ?? null : rows,error:null};
+  if(failDatabase)return {data:null,error:{message:"Simulated offline database"},count:null};
+  // PostgREST count=exact describes all matching rows, NOT the returned page.
+  // Derive both values in the same PostgreSQL statement and from the same
+  // filtered dataset, including when the page contains zero rows.
+  const filtered="select * from public."+ident(table)+(where.length ? " where "+where.join(" and ") : "");
+  const page="select * from filtered"+(ordering.length ? " order by "+ordering.join(",") : "")+
+   " limit "+limit+" offset "+offset;
+  const result=jsonSql("with filtered as ("+filtered+") select jsonb_build_object('rows',"+
+   "(select coalesce(jsonb_agg(to_jsonb(q)),'[]'::jsonb) from ("+page+")q),"+
+   "'count',"+(exactCount?"(select count(*) from filtered)":"null")+")");
+  return {data:single ? result.rows[0] ?? null : result.rows,error:null,count:result.count};
  };
- const query={select:()=>query,eq:(k,v)=>{where.push(ident(k)+"="+quote(v));return query;},
+ const query={select:(_fields,options)=>{exactCount=options?.count==="exact";return query;},eq:(k,v)=>{where.push(ident(k)+"="+quote(v));return query;},
   is:(k,v)=>{where.push(ident(k)+(v===null ? " is null" : "="+quote(v)));return query;},
   in:(k,v)=>{where.push(ident(k)+" in ("+v.map(quote).join(",")+")");return query;},
   or:filter=>{
@@ -130,6 +137,17 @@ const intent=()=>({contract_version:"pickup-v1",idempotency_key:crypto.randomUUI
  payment_method:"cash",customer_details:{name:"Fixture customer",phone:"+27712345678"},launch_location:{lat:-26,lng:28}});
 const readyBody=command(1);
 try {
+ // Simulate a PostgREST row ceiling independently of the actual exact count.
+ // A truncated list or single-shop menu must not reach either client's cache.
+ sql("insert into public.menu_items values('journey-extra','shop-my-kota-ivory-park','Extra fixture meal',35,true);");
+ fixtureReadLimit=1;
+ try {
+  await assert.rejects(()=>customer.shops({lat:-26,lng:28}),error=>error.status===503 && error.code==="CATALOG_INCOMPLETE");
+  await assert.rejects(()=>customer.menu("shop-my-kota-ivory-park"),error=>error.status===503 && error.code==="CATALOG_INCOMPLETE");
+ } finally {
+  fixtureReadLimit=250;
+  sql("delete from public.menu_items where id='journey-extra';");
+ }
  const shops=await customer.shops({lat:-26,lng:28});
  assert(shops.shops.some(s=>s.id==="shop-my-kota-ivory-park"));
  assert(!shops.shops.some(s=>s.id==="far"));

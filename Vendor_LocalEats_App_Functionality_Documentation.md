@@ -753,3 +753,17 @@ A defaults to the existing full cards and tools; B uses the compact kitchen boar
 ### 24 December 2026 — installed release identity (candidate, not deployed)
 
 Merchant Settings displays the package-backed app version. The first recorded release patch is `1.0.1`, based on existing `1.0.0` package metadata. New entries in `release-history.json` record only actual changes; see [versioning policy](docs/APP_RELEASE_VERSIONING.md). This local label does not replace exact build identity, alter release gates or initiate a request.
+
+### 24 December 2026 — Backender API reliability candidate (isolated, not deployed)
+
+- The normal API test command cleans generated output, compiles, and verifies that every source test has a corresponding discovered compiled test. It does not depend on a manually maintained file list.
+- Public shop lists and individual menus verify complete query results; an incomplete or unknown-count result returns a recoverable non-cacheable error. The bounded menu-batch fallback remains intact, and checkout retains server-authoritative pricing and eligibility.
+- Merchant Accept and Ready share typed route registration; each still executes its original authorized, revision-controlled action. No database migrations or operating flags changed.
+- Evidence: 329 isolated API tests across 44 files, plus 8 linked notification regression tests. Exact-count database cost has not been measured. This source candidate is not a release of the separately deployed API; compare live version compatibility before any rollout.
+
+### 24 December 2026 — Backender Merchant frontend candidate (isolated, not deployed)
+
+- The header reflects recent authoritative Merchant shop and order reads, not a simulated WebSocket or the legacy Firestore shops probe. Offline, pending verification, failed order synchronization, verified shop and recently verified orders are distinct. Order successes age out after 30 seconds, shop verification after 60 seconds; a failed inbox read remains degraded when changing tabs. Retest uses the same shop resolver and order refresh; the diagnostics page does not auto-probe the legacy bridge. Two separate 60-second legacy read timers are removed; actual cloud request/billing changes have not been measured.
+- Single and batch HTML receipts share one renderer and sandboxed iframe lifecycle. Escaping, 58/80mm width, batch page breaks, and the prior clipboard fallback remain. A failed document setup now removes its iframe as well. No order/payment authority changes.
+- Menu editor shares the App's verified shop-scoped snapshot and 120-second visible refresh policy instead of performing a second catalog read and timer. Confirmed Merchant API events refresh the common snapshot; stale/mismatched scopes remain hidden. Six unused editor props/callback arguments were removed. Detached scanner/address components and future Rider code are retained pending explicit feature-intent review; no bundle saving is claimed for already unreachable modules.
+- Isolated preview uses synthetic menu/order data only, no backend or printer access. Physical printing and hosted pickup verification remain release checks. No live order, database or configuration changes.

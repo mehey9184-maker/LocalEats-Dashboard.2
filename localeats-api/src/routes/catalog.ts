@@ -12,6 +12,7 @@ type CatalogResult = {data: unknown; error: unknown; count?: number | null};
 const BATCH_MAX_SHOPS=6;
 const PILOT_LIST_PREFILTER_MAX=20;
 const BATCH_MAX_MENU_ROWS=500;
+class CatalogIncomplete extends Error {}
 class CatalogBatchTooLarge extends Error {}
 type CatalogQuery = PromiseLike<CatalogResult> & {
   select(columns: string, options?: {count: "exact"}): CatalogQuery;
@@ -29,6 +30,16 @@ const catalogRows = (value: unknown): CatalogRow[] => {
     return row as CatalogRow;
   });
 };
+const completeCatalogRows = ({data,error,count}: CatalogResult, maxRows?: number): CatalogRow[] => {
+  if (error) throw error;
+  const rows = catalogRows(data);
+  if (typeof count !== "number" || count !== rows.length || (maxRows !== undefined && rows.length > maxRows)) {
+    if (maxRows !== undefined) throw new CatalogBatchTooLarge("Incomplete or oversized menu batch");
+    throw new CatalogIncomplete("Incomplete catalog read");
+  }
+  return rows;
+};
+
 const catalogRow = (value: unknown): CatalogRow | null => {
   if (value === null || value === undefined) return null;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("CATALOG_ROW_INVALID");
@@ -48,10 +59,9 @@ export class SupabaseCatalogRepository implements CatalogRepository {
     return this.supabase.from(table) as CatalogQuery;
   }
   async getApprovedShops(): Promise<CatalogRow[]> {
-    const { data, error } = await this.from("shops_with_availability")
-      .select(PUBLIC_SHOP_FIELDS).eq("approval_status", "approved").is("archived_at", null);
-    if (error) throw error;
-    return catalogRows(data ?? []).map(effectiveShop);
+    const result = await this.from("shops_with_availability")
+      .select(PUBLIC_SHOP_FIELDS,{count:"exact"}).eq("approval_status", "approved").is("archived_at", null);
+    return completeCatalogRows(result).map(effectiveShop);
   }
   async getApprovedShopById(shopId: string): Promise<CatalogRow | null> {
     const { data, error } = await this.from("shops_with_availability")
@@ -62,26 +72,20 @@ export class SupabaseCatalogRepository implements CatalogRepository {
     return shop ? effectiveShop(shop) : null;
   }
   async getApprovedShopsByIds(ids: string[]): Promise<CatalogRow[]> {
-    const {data,error}=await this.from("shops_with_availability").select(PUBLIC_SHOP_FIELDS)
+    const result=await this.from("shops_with_availability").select(PUBLIC_SHOP_FIELDS,{count:"exact"})
       .in("id",ids).eq("approval_status","approved").is("archived_at",null);
-    if(error)throw error;
-    return catalogRows(data ?? []).map(effectiveShop);
+    return completeCatalogRows(result).map(effectiveShop);
   }
   async getMenusByShopIds(ids: string[]): Promise<CatalogRow[]> {
     if(ids.length===0)return [];
-    const {data,error,count}=await this.from("menu_items").select(PUBLIC_MENU_FIELDS,{count:"exact"})
+    const result=await this.from("menu_items").select(PUBLIC_MENU_FIELDS,{count:"exact"})
       .in("shop_id",ids).limit(BATCH_MAX_MENU_ROWS);
-    if(error)throw error;
-    const rows=catalogRows(data ?? []);
-    // Never cache or present a silently truncated menu as complete.
-    if(typeof count!=="number" || count!==rows.length || rows.length>BATCH_MAX_MENU_ROWS)throw new CatalogBatchTooLarge("Incomplete or oversized menu batch");
-    return rows;
+    return completeCatalogRows(result,BATCH_MAX_MENU_ROWS);
   }
   async getMenuByShopId(shopId: string): Promise<CatalogRow[]> {
-    const { data, error } = await this.from("menu_items")
-      .select(PUBLIC_MENU_FIELDS).eq("shop_id", shopId);
-    if (error) throw error;
-    return catalogRows(data ?? []);
+    const result = await this.from("menu_items")
+      .select(PUBLIC_MENU_FIELDS,{count:"exact"}).eq("shop_id", shopId);
+    return completeCatalogRows(result);
   }
 }
 
@@ -96,6 +100,14 @@ export function parsePublicCatalogPilotIds(value:string|undefined):ReadonlySet<s
   return new Set(value.split(",").map(id=>id.trim())
     .filter(id=>/^[A-Za-z0-9_-]{1,128}$/.test(id)));
 }
+
+const incompleteCatalogResponse = (res:Response,error:unknown):boolean => {
+  if (!(error instanceof CatalogIncomplete)) return false;
+  res.status(503).set("Cache-Control","no-store").json({
+    success:false,code:"CATALOG_INCOMPLETE",error:"Catalog data could not be fully loaded. Please try again later."
+  });
+  return true;
+};
 
 export const makeCatalogRouter = (
   repository: CatalogRepository,
@@ -137,7 +149,9 @@ export const makeCatalogRouter = (
         return distance_km<=4 ? [{...shop,distance_km}] : [];
       }).sort((a,b)=>a.distance_km-b.distance_km);
       res.json({success:true,shops});
-    }catch {res.status(503).json({success:false,error:"Pickup shops could not be loaded."});}
+    }catch(error) {
+      if (!incompleteCatalogResponse(res,error)) res.status(503).json({success:false,error:"Pickup shops could not be loaded."});
+    }
   });
 
   router.get("/shops", async (req: Request, res: Response): Promise<void> => {
@@ -147,7 +161,8 @@ export const makeCatalogRouter = (
         success: true,
         shops,
       });
-    } catch {
+    } catch (error) {
+      if(incompleteCatalogResponse(res,error))return;
       console.error("Error fetching catalog shops");
       res.status(500).json({
         success: false,
@@ -176,6 +191,7 @@ export const makeCatalogRouter = (
       if(items.some(item=>typeof item.shop_id!=="string" || !allowed.includes(item.shop_id)))throw new Error("MENU_BATCH_OWNERSHIP");
       res.json({success:true,menus:allowed.map(shop_id=>({shop_id,menu_items:items.filter(item=>item.shop_id===shop_id)}))});
     }catch(error){
+      if(incompleteCatalogResponse(res,error))return;
       if(error instanceof CatalogBatchTooLarge){res.status(413).json({success:false,code:"MENU_BATCH_TOO_LARGE",error:"Read these shop menus individually."});return;}
       console.error("Error fetching catalog menu batch");
       res.status(503).json({success:false,error:"Shop menus could not be loaded."});
@@ -238,7 +254,8 @@ export const makeCatalogRouter = (
         success: true,
         menu_items: menuItems,
       });
-    } catch {
+    } catch (error) {
+      if(incompleteCatalogResponse(res,error))return;
       console.error("Error fetching catalog menu items");
       res.status(500).json({
         success: false,

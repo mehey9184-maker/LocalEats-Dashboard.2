@@ -365,35 +365,16 @@ const updateMerchantOrder = async (
   return {order:data as StoredOrder};
 };
 
-merchantOrderRoutes.post(
-  "/:id/accept",
-  authenticateFirebase,
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+for (const action of ["accept","ready"] as const) {
+  merchantOrderRoutes.post(`/:id/${action}`,authenticateFirebase,async(req:AuthenticatedRequest,res:Response):Promise<void>=>{
     try {
-      const uid = req.authUser?.uid;
-      if (!uid) throw new OrderContractError(401, "UNAUTHORIZED", "Authentication is required.");
-      const result = await updateMerchantOrder(uid, routeParam(req.params.id), "accept", req.body);
-      res.status(200).json({ ...result, success: true, order: withoutDeliveryProofState(result.order) });
-    } catch (error) {
-      sendOrderError(res, error);
-    }
-  },
-);
-
-merchantOrderRoutes.post(
-  "/:id/ready",
-  authenticateFirebase,
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
-    try {
-      const uid = req.authUser?.uid;
-      if (!uid) throw new OrderContractError(401, "UNAUTHORIZED", "Authentication is required.");
-      const result = await updateMerchantOrder(uid, routeParam(req.params.id), "ready", req.body);
-      res.status(200).json({ ...result, success: true, order: withoutDeliveryProofState(result.order) });
-    } catch (error) {
-      sendOrderError(res, error);
-    }
-  },
-);
+      const uid=req.authUser?.uid;
+      if (!uid) throw new OrderContractError(401,"UNAUTHORIZED","Authentication is required.");
+      const result=await updateMerchantOrder(uid,routeParam(req.params.id),action,req.body);
+      res.status(200).json({...result,success:true,order:withoutDeliveryProofState(result.order)});
+    } catch (error) { sendOrderError(res,error); }
+  });
+}
 
 for (const [path,action] of [["reject","reject"],["payment-confirmation","confirm_payment"],["collect","collect"]] as const) {
   merchantOrderRoutes.post(`/:id/${path}`,authenticateFirebase,async(req:AuthenticatedRequest,res:Response):Promise<void>=>{
