@@ -145,7 +145,15 @@ The application is natively integrated with Google Cloud Firebase:
 
 ---
 
-## 4. Deployed Firestore Security Ruleset
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e2e541c556787e1442e5200f7b08906981932c9e5d5463263fc4039479711833 -->
+
+## 4. Firestore Security Rules
+
+The repository rules now reject additions, removals, and value changes for fields guarded by `unchanged()`. Existing documents can still omit optional protected fields when an update leaves them absent. This change is pending deployment; the listing below is the historical deployed ruleset.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ```javascript
 rules_version = '2';
