@@ -1,3 +1,4 @@
+import { AppVersion } from "./components/AppVersion";
 import {syncNotificationDataSaver} from "./services/notificationDataSaver";
 import {createMerchantAlertAudio,merchantAlertStyle} from "./services/merchantAlertAudio";
 import {verifiedMenuRevision} from "./services/menuReadCache";
@@ -2500,6 +2501,7 @@ function App() {
                   <p className="text-sm text-on-surface-variant font-medium">
                     Manage your account and storefront preferences.
                   </p>
+                  <AppVersion />
                 </header>
 
                 <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start px-4 md:px-0">
