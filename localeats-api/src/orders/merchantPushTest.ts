@@ -8,7 +8,7 @@ const COOLDOWN_MS=60_000;
 export interface MerchantPushTestDependencies {
   hasApprovedShop:(uid:string)=>Promise<boolean>;
   findOwnedActiveDevice:(uid:string,installationId:string)=>Promise<string|null>;
-  send:(token:string,testId:string)=>Promise<void>;
+  send:(token:string,testId:string,installationId:string)=>Promise<void>;
   now?:()=>number;
 }
 export type MerchantPushTestResult={status:202|400|403|404|429|503;code:string};
@@ -38,7 +38,7 @@ export function createMerchantPushTestService(
       if(!await dependencies.hasApprovedShop(uid))return {status:403,code:"TEST_MERCHANT_NOT_APPROVED"};
       const token=await dependencies.findOwnedActiveDevice(uid,installationId);
       if(!token)return {status:404,code:"TEST_DEVICE_NOT_REGISTERED"};
-      await dependencies.send(token,randomUUID());
+      await dependencies.send(token,randomUUID(),installationId);
       return {status:202,code:"FCM_ACCEPTED_NOT_DEVICE_DELIVERED"};
     }catch{
       return {status:503,code:"TEST_FCM_UNAVAILABLE"};
@@ -50,11 +50,11 @@ export function createMerchantPushTestService(
     }
   };
 }
-export async function sendMerchantTestPushToFirebase(token:string,testId:string):Promise<void>{
+export async function sendMerchantTestPushToFirebase(token:string,testId:string,installationId:string):Promise<void>{
   if(!getApps().length)throw new Error("FIREBASE_ADMIN_NOT_CONFIGURED");
   await getMessaging().send({
     token,
-    data:{type:"merchant_push_test",test_id:testId},
+    data:{type:"merchant_push_test",test_id:testId,installation_id:installationId},
     webpush:{headers:{TTL:"120",Urgency:"high"}}
   });
 }

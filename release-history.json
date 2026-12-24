@@ -2,9 +2,20 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.2",
+      "recordedOn": "2026-12-24",
+      "notes": [
+        "Tightened legacy Firestore permission checks and message attribution.",
+        "Protected receipt rendering, private queued print jobs and signed-out notification handling."
+      ]
+    },
+    {
       "version": "1.0.1",
       "recordedOn": "2026-12-24",
-      "notes": ["Added the installed app version to Settings and started a recorded release history.", "Simplified decorative boxes around static menu and marketing information while keeping controls and safety notices."]
+      "notes": [
+        "Added the installed app version to Settings and started a recorded release history.",
+        "Simplified decorative boxes around static menu and marketing information while keeping controls and safety notices."
+      ]
     }
   ]
 }

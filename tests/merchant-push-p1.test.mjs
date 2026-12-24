@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const sw=read("public/firebase-messaging-sw.js");
+const installation="00000000-0000-4000-8000-000000000001";
 const cfg=JSON.parse(read("firebase-applet-config.json"));
 const sdk=read("src/lib/firebase.ts");
 const hook=read("src/hooks/usePushNotifications.ts");
@@ -16,14 +17,14 @@ const delivery=read("localeats-api/src/orders/merchantPush.ts");
 test("merchant FCM worker uses complete public configuration and one browser notice",async()=>{
  const seen={};
  const ctx={
-  self:{location:{origin:"https://dashboard.localeatssa.co.za"},
+  self:{location:{origin:"https://dashboard.localeatssa.co.za"},navigator:{locks:{request:async(_name,fn)=>fn()}},caches:{match:async()=>({json:async()=>({current:{phase:"active",uid:"owner",installation}})})},
     addEventListener:(name,handler)=>{seen[name]=handler;},
     registration:{showNotification:async(title,options)=>{seen.alert={title,options};}}},
   importScripts:()=>{},URL,clients:{matchAll:async()=>[],openWindow:async()=>{}},
   firebase:{initializeApp:cfg=>{seen.config=cfg;},messaging:()=>({})}
  };
  vm.runInNewContext(sw,ctx);
- const send=async payload=>{const pending=[];seen.push({data:{json:()=>({from:cfg.messagingSenderId,...payload})},waitUntil:p=>pending.push(p)});await Promise.all(pending)};
+ const send=async payload=>{const pending=[];seen.push({data:{json:()=>({from:cfg.messagingSenderId,...payload,data:{installation_id:installation,...payload.data}})},waitUntil:p=>pending.push(p)});await Promise.all(pending)};
  for(const key of ["apiKey","appId","projectId","messagingSenderId"]){
   assert.ok(seen.config[key]);assert.equal(seen.config[key],cfg[key]);
  }
@@ -43,9 +44,9 @@ test("merchant push registration never takes over PWA or reports success on OS p
  assert.match(sdk,/scope:"\/firebase-cloud-messaging-push-scope\/"/);
  assert.match(sdk,/if \(!activeVapidKey\) return null/);
  assert.match(hook,/VITE_FIREBASE_VAPID_KEY/);
- assert.match(hook,/await MerchantApi\.registerPushDevice\(installation,token\)/);
- assert.match(hook,/if\(!saved\)\{/);
- assert.match(hook,/if\(auth\.currentUser\?\.uid!==userId \|\| sequence\.current!==epoch\)return;/);
+ assert.match(hook,/await MerchantApi\.registerPushDevice\(installation,token,\(\)=>merchantPushSession\.reserved\(proposed,alive\)\)/);
+ assert.match(hook,/if\(!saved\|\|!await merchantPushSession\.activate\(candidate,alive\)\)\{/);
+ assert.match(hook,/const alive=\(\)=>auth\.currentUser===user&&sequence\.current===epoch&&merchantPushIntentGeneration\(\)===generation/);
  assert.match(hook,/setPushEnabled\(true\)/);
  assert.doesNotMatch(hook,/\.from\(['"]push_subscriptions['"]\)/);
  assert.match(api,/this\.getMerchantShop\(\)/);

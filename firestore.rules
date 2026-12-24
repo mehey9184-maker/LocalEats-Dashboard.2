@@ -21,14 +21,32 @@ service cloud.firestore {
       let orderPath = /databases/$(database)/documents/orders/$(string(orderId));
       let orderData = exists(orderPath) ? get(orderPath).data : null;
       return isAuthenticated() && orderData != null && (
-        orderData.user_id == request.auth.uid ||
-        orderData.rider_id == request.auth.uid ||
+        orderData.get('user_id', null) == request.auth.uid ||
+        orderData.get('rider_id', null) == request.auth.uid ||
         isShopOwner(orderData.shop_id)
       );
     }
 
     function unchanged(field) {
-      return !(field in request.resource.data) || request.resource.data[field] == resource.data[field];
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([field]);
+    }
+
+    // Bind chat attribution to the canonical order, not a caller-selected role/identity.
+    function isValidChatSender(message) {
+      let orderPath = /databases/$(database)/documents/orders/$(string(message.order_id));
+      let orderData = exists(orderPath) ? get(orderPath).data : null;
+      return isAuthenticated() && orderData != null &&
+        string(message.shop_id) == string(orderData.shop_id) &&
+        message.user_id == orderData.user_id &&
+        ((message.sender_type == 'shop' &&
+          message.sender_id == string(orderData.shop_id) &&
+          isShopOwner(orderData.shop_id)) ||
+         (message.sender_type == 'customer' &&
+          message.sender_id == request.auth.uid &&
+          orderData.get('user_id', null) == request.auth.uid) ||
+         (message.sender_type == 'rider' &&
+          message.sender_id == request.auth.uid &&
+          orderData.get('rider_id', null) == request.auth.uid));
     }
 
     // Locks critical financial, payment, customer, and shop identity fields
@@ -83,11 +101,11 @@ service cloud.firestore {
     // 3. ORDERS
     // =====================================================================
     match /orders/{orderId} {
-      // Read access: Customers read own orders, Merchants read shop orders, Riders read pool or assigned
+      // Full orders are private: customer, assigned rider, or owning merchant only.
+      // Deferred delivery offers must use a separately authorized minimal projection.
       allow read: if isAuthenticated() && (
-        resource.data.user_id == request.auth.uid ||
-        resource.data.rider_id == request.auth.uid ||
-        resource.data.delivery_status == "finding_rider" ||
+        resource.data.get('user_id', null) == request.auth.uid ||
+        resource.data.get('rider_id', null) == request.auth.uid ||
         isShopOwner(resource.data.shop_id)
       );
 
@@ -106,7 +124,8 @@ service cloud.firestore {
         // Merchant kitchen status workflow (e.g. accepted, preparing, ready_for_pickup)
         (isShopOwner(resource.data.shop_id) &&
          orderFinancialsAndCoreUnchanged() &&
-         unchanged('rider_id'))
+         unchanged('rider_id') &&
+         unchanged('delivery_status'))
       );
 
       allow delete: if false;
@@ -123,21 +142,15 @@ service cloud.firestore {
     // =====================================================================
     // 5. RIDER PROFILES (Includes live telemetry current_latitude / current_longitude)
     // =====================================================================
-    // ARCHITECTURAL LIMITATION NOTE:
-    // The Merchant Dashboard queries connected drivers via .in("id", riderIds) and
-    // reads live telemetry directly from rider_profiles. Firestore rules cannot perform
-    // cross-collection JOINs inside IN queries.
-    // Sensitive fields: phone, full_name, current_latitude, current_longitude.
-    // FUTURE FIX: Mirror delivery telemetry to orders/{orderId}.rider_location and
-    // embed driver display info in rider_connections.
+    // Delivery is deferred. Private identity, contact and telemetry are never
+    // available to unrelated accounts. Future fleet tracking needs a separate,
+    // minimized projection with an authorized relationship.
     match /rider_profiles/{riderId} {
-      // Authenticated platform read required for current Merchant/Client tracking
-      allow read: if isAuthenticated();
-      // Rider creates their own profile document
-      allow create: if isAuthenticated() && (request.auth.uid == riderId || request.auth.uid == request.resource.data.id);
-      // Rider updates operational status and GPS telemetry; server-managed stats remain locked
-      allow update: if isAuthenticated() && (request.auth.uid == riderId || request.auth.uid == resource.data.id) &&
-                    riderFinancialsAndRatingsUnchanged();
+      allow read: if isAuthenticated() && request.auth.uid == riderId;
+      allow create: if isAuthenticated() && request.auth.uid == riderId &&
+                    request.resource.data.get('id', riderId) == riderId;
+      allow update: if isAuthenticated() && request.auth.uid == riderId &&
+                    unchanged('id') && riderFinancialsAndRatingsUnchanged();
       allow delete: if false;
     }
 
@@ -171,8 +184,8 @@ service cloud.firestore {
       // Reading restricted to verified order participants
       allow read: if isAuthenticated() && isOrderParticipant(resource.data.order_id);
 
-      // Creation validates order participation using the incoming request payload
-      allow create: if isAuthenticated() && isOrderParticipant(request.resource.data.order_id);
+      // Creation validates both order relationship and canonical sender attribution.
+      allow create: if isValidChatSender(request.resource.data);
 
       // Updates strictly restricted to read-receipt timestamps
       allow update: if isAuthenticated() && isOrderParticipant(resource.data.order_id) &&

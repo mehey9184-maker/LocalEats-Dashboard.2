@@ -1,5 +1,8 @@
 # LocalEats Vendor App - Functionality & Architecture Documentation
 
+## Security consolidation — 2026-12-24 (candidate; not deployed)
+The repository Firestore rules now preserve protected fields against deletion, insertion and modification; remove status-only public rider-pool reads; prevent merchant changes to server-owned delivery state; limit raw rider profiles to canonical UID ownership; and bind chat roles and IDs to the canonical order and shop. Pickup continues through the authenticated authoritative API. Deferred delivery requires a separately authorized minimal offer/telemetry projection and any legacy rider-ID compatibility review before activation. Real deployed Firebase rules have not been inspected or changed: this candidate requires separate staging/deployment approval. Both HTML receipt templates encode dynamic values and use a script-disabled print iframe. Browser print queue v2 removes unowned legacy jobs, scopes new jobs to authenticated UID and exact API-verified shop, and fences stale operations; it is not encrypted-at-rest storage. Push privacy uses a durable active installation generation and rejects stale/unbound alerts; authoritative order reconciliation remains. See [the security verification record](docs/MERCHANT_SECURITY_CONSOLIDATION_20261224.md).
+
 ## Merchant menu entry shortcuts (draft)
 Choose an existing or common food category from a native select, or explicitly choose Other and enter a custom name. Suggestions do not become actual filter categories until a verified save. Optional add-another mode only repeats after API confirmation, preserves shop/category, creates a fresh ID and clears item details. The menu removes selection checkboxes with no bulk action, supports one-tap clear search, and exposes keyboard-accessible quick price editing with explicit Save/Cancel, unchanged expected price and a scope guard. Availability remains a one-tap authoritative mutation with pending feedback; no live write gates change.
 
@@ -60,7 +63,7 @@ The application is natively integrated with Google Cloud Firebase:
 * **Firebase Project ID**: `localeats-5e26e`
 * **Firestore Database Instance**: `ai-studio-localeatsvendord-a61b068b-3029-4d93-ba41-626b03a23bbe`
 * **Firebase Authentication**: Email/password and Google provider sessions, with user profiles hydrated from `/users/{userId}`.
-* **Firestore Security Rules**: Deployed version 2 security rules enforcing strict relational access control and default-deny policies.
+* **Firestore Security Rules**: Version 2 repository rules; deployed rules require independent verification. The candidate tightens several legacy relationship checks.
 * **Server-Authoritative Operations**: Authoritative mutations (e.g., `createOrder`, mission dispatch, payment settlement) run through server-side Cloud Functions / Admin SDK to guarantee financial integrity.
 
 ---
@@ -112,17 +115,16 @@ The application is natively integrated with Google Cloud Firebase:
 ### 3.4 Orders Model (`/orders/{orderId}`)
 * Central fulfillment collection storing `shop_id`, `user_id` (customer), `rider_id` (assigned courier), `delivery_status`, and financial fields (`total_price`, `subtotal`, `delivery_fee`, `service_fee`, `payment_status`).
 * **Creation Security**: Direct client creation is blocked (`allow create: if false;`). Order creation is strictly server-authoritative via the `createOrder` Cloud Function.
-* **Read Access**: Authenticated customer reads own orders (`user_id == auth.uid`); merchant reads own shop orders (`isShopOwner(shop_id)`); riders read unassigned pool orders (`delivery_status == "finding_rider"`) or assigned orders (`rider_id == auth.uid`).
-* **Update Security**: Operational transitions permitted (kitchen workflow `accepted` / `preparing` / `ready_for_pickup`) while financial fields, payment status, customer ID, and shop ID are strictly immutable (`orderFinancialsAndCoreUnchanged()`).
+* **Read Access**: Authenticated customer reads own orders (`user_id == auth.uid`); merchant reads own shop orders (`isShopOwner(shop_id)`); riders read only assigned orders (`rider_id == auth.uid`); unassigned pool records are not readable based on status alone.
+* **Update Security**: Operational transitions permitted (kitchen workflow `accepted` / `preparing` / `ready_for_pickup`) while financial fields, payment status, customer ID, and shop ID are strictly immutable, including additions or deletions (`orderFinancialsAndCoreUnchanged()`); assigned rider and delivery status also cannot be changed directly.
 
 ### 3.5 Rider Profiles Model (`/rider_profiles/{riderId}`)
 * Stores courier operational fields: `id`, `full_name`, `phone`, `vehicle_type`, `status`, `is_online`, `current_latitude`, `current_longitude`, and `updated_at`.
 * Stores server-managed fields: `total_earnings`, `total_deliveries`, `active_points`, `rating`, `verification_status`.
-* **Current Authenticated-Read Architecture**: 
-  * The Merchant Dashboard queries connected drivers via `supabase.from("rider_profiles").in("id", riderIds)` to render live map telemetry and driver contact cards.
-  * `allow read: if isAuthenticated();` allows authenticated platform users to access active courier operational profiles.
-  * *Security/Privacy Trade-off*: Documented known architectural trade-off necessary to support the current multi-ID query without breaking live map tracking.
-  * *Future Planned Architecture (NOT CURRENT)*: Active delivery coordinates will be mirrored into `orders/{orderId}.rider_location` and driver display metadata embedded into `rider_connections`, enabling `/rider_profiles` to be locked to self-only reads.
+* **Candidate Private-Read Architecture**:
+  * Raw profiles are read only at the authenticated rider's canonical UID document path.
+  * Merchant fleet and customer tracking require a separately scoped minimal projection before future delivery activation; existing legacy full-profile queries fail closed.
+  * Real deployment and legacy rider document compatibility are not verified.
 * **Write Security**: Couriers can only update their own profile (`auth.uid == riderId`); server-managed financial, rating, and verification fields remain immutable (`riderFinancialsAndRatingsUnchanged()`).
 
 ### 3.6 Rider Connections Model (`/rider_connections/{connectionId}`)
@@ -139,13 +141,15 @@ The application is natively integrated with Google Cloud Firebase:
 * Stores `order_id`, `shop_id`, `user_id`, `sender_id`, `sender_type`, `content`, `is_read`, `read_at`, `created_at`.
 * **Access Rules**:
   * `read`: Restricted to verified order participants (`isOrderParticipant(resource.data.order_id)`).
-  * `create`: Evaluates incoming payload (`isOrderParticipant(request.resource.data.order_id)`).
+  * `create`: Validates canonical order/shop/customer relationship and role-bound sender identity (`isValidChatSender(request.resource.data)`).
   * `update`: Strictly restricted to read-receipt timestamps via affected keys whitelist (`['is_read', 'read_at', 'updated_at']`).
   * `delete`: Blocked (`allow delete: if false;`).
 
 ---
 
-## 4. Deployed Firestore Security Ruleset
+## 4. Historical Firestore Security Ruleset (pre-consolidation; not a deployment assertion)
+
+This listing is retained as historical context. The current candidate is `firestore.rules` in this repository. The deployed ruleset has not been reverified.
 
 ```javascript
 rules_version = '2';

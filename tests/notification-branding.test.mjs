@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
 const sw=readFileSync(new URL("../public/firebase-messaging-sw.js",import.meta.url),"utf8");
+const installation="00000000-0000-4000-8000-000000000001";
 const cover="https://res.cloudinary.com/qar6mljr/image/upload/w_400,q_auto,f_auto/v123/shop-cover.jpg";
 async function show(data,saveData=false,failRich=false,appDataSaver=false){
  let handler;const alerts=[];
- const self={caches:{match:async()=>appDataSaver?{text:async()=>"true"}:undefined},location:{origin:"https://example.invalid"},navigator:{connection:{saveData}},registration:{showNotification:async(title,options)=>{if(failRich&&options.image)throw Error("Unsupported image");alerts.push({title,options})}},addEventListener:(name,fn)=>{if(name==="push")handler=fn}};
+ const self={caches:{match:async(_key,options)=>options.cacheName==="localeats-merchant-push-session-v1"?{json:async()=>({current:{phase:"active",uid:"owner",installation}})}:appDataSaver?{text:async()=>"true"}:undefined},location:{origin:"https://example.invalid"},navigator:{connection:{saveData},locks:{request:async(_key,fn)=>fn()}},registration:{showNotification:async(title,options)=>{if(failRich&&options.image)throw Error("Unsupported image");alerts.push({title,options})}},addEventListener:(name,fn)=>{if(name==="push")handler=fn}};
  vm.runInNewContext(sw,{self,URL,importScripts:()=>{},firebase:{initializeApp:()=>{},messaging:()=>{}},clients:{matchAll:async()=>[]}});
- const promises=[];handler({data:{json:()=>({from:"281496568360",data:{type:"pickup_new_order",order_id:"fixture",...data}})},waitUntil:p=>promises.push(p)});await Promise.all(promises);return alerts;
+ const promises=[];handler({data:{json:()=>({from:"281496568360",data:{type:"pickup_new_order",order_id:"fixture",installation_id:installation,...data}})},waitUntil:p=>promises.push(p)});await Promise.all(promises);return alerts;
 }
 test("recognized pickup has matching app identity and real public shop cover",async()=>{
  const [alert]=await show({shop_name:"My-Kota",shop_cover_url:cover});

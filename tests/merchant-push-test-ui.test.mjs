@@ -13,7 +13,7 @@ test("Merchant Settings has a labeled test button, no artificial purchase or ord
  assert.match(app,/setTimeout\(async\(\)=>\{/);
  assert.match(app,/},7000\)/);
  assert.match(app,/firebaseAuth\.currentUser\?\.uid!==uid/);
- assert.match(app,/const uid=firebaseAuth\.currentUser\?\.uid/);
+ assert.match(app,/const signingOut=firebaseAuth\.currentUser,uid=signingOut\?\.uid/);
  assert.doesNotMatch(app,/(?<![\w.])auth\.currentUser/);
  assert.match(app,/import \{[\s\S]*?auth as firebaseAuth,/);
 
@@ -45,7 +45,7 @@ test("FCM background test is distinct from real pickup order and says no order w
 
 test("sign-out uses the defined Firebase Auth instance before revoking the merchant device",()=>{
  const signout=app.slice(app.indexOf("const handleSignOut = async () =>"),app.indexOf("if (isSessionChecking || loading || !isAuthReady)"));
- assert.match(signout,/const uid=firebaseAuth\.currentUser\?\.uid/);
+ assert.match(signout,/const signingOut=firebaseAuth\.currentUser,uid=signingOut\?\.uid/);
  assert.match(signout,/MerchantApi\.revokePushDevice\(installation\)/);
  assert.doesNotMatch(signout,/(?<![\w.])auth\.currentUser/);
 });
