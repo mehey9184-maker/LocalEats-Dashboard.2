@@ -165,3 +165,12 @@
 .le-bistro-header h3,.le-bistro-list h3{color:var(--bistro-ink,#27231f)}
 
 .le-menu-website{display:block;color:#39241a;font-size:12px;font-weight:850;line-height:1.35;overflow-wrap:anywhere;margin-top:4px;text-decoration:underline;text-underline-offset:2px}
+
+/* Short menus should fill the paper naturally, without oversized price badges. */
+.le-menu-signature .le-menu-paper-head h2{filter:none;text-shadow:none}
+.le-menu-signature .le-menu-plate{width:64%;box-shadow:0 9px 18px #35130740,inset 0 2px 7px #fff8d8}
+.le-menu-bistro .le-bistro-watermark{opacity:.09}
+.le-menu-bistro.le-menu-short.le-menu-a4 .le-bistro-item{margin-bottom:20px}
+.le-menu-bistro.le-menu-short.le-menu-a4 .le-bistro-list section{margin-bottom:25px}
+.le-menu-bistro .le-bistro-footer p,.le-menu-paper-footer p{font-size:12px;line-height:1.4}
+@media(max-width:900px){.le-menu-signature .le-menu-plate{width:78%}.le-menu-bistro.le-menu-short.le-menu-a4 .le-bistro-item{margin-bottom:14px}}

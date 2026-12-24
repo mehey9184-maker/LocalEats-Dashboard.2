@@ -1,6 +1,6 @@
 import * as h from 'react/jsx-runtime';
 import * as R from 'react';
-import {MENU_TEMPLATES,menuDefaults,safeAccent,loadDesign,money,groupRows,accentText,paginate,selectHeroItem,printShopDetails,bistroColumns,bistroInk} from './menu-studio-model.mjs';
+import {MENU_TEMPLATES,menuDefaults,safeAccent,loadDesign,money,groupRows,accentText,paginate,selectHeroItem,printShopDetails,bistroColumns,bistroInk,shortMenuRowPadding} from './menu-studio-model.mjs';
 import {makeBistroPdf} from './bistro-print.js';
 const x=h.jsx,y=h.jsxs;
 const glyph=(label)=>x('span',{'aria-hidden':true,children:label});
@@ -8,25 +8,25 @@ function cleanName(s){return String(s||'').trim().slice(0,100)}
 const textColor='#252118', muted='#57534E';
 function BistroPaper({shop,design,rows,qr,photo,url}){
  const groups=groupRows(rows),cols=bistroColumns(design.format,rows.length),details=printShopDetails(shop,design.includeDetails);
- return y('article',{className:'le-menu-paper le-menu-bistro le-menu-'+design.format,style:{'--menu-accent':safeAccent(design.accent),'--bistro-ink':bistroInk(design.accent)},'aria-label':'Printable menu preview',children:[
+ return y('article',{className:'le-menu-paper le-menu-bistro le-menu-'+design.format+(rows.length<=6?' le-menu-short':''),style:{'--menu-accent':safeAccent(design.accent),'--bistro-ink':bistroInk(design.accent)},'aria-label':'Printable menu preview',children:[
  y('header',{className:'le-bistro-header',children:[design.hero&&photo?x('img',{className:'le-bistro-watermark',src:photo.imageUrl,alt:'','aria-hidden':true,onError:e=>{e.currentTarget.hidden=true}}):null,x('h2',{children:shop.name}),x('h3',{children:design.title.trim()||'MENU'}),design.tagline.trim()?x('p',{children:design.tagline}):null,...details.map((v,i)=>x('p',{children:v},i))]}),
  x('div',{className:'le-bistro-list '+(cols===2?'le-bistro-two':''),children:groups.map(g=>y('section',{children:[x('h3',{children:g.name}),...g.items.map(item=>y('div',{className:'le-bistro-item',children:[y('div',{className:'le-bistro-price-row',children:[x('strong',{children:item.name}),x('span',{className:'le-bistro-leader','aria-hidden':true}),x('b',{children:money(item.price)})]}),design.descriptions&&item.description?x('p',{children:item.description}):null]},item.id))]},g.name))}),
- y('footer',{className:'le-bistro-footer',children:[y('div',{children:[y('strong',{className:'le-menu-partner',children:[x('img',{src:'/icon.svg',alt:'',width:18,height:18}),'In partnership with LocalEats']}),x('p',{children:design.qr?'Scan or visit the link for this shop’s menu.':'Visit this shop’s online menu.'}),x('a',{className:'le-menu-website',href:url,target:'_blank',rel:'noreferrer',children:'www.localeatssa.co.za'}),x('p',{children:'Find local food. Order ahead. Pick up. Pickup · Pay at the shop (where available).'})]}),design.qr&&qr?x('img',{className:'le-menu-qr',src:qr,alt:'Small online-menu QR code',width:72,height:72}):null]})
+ y('footer',{className:'le-bistro-footer',children:[y('div',{children:[y('strong',{className:'le-menu-partner',children:[x('img',{src:'/icon.svg',alt:'',width:18,height:18}),'In partnership with LocalEats']}),x('p',{children:design.qr?'Scan to see the menu':'See the menu online'}),x('a',{className:'le-menu-website',href:url,target:'_blank',rel:'noreferrer',children:'www.localeatssa.co.za'}),x('p',{children:'Pickup · Pay at the shop (where available).'})]}),design.qr&&qr?x('img',{className:'le-menu-qr',src:qr,alt:'Small online-menu QR code',width:72,height:72}):null]})
  ]});
 }
 function Paper({shop,design,rows,qr,photo,url}) {
  const [failed,setFailed]=R.useState('');
  const groups=groupRows(rows), template=design.template, accent=safeAccent(design.accent),showPhoto=template!=='clean'&&design.hero&&photo&&failed!==photo.imageUrl,feature=rows.length===1&&showPhoto;
  const details=printShopDetails(shop,design.includeDetails);
- return y('article',{className:'le-menu-paper le-menu-'+template+' le-menu-'+design.format+(feature?' le-menu-feature':''),style:{'--menu-accent':accent,'--menu-on-accent':accentText(accent)},'aria-label':'Printable menu preview',children:[
+ return y('article',{className:'le-menu-paper le-menu-'+template+' le-menu-'+design.format+(rows.length<=6?' le-menu-short':'')+(feature?' le-menu-feature':''),style:{'--menu-accent':accent,'--menu-on-accent':accentText(accent)},'aria-label':'Printable menu preview',children:[
   y('header',{className:'le-menu-paper-head'+(showPhoto?' has-photo':''),children:[
     y('div',{className:'le-menu-head-copy',children:[x('div',{className:'le-menu-kicker',children:shop.name}),x('h2',{children:design.title.trim()||'MENU'}),design.tagline.trim()?x('p',{children:design.tagline}):null,details.length?y('div',{className:'le-menu-shop-details',children:details.map((detail,i)=>x('div',{children:detail},i))}):null,showPhoto?x('div',{className:'le-menu-featured-label',children:'Featured: '+photo.name}):null]}),
-    showPhoto?y('div',{className:'le-menu-plate',children:[x('img',{className:'le-menu-hero',src:photo.imageUrl,alt:photo.name,width:340,height:340,onError:()=>setFailed(photo.imageUrl)}),y('div',{className:'le-menu-price-stamp',children:[x('span',{children:'FEATURED PRICE'}),x('strong',{children:'R'+(photo.price%1===0?photo.price:photo.price.toFixed(2))})]})]}):null
+    showPhoto?y('div',{className:'le-menu-plate',children:[x('img',{className:'le-menu-hero',src:photo.imageUrl,alt:photo.name,width:340,height:340,onError:()=>setFailed(photo.imageUrl)}),template!=='signature'?y('div',{className:'le-menu-price-stamp',children:[x('span',{children:'FEATURED PRICE'}),x('strong',{children:'R'+(photo.price%1===0?photo.price:photo.price.toFixed(2))})]}):null]}):null
   ]}),
   y('div',{className:'le-menu-list',children:groups.length?groups.map(g=>y('section',{className:'le-menu-category',children:[
    x('h3',{children:g.name}),...g.items.map(item=>y('div',{className:'le-menu-item',children:[y('div',{className:'le-menu-name',children:[y('div',{className:'le-menu-item-copy',children:[x('strong',{children:item.name}),design.descriptions&&item.description?x('span',{children:item.description}):null]})]}),x('b',{className:'le-menu-price',children:money(item.price)})]},item.id))
   ]},g.name)):x('p',{children:'Add an available item in Menu to make a printout.'})}),
-  y('footer',{className:'le-menu-paper-footer',children:[y('div',{children:[y('div',{className:'le-menu-partner',children:[x('img',{src:'/icon.svg',alt:'',width:18,height:18}),'In partnership with LocalEats']}),x('strong',{className:'le-menu-scan-cta',children:design.qr?'Scan or visit the link for this shop’s menu.':'Find this shop’s menu on LocalEats.'}),x('a',{className:'le-menu-website',href:url,target:'_blank',rel:'noreferrer',children:'www.localeatssa.co.za'}),x('p',{children:'Find local food. Order ahead. Pick up. Pickup · Pay at the shop (where available).'})]}),design.qr?(qr?x('img',{className:'le-menu-qr',src:qr,alt:'Small online-menu QR code',width:72,height:72}):x('span',{className:'le-menu-qr-loading',role:'status',children:'QR loading'})):null]})
+  y('footer',{className:'le-menu-paper-footer',children:[y('div',{children:[y('div',{className:'le-menu-partner',children:[x('img',{src:'/icon.svg',alt:'',width:18,height:18}),'In partnership with LocalEats']}),x('strong',{className:'le-menu-scan-cta',children:design.qr?'Scan to see the menu':'See the menu online'}),x('a',{className:'le-menu-website',href:url,target:'_blank',rel:'noreferrer',children:'www.localeatssa.co.za'}),x('p',{children:'Pickup · Pay at the shop (where available).'})]}),design.qr?(qr?x('img',{className:'le-menu-qr',src:qr,alt:'Small online-menu QR code',width:72,height:72}):x('span',{className:'le-menu-qr-loading',role:'status',children:'QR loading'})):null]})
  ]});
 }
 function Thumb({template,selected,onSelect,photo}){
@@ -69,7 +69,7 @@ export async function makeStyledPdf({shop,rows,design,qr,photo,url}){
  const paper=t==='fresh'?'#F5F9E5':t==='street'?'#FFF0D7':'#FFF9EB';
  const artData=art?await rasterArt('/marketing-studio/menu-art/'+art+'.svg'):null;
  const image=art&&design.hero&&photo?await circularPhoto(photo.imageUrl):null,logo=await photoJPEG('/icon.svg');
- const feature=!!image&&rows.length===1,photoSize=image?(feature?(a5?52:78):(a5?33:46)):0,footerY=d-(a5?52:56);
+ const feature=!!image&&rows.length===1,photoSize=image?(feature?(a5?52:78):(a5?33:t==='signature'?55:46)):0,footerY=d-(a5?52:56);
  const innerMargin=art?margin+6:margin,innerRight=art?right-6:right,innerWidth=innerRight-innerMargin;
  const setFont=(sz,bold=false,color=textColor)=>{doc.setFont(bold&&sz>=18?'LEOutfit':'LEInter',bold?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(color)};
  const title=design.title.trim()||'MENU',shopName=cleanName(shop.name)||'Restaurant';
@@ -86,7 +86,7 @@ export async function makeStyledPdf({shop,rows,design,qr,photo,url}){
  if(!pages.length)throw Error('No printable items.');
  if(!a5&&pages.length===1&&rows.length<=6){
   const used=pages[0].reduce((sum,row)=>sum+(row.type==='heading'?11:row.height),0);
-  const pad=Math.min(8,Math.max(0,(footerY-firstHead-18-used)/Math.max(1,rows.length)));
+  const pad=shortMenuRowPadding(rows.length,footerY-firstHead-9,used,a5);
   for(const row of pages[0])if(row.type==='item')row.height+=pad;
  }
  function paintHeader(index){
@@ -97,7 +97,7 @@ export async function makeStyledPdf({shop,rows,design,qr,photo,url}){
   else{setFont(shopFont,true,muted);doc.text(sp,margin,y+shopStep);y+=sp.length*shopStep+10}
   const tp=titleLines(width,sz),step=sz*.37;let ink=art?(dark?'#FFF7D9':t==='fresh'?'#173D2C':'#421A0F'):textColor;
   if(art&&dark){doc.setFillColor(t==='street'?'#221715':'#194832');doc.roundedRect(margin-1,y-2,width+1,tp.length*step+6,2,2,'F')}
-  setFont(sz,true,art&&dark?'#2D1711':t==='fresh'?'#EFF9B0':'#AA4B1F');if(art)doc.text(tp,margin+1,y+sz*.29+1.3);
+  setFont(sz,true,art&&dark?'#2D1711':t==='fresh'?'#EFF9B0':'#AA4B1F');if(art&&t!=='signature')doc.text(tp,margin+1,y+sz*.29+1.3);
   setFont(sz,true,ink);doc.text(tp,margin,y+sz*.29);y+=tp.length*step+4;
   if(first&&firstTag.length){setFont(detailFont,true,art&&dark?'#fff7d9':'#492615');doc.text(firstTag,margin,y+3);y+=firstTag.length*5}
   if(first&&image){
@@ -105,15 +105,15 @@ export async function makeStyledPdf({shop,rows,design,qr,photo,url}){
    doc.setFillColor(t==='fresh'?'#23583B':t==='street'?'#24120A':'#8C300F');doc.circle(cx+1.6,cy+2,photoSize/2+3,'F');
    doc.setFillColor(t==='fresh'?'#D8EE94':'#F8C97C');doc.circle(cx,cy,photoSize/2+3,'F');
    doc.setFillColor('#FFF2CC');doc.circle(cx,cy,photoSize/2+1.1,'F');doc.addImage(image,'PNG',cx-photoSize/2,cy-photoSize/2,photoSize,photoSize,undefined,'FAST');
-   const stampW=a5?29:37,stampH=a5?17:21,sx=Math.min(right-stampW+2,cx+photoSize/2-stampW*.55),sy=cy+photoSize/2-stampH*.7;
-   doc.setFillColor('#5F341A');doc.roundedRect(sx+1,sy+1.5,stampW,stampH,3,3,'F');doc.setFillColor('#FFF2D1');doc.roundedRect(sx,sy,stampW,stampH,3,3,'F');setFont(7,true,'#64381A');doc.text('FEATURED PRICE',sx+stampW/2,sy+5,{align:'center'});setFont(a5?17:21,true,'#431D10');doc.text('R'+(photo.price%1===0?photo.price:photo.price.toFixed(2)),sx+stampW/2,sy+stampH-3.5,{align:'center'});
+   if(t!=='signature'){const stampW=a5?29:37,stampH=a5?17:21,sx=Math.min(right-stampW+2,cx+photoSize/2-stampW*.55),sy=cy+photoSize/2-stampH*.7;
+   doc.setFillColor('#5F341A');doc.roundedRect(sx+1,sy+1.5,stampW,stampH,3,3,'F');doc.setFillColor('#FFF2D1');doc.roundedRect(sx,sy,stampW,stampH,3,3,'F');setFont(7,true,'#64381A');doc.text('FEATURED PRICE',sx+stampW/2,sy+5,{align:'center'});setFont(a5?17:21,true,'#431D10');doc.text('R'+(photo.price%1===0?photo.price:photo.price.toFixed(2)),sx+stampW/2,sy+stampH-3.5,{align:'center'});}
   }
   return end+6;
  }
  function footer(){
   if(art){doc.setFillColor('#342017');doc.roundedRect(margin+1,footerY+3,usable,a5?42:46,4,4,'F');doc.setFillColor('#FFF9EB');doc.roundedRect(margin,footerY+1,usable,a5?42:46,4,4,'F')}
   else{doc.setDrawColor('#ddd7ce');doc.line(margin,footerY+2,right,footerY+2)}
-  const fx=margin+(art?4:0),fy=footerY+9;setFont(9,true);if(logo)doc.addImage(logo,'JPEG',fx,fy-4,5,5,undefined,'FAST');doc.text('In partnership with LocalEats',fx+(logo?6.5:0),fy);const fw=design.qr?usable-39:usable-8;setFont(a5?10:12,true,'#39241A');const cta=doc.splitTextToSize(design.qr?'Scan or visit the link for this shop’s menu.':'Find this shop’s menu on LocalEats.',fw);doc.text(cta,fx,fy+7);setFont(a5?8.5:10,false,muted);const linkY=fy+7+cta.length*4;setFont(a5?9:10,true,'#39241A');doc.text('www.localeatssa.co.za',fx,linkY);doc.link(fx,linkY-3,Math.min(fw,60),5,{url});setFont(a5?8.5:10,false,muted);const role=doc.splitTextToSize('Find local food. Order ahead. Pick up. Pickup · Pay at the shop (where available).',fw);doc.text(role,fx,linkY+5);if(design.qr){doc.addImage(qr,'PNG',right-31,footerY+8,28,28,undefined,'FAST');doc.link(right-31,footerY+8,28,28,{url})}
+  const fx=margin+(art?4:0),fy=footerY+9;setFont(9,true);if(logo)doc.addImage(logo,'JPEG',fx,fy-4,5,5,undefined,'FAST');doc.text('In partnership with LocalEats',fx+(logo?6.5:0),fy);const fw=design.qr?usable-39:usable-8;setFont(a5?10:12,true,'#39241A');const cta=doc.splitTextToSize(design.qr?'Scan to see the menu':'See the menu online',fw);doc.text(cta,fx,fy+7);setFont(a5?8.5:10,false,muted);const linkY=fy+7+cta.length*4;setFont(a5?9:10,true,'#39241A');doc.text('www.localeatssa.co.za',fx,linkY);doc.link(fx,linkY-3,Math.min(fw,60),5,{url});setFont(a5?9.5:11,false,muted);const role=doc.splitTextToSize('Pickup · Pay at the shop (where available).',fw);doc.text(role,fx,linkY+5);if(design.qr){doc.addImage(qr,'PNG',right-31,footerY+8,28,28,undefined,'FAST');doc.link(right-31,footerY+8,28,28,{url})}
  }
  pages.forEach((page,index)=>{
   if(index)doc.addPage();let yy=paintHeader(index);
