@@ -6,15 +6,9 @@ import './index.css';
 import { cleanLocalStorageCache } from './utils/storageCleanup';
 import { initTimeSync } from './utils/timeSync';
 import { initGlobalErrorLogging } from './utils/errorHandler';
-import { initSentry } from './utils/sentry';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
-// Initialize Sentry SDK
-try {
-  initSentry();
-} catch {
-  // Fail-safe
-}
+// Browser telemetry/replay is disabled for the pickup pilot.
 
 // Run storage cleanup audit, time sync, and global error logging on boot
 try {
@@ -29,7 +23,8 @@ try {
 // Prevents persistent white-screens while preventing infinite reload loops or DOM node removal errors.
 try {
   const handleGlobalCrash = (source: string, error: unknown) => {
-    console.error(`[Crash Monitor] App error logged via ${source}:`, error);
+    void source; void error;
+    console.error("[Crash Monitor] App notice");
 
     // Never destroy offline assets or user data on a single script error.
     // The existing React ErrorBoundary owns visible recovery; do not force
@@ -108,7 +103,8 @@ try {
 
 
 } catch (err) {
-  console.error("Critical self-healing initializer failure:", err);
+  void err;
+  console.error("Critical self-healing initializer failure");
 }
 
 

@@ -694,7 +694,7 @@ function App() {
     console.log("[Auth Init] Registering Firebase onAuthStateChanged listener...");
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
       if((fbUser?.uid ?? null)!==(firebaseAuth.currentUser?.uid ?? null))return;
-      console.log(`[Auth Listener] Firebase Auth event triggered, user: ${fbUser?.uid || 'none'}`);
+      console.log("[Auth Listener] Firebase Auth event triggered");
       if (fbUser) {
         try {
           const sessionUser = await formatFirebaseUserSession(fbUser);
@@ -1642,7 +1642,7 @@ function App() {
   }
 
   if (isSessionChecking && !user) {
-    console.log("[Render] loading-screen (session checking)", { isSessionChecking, isAuthReady, loading, userId: user?.id });
+    console.log("[Render] loading-screen (session checking)");
     return (
       <FirebaseInitializingOverlay 
         message="Checking your sign-in..."
@@ -1652,7 +1652,7 @@ function App() {
   }
 
   if (isVerifying) {
-    console.log("[Render] verification-pending", { isSessionChecking, isAuthReady, loading, userId: user?.id });
+    console.log("[Render] verification-pending");
     return (
       <VerificationPending
         email={signupEmail}
@@ -1721,7 +1721,7 @@ function App() {
   }
 
   if (isEditingProfile && user && firebaseAuth.currentUser?.uid===user.id && verifiedMerchantUid.current===user.id) {
-    console.log("[Render] editing-profile", { isSessionChecking, isAuthReady, loading, userId: user?.id });
+    console.log("[Render] editing-profile");
     return (
       <>
         <EditProfile
@@ -1741,7 +1741,7 @@ function App() {
   }
 
   if (!user) {
-    console.log("[Render] sign-in/sign-up", { authView, isSessionChecking, isAuthReady, loading, userId: user?.id });
+    console.log("[Render] sign-in/sign-up");
     return authView === "signin" ? (
       <SignIn
         onSignUpClick={() => setAuthView("signup")}
@@ -1764,7 +1764,7 @@ function App() {
     );
   }
 
-  console.log("[Render] authenticated-dashboard", { isSessionChecking, isAuthReady, loading, userId: user?.id, shopId: currentShop?.id });
+  console.log("[Render] authenticated-dashboard");
 
   const pendingOrdersCount = orders.filter(
     (o) => o.status === "pending",

@@ -580,7 +580,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
         let connErr: { message?: string } | null = null;
 
         try {
-          console.log(`[App.tsx useEffect] Querying rider_connections for shop_id:`, shopId, `(type: ${typeof shopId})`, `| numericShopId:`, numericShopId);
+          console.log("[Rider Connections] Querying");
           const res = await supabase
             .from("rider_connections")
             .select("*")
@@ -589,7 +589,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
           connErr = res.error as { message?: string } | null;
 
           if ((connErr || !conns || conns.length === 0) && numericShopId !== shopId) {
-            console.log(`[App.tsx useEffect] Retrying query with numericShopId:`, numericShopId);
+            console.log("[Rider Connections] Retrying");
             const retryRes = await supabase
               .from("rider_connections")
               .select("*")
@@ -600,7 +600,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
             }
           }
 
-          console.log(`[App.tsx useEffect] rider_connections query outcome:`, { shop_id: shopId, numericShopId, count: conns?.length || 0, conns, connErr });
+          console.log("[Rider Connections] Query finished");
         } catch (e) {
           connErr = e;
         }
