@@ -1,5 +1,5 @@
-import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, {useLayoutEffect,useRef} from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Inbox, AlertTriangle, ArrowRight } from "lucide-react";
 import type { MerchantNoticeTopic } from "../hooks/usePageNotificationAttention";
 import { Order, MenuItem } from "../types";
@@ -30,6 +30,21 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
   orderState,menuState,onRetry,
   onPreviewTestNotice,
 }) => {
+  const dialogRef=useRef<HTMLDialogElement>(null);
+  const closeRef=useRef<HTMLButtonElement>(null);
+  const reduceMotion=useReducedMotion();
+  useLayoutEffect(()=>{
+    if(!isOpen)return;
+    const dialog=dialogRef.current;
+    if(!dialog)return;
+    const opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    dialog.showModal();
+    closeRef.current?.focus();
+    return ()=>{
+      if(dialog.open)dialog.close();
+      if(opener?.isConnected)opener?.focus();
+    };
+  },[isOpen]);
   const pendingOrdersCount = Array.isArray(orders)
     ? orders.filter((o) => o && (o.status === "pending" || o.status === "accepted")).length
     : 0;
@@ -63,23 +78,16 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
   }
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          key="notification-center-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[120] flex justify-end bg-black/20 backdrop-blur-sm"
-          onClick={onClose}
-        >
+    isOpen ? (
+        <dialog ref={dialogRef} aria-label="Notification Center"
+          className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none bg-transparent p-0 text-on-surface backdrop:bg-black/20 backdrop:backdrop-blur-sm"
+          onCancel={e=>{e.preventDefault();onClose();}}
+          onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
           <motion.div
-            initial={{ x: "100%" }}
+            initial={{ x: reduceMotion ? 0 : "100%" }}
             animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="w-full max-w-sm h-full bg-surface-container-lowest border-l border-outline-variant/20 shadow-[-8px_0_32px_-12px_rgba(0,0,0,0.1)] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
+            transition={reduceMotion ? {duration:0} : { type: "spring", damping: 25, stiffness: 200 }}
+            className="ml-auto w-full max-w-sm h-full bg-surface-container-lowest border-l border-outline-variant/20 shadow-[-8px_0_32px_-12px_rgba(0,0,0,0.1)] flex flex-col"
           >
             <div className="p-5 flex justify-between items-center border-b border-outline-variant/10">
               <div className="flex items-center gap-2">
@@ -89,8 +97,8 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
                 <h3 className="font-bold text-on-surface">Notification Center</h3>
               </div>
               <button
-                onClick={onClose}
-                className="p-2 hover:bg-surface-container-low rounded-full transition-colors text-on-surface-variant hover:text-on-surface"
+                ref={closeRef} type="button" aria-label="Close notifications" onClick={onClose}
+                className="h-11 w-11 flex items-center justify-center hover:bg-surface-container-low rounded-full transition-colors text-on-surface-variant hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <ArrowRight size={20} />
               </button>
@@ -180,8 +188,7 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
               )}
             </div>
           </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+        </dialog>
+      ) : null
   );
 };

@@ -20,6 +20,7 @@ export const SignUp: React.FC<SignUpProps> = ({ onSignInClick, onSuccess }) => {
   const [showPassword, setShowPassword] = useState(false);
   const {action,loading,isBusy,tryBegin,finish}=useMerchantAuthFlight();
   const [fieldErrors,setFieldErrors]=useState<MerchantSignupErrors>({});
+  const [existingAccount,setExistingAccount]=useState(false);
   const refs={name:useRef<HTMLInputElement>(null),phone:useRef<HTMLInputElement>(null),email:useRef<HTMLInputElement>(null),password:useRef<HTMLInputElement>(null)};
   const clearField=(field:keyof MerchantSignupErrors)=>setFieldErrors(previous=>({...previous,[field]:undefined}));
   const pendingProviderFocus=useRef<"email"|"password"|null>(null);
@@ -35,6 +36,7 @@ export const SignUp: React.FC<SignUpProps> = ({ onSignInClick, onSuccess }) => {
     if(e)e.preventDefault();
     if(isBusy())return;
     setError(null);
+    setExistingAccount(false);
     const errors=validateMerchantSignup({name,phone,email,password});
     setFieldErrors(errors);
     const first=(["name","phone","email","password"] as const).find(field=>errors[field]);
@@ -54,7 +56,8 @@ export const SignUp: React.FC<SignUpProps> = ({ onSignInClick, onSuccess }) => {
       const code = errorObj?.code || "";
 
       if (code === "auth/email-already-in-use") {
-        setFieldErrors({email:"This email is already registered. Please sign in instead."});pendingProviderFocus.current="email";
+        setExistingAccount(true);
+        setFieldErrors({email:"This email is already registered."});pendingProviderFocus.current="email";
       } else if (code === "auth/weak-password") {
         setFieldErrors({password:"Your password does not meet the account requirements. Try a longer password."});pendingProviderFocus.current="password";
       } else if (isNetworkOrTimeout(err) || code === "auth/network-request-failed") {
@@ -70,6 +73,7 @@ export const SignUp: React.FC<SignUpProps> = ({ onSignInClick, onSuccess }) => {
   const handleGoogleSignIn = async () => {
     if(!tryBegin("google"))return;
     setError(null);
+    setExistingAccount(false);
     setFieldErrors({});
     try {
       const user = await firebaseSignInWithGoogle();
@@ -102,7 +106,7 @@ export const SignUp: React.FC<SignUpProps> = ({ onSignInClick, onSuccess }) => {
         className="min-h-screen pt-16 flex items-center justify-center bg-cover bg-center"
         style={{
           backgroundImage:
-            "linear-gradient(to bottom, rgba(250, 249, 248, 0.8), rgba(250, 249, 248, 0.95)), url(https://picsum.photos/seed/map/1200/800)",
+            "linear-gradient(to bottom, rgba(250, 249, 248, 0.8), rgba(250, 249, 248, 0.95))",
         }}
       >
         <div className="w-full max-w-lg px-6 py-12">
@@ -123,16 +127,7 @@ export const SignUp: React.FC<SignUpProps> = ({ onSignInClick, onSuccess }) => {
                     <AlertCircle size={18} className="shrink-0 mt-0.5" />
                     <span>{error}</span>
                   </div>
-                  {error.includes("already exists") && (
-                    <button
-                      type="button"
-                      onClick={onSignInClick}
-                      disabled={loading}
-                      className="text-xs font-bold underline text-left hover:opacity-80 mt-1"
-                    >
-                      Click here to Sign In now →
-                    </button>
-                  )}
+
                 </div>
               )}
 
@@ -190,10 +185,11 @@ export const SignUp: React.FC<SignUpProps> = ({ onSignInClick, onSuccess }) => {
                   placeholder="name@example.com"
                   type="email"
                   value={email}
-                  onChange={(e) => {setEmail(e.target.value);clearField("email");}}
+                  onChange={(e) => {setEmail(e.target.value);setExistingAccount(false);clearField("email");}}
                   required
                 />
                 {fieldErrors.email&&<p id="signup-email-error" role="alert" className="ml-1 text-sm text-error font-medium">{fieldErrors.email}</p>}
+                {existingAccount && <button type="button" disabled={loading} onClick={onSignInClick} className="min-h-11 px-2 text-sm font-bold text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Sign in to your account</button>}
               </div>
 
               <div className="space-y-2">
@@ -218,7 +214,8 @@ export const SignUp: React.FC<SignUpProps> = ({ onSignInClick, onSuccess }) => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 p-2 text-on-surface-variant hover:text-primary transition-colors focus:outline-none"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center h-11 w-11 rounded-lg text-on-surface-variant hover:text-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    aria-label="Show password" aria-pressed={showPassword}
                     title={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}

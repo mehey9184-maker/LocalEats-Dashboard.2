@@ -109,7 +109,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
         className="fixed inset-0 z-0 opacity-40 bg-cover bg-center"
         style={{
           backgroundImage:
-            "linear-gradient(to bottom, rgba(250, 249, 248, 0.85), rgba(250, 249, 248, 0.95)), url(https://picsum.photos/seed/map/1200/800)",
+            "linear-gradient(to bottom, rgba(250, 249, 248, 0.85), rgba(250, 249, 248, 0.95))",
         }}
       ></div>
 
@@ -169,7 +169,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
             <div className="space-y-2">
               <div className="relative group">
                 <input
-                  className="peer w-full h-14 px-4 pt-4 bg-surface-container-low border-0 rounded-xl font-medium focus:ring-2 focus:ring-primary/40 transition-all outline-none"
+                  className="peer w-full h-14 pl-4 pr-14 pt-4 bg-surface-container-low border-0 rounded-xl font-medium focus:ring-2 focus:ring-primary/40 transition-all outline-none"
                   id="password" autoComplete="current-password" disabled={loading}
                   placeholder=" "
                   type={showPassword ? "text" : "password"}
@@ -188,8 +188,8 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
                   Password
                 </label>
                 <button
-                  className="absolute right-4 top-4 text-on-surface-variant hover:text-primary transition-colors"
-                  type="button"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center h-11 w-11 rounded-lg text-on-surface-variant hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors"
+                  type="button" aria-label="Show password" aria-pressed={showPassword} title={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
