@@ -22,6 +22,7 @@ import { Shop } from "../types";
 import { shopCategoryOptions as categoryOptions } from "../utils/shopCategories";
 import { LeafletMap } from "./LeafletMap";
 import {inspectShopGps,shopPoint,type ShopPoint} from "../utils/shopLocationQuality";
+import {createShopSetupAttempt} from "../utils/shopSetupAttempt";
 
 interface CreateShopOnboardingProps {
   onCreated: (shop: Shop) => void | Promise<void>;
@@ -143,6 +144,8 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
   const [candidatePin,setCandidatePin]=useState<ShopPoint|null>(null);
   const [viewportPoint,setViewportPoint]=useState<ShopPoint|null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const setupAttempt = useRef(createShopSetupAttempt()).current;
+  const setupSession = useRef(MerchantApi.captureShopSetupSession()).current;
   const [isLocating, setIsLocating] = useState(false);
   const [isResolvingAddress, setIsResolvingAddress] = useState(false);
   const [locationNotice, setLocationNotice] = useState("");
@@ -376,12 +379,12 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
         return "A shop is already linked to this account, but it could not be refreshed. Please try again.";
       }
     }
-    return "We couldn't create your shop right now. Your details are still here, so you can try again.";
+    return "We couldn't create your shop right now. Your details are still here. Submit again to check whether your shop already exists before trying again.";
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isCreating) return;
+    if (isCreating || setupAttempt.busy) return;
     if (step === 1) {
       continueFromBusiness();
       return;
@@ -419,8 +422,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
     setErrorMessage("");
     setIsCreating(true);
     try {
-      const logoUrl = await uploadImageToCloudinary(logoFile);
-      const payload: MerchantShopCreateInput = {
+      const payload = {
         name: form.name.trim(),
         category,
         description: form.description.trim(),
@@ -430,25 +432,17 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
         longitude,
         opening_time: form.opening_time,
         closing_time: form.closing_time,
-        logo_url: logoUrl,
         story: form.story.trim(),
       };
 
-      const createdShop = await MerchantApi.createShop(payload);
-      await onCreated(createdShop as Shop);
+      const createdShop = await setupAttempt.run(logoFile, {
+        current: setupSession,
+        verify: () => MerchantApi.getMerchantShop(),
+        upload: () => uploadImageToCloudinary(logoFile),
+        create: (logoUrl) => MerchantApi.createShop({...payload, logo_url: logoUrl} satisfies MerchantShopCreateInput),
+      });
+      if (createdShop && setupSession()) await onCreated(createdShop as Shop);
     } catch (error) {
-      if (error instanceof MerchantApiError && error.status === 409) {
-        try {
-          const existingShop = await MerchantApi.getMerchantShop();
-          if (existingShop) {
-            await onCreated(existingShop as Shop);
-            return;
-          }
-        } catch (recoveryError) {
-          setErrorMessage(getCreateErrorMessage(recoveryError));
-          return;
-        }
-      }
       setErrorMessage(getCreateErrorMessage(error));
     } finally {
       setIsCreating(false);
@@ -501,6 +495,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
         </div>
 
         <form onSubmit={handleSubmit}>
+          <fieldset disabled={isCreating} className="min-w-0">
           {step === 1 && (
             <section className={sectionClass}>
               <div className="mb-6">
@@ -641,7 +636,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
                   <p className="mt-1 text-xs font-medium leading-5 text-on-surface-variant">Upload your logo, storefront, or a clear photo of your food.</p>
                   <label className="mt-3 flex min-h-44 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-outline-variant/30 bg-surface-container text-center hover:border-primary/60">
                     {logoPreview ? <img src={logoPreview} alt="Shop photo or logo preview" className="h-52 w-full object-cover" /> : <><ImagePlus size={30} className="mb-2 text-primary" /><span className="px-3 text-sm font-black">Add a shop photo or logo</span></>}
-                    <input type="file" accept="image/*" className="sr-only" onChange={(event) => { setLogoFile(event.target.files?.[0] || null); clearFieldError("image"); }} />
+                    <input type="file" accept="image/*" className="sr-only" onChange={(event) => { setupAttempt.clearPhoto(); setLogoFile(event.target.files?.[0] || null); clearFieldError("image"); }} />
                   </label>
                   {fieldErrors.image && <span className="mt-2 block text-xs font-bold text-error">{fieldErrors.image}</span>}
                 </div>
@@ -665,6 +660,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
               </div>
             </section>
           )}
+          </fieldset>
         </form>
       </div>
     </div>

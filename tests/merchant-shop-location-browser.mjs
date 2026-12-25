@@ -89,6 +89,29 @@ try {
    await page.getByText('Finding a nearby address...').waitFor({state:'hidden'});
    await page.getByRole('button',{name:'Continue',exact:true}).click();await page.getByRole('heading',{name:'Finish your shop profile'}).waitFor();
    await page.getByText('Replacement typed by merchant',{exact:true}).waitFor();
+   if(width===390){
+    // M05: a genuinely stalled synthetic lookup releases controls at the deadline.
+    await begin();await page.evaluate(()=>window.__gpsMode('good'));await gps.click();await confirm.click();
+    await page.getByText('Finding a nearby address...').waitFor();
+    await page.getByText(/Pin confirmed. Add the shop address/).waitFor({timeout:9000});
+    await address.fill('Manual after timeout');
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('heading',{name:'Finish your shop profile'}).waitFor();
+    await page.getByText('Manual after timeout',{exact:true}).waitFor();
+    releaseLookup?.();
+    // M04: duplicate synchronous submit events; lost response then explicit retry.
+    await page.evaluate(()=>{window.__shopSetup={reads:0,uploads:0,creates:0,mapped:null,completed:null};});
+    await page.locator('input[type=file]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jW8kAAAAASUVORK5CYII=','base64')});
+    await page.evaluate(()=>{const form=document.querySelector('form');form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));});
+    await page.getByRole('alert').waitFor();
+    let state=await page.evaluate(()=>window.__shopSetup);
+    assert.deepEqual([state.reads,state.uploads,state.creates,state.completed],[1,1,1,null]);
+    await page.getByRole('button',{name:'Submit shop for approval'}).click();
+    await page.waitForFunction(()=>window.__shopSetup.completed==='fictional-shop');
+    state=await page.evaluate(()=>window.__shopSetup);
+    assert.deepEqual([state.reads,state.uploads,state.creates],[2,1,1]);
+    console.log('PASS M04 lost reply and duplicate submit reconciled; M05 stalled lookup manual address after deadline');
+   }
    assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
    console.log('PASS',width,'poor/denied/stale GPS, manual candidate confirmation, late GPS ignored, precise GPS review, merchant address retained, lookup cancellation, no writes');
   }catch(error){console.log('BODY',(await page.locator('body').innerText()).slice(0,1800),'ERRORS',errors);throw error;}

@@ -1,5 +1,5 @@
 import {optionalStorageGet,optionalStorageSet} from "../utils/optionalStorage";
-import {pickupHomeOrders,pickupReadyCount,pickupReportCsv,pickupDayKey} from "../services/merchantHomePickup";
+import {pickupHomeOrders,pickupReadyCount,pickupReportCsv,pickupDayKey,pickupWeekInbox,confirmedShopRefresh,confirmedAvailabilityMessage} from "../services/merchantHomePickup";
 import {pickupOrderingEnabled,merchantOrderReference} from "../services/merchantPickupPolicy";
 import { MerchantPhoto } from "../components/MerchantPhoto";
 
@@ -66,7 +66,7 @@ export interface DashboardOverviewProps {
   loading: boolean;
   shops: Shop[];
   user: User | null;
-  onRefresh: () => void | Promise<void>;
+  onRefresh: () => void | Promise<void|Shop|null>;
   onNavigate: (tab: string) => void;
   onEditProfile: () => void;
   onInstallApp?: () => void;
@@ -306,7 +306,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
   loading: boolean;
   shops: Shop[];
   user: User | null;
-  onRefresh: () => void | Promise<void>;
+  onRefresh: () => void | Promise<void|Shop|null>;
   onNavigate: (tab: string) => void;
   onEditProfile: () => void;
   onInstallApp?: () => void;
@@ -342,14 +342,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
     toast.loading("Refreshing authoritative shop verification...", { id: "sync-verify" });
 
     try {
-      await Promise.resolve(onRefresh());
-      if (currentShop) {
-        toast.success(`Authoritative shop verification refreshed for "${currentShop.name}" (#${currentShop.id}).`, {
-          id: "sync-verify",
-        });
-      } else {
-        toast.success("Authoritative shop verification refresh completed.", { id: "sync-verify" });
-      }
+      const verified=await Promise.resolve(onRefresh());
+      if(confirmedShopRefresh(verified,user.id,currentShop?.id)){
+        toast.success("Shop ownership verified.", {id:"sync-verify"});
+      }else toast.error("Shop verification was not confirmed. Refresh and try again.",{id:"sync-verify"});
     } catch (err) {
       console.error("Sync & Verify failed:", err);
       toast.error("Could not refresh authoritative shop verification.", { id: "sync-verify" });
@@ -358,20 +354,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
     }
   };
 
-  // Helper for weekly reset
-  const getStartOfWeek = () => {
-    const now = new Date();
-    const day = now.getDay();
-    const diff = now.getDate() - day + (day === 0 ? -6 : 1);
-    const start = new Date(now.setDate(diff));
-    start.setHours(0, 0, 0, 0);
-    return start;
-  };
-
-  const startOfWeek = getStartOfWeek();
-  const weeklyOrders = orders.filter(
-    (o) => new Date(o.created_at) >= startOfWeek,
-  );
+  const weeklyOrders = pickupWeekInbox(orders);
 
   // Robust total sales calculation (Weekly)
   const weeklySales = weeklyOrders.reduce((acc, curr) => {
@@ -563,11 +546,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
   const exportWeeklyCSV = () => {
     if(orderReadState!=="fresh"){toast.error("Refresh pickup statuses before exporting.");return;}
     if (weeklyOrders.length === 0) {
-      toast.error("No orders this week to export. Check back later!");
+      toast.error("No loaded inbox orders this week to export.");
       return;
     }
 
-    const csvContent=pickupReportCsv(weeklyOrders);
+    const csvContent=pickupReportCsv(weeklyOrders,"Current pickup inbox subset; not a complete weekly report (SAST)");
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
@@ -575,14 +558,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
     link.setAttribute("href", url);
     link.setAttribute(
       "download",
-      `localeats_weekly_report_${pickupDayKey(Date.now())}.csv`,
+      `localeats_weekly_inbox_subset_${pickupDayKey(Date.now())}.csv`,
     );
     link.style.visibility = "hidden";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success("Weekly report exported successfully!");
+    toast.success("Weekly inbox subset exported.");
   };
 
   const todayOrders = useMemo(() => orders.filter(order=>pickupDayKey(order.created_at)===pickupDayKey(Date.now())),[orders]);
@@ -596,7 +579,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
   const todayTrendIsPositive = todayOrdersCount >= yesterdayOrdersCount;
   const todayTrendText = yesterdayOrdersCount === 0
-    ? "First orders today"
+    ? "No yesterday rows loaded"
     : todayOrdersCount >= yesterdayOrdersCount
       ? `+${todayOrdersCount - yesterdayOrdersCount} vs yesterday`
       : `-${yesterdayOrdersCount - todayOrdersCount} vs yesterday`;
@@ -668,6 +651,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         <p>{orderReadState==="failed" ? "Pickup statuses could not be refreshed. Open Orders to review the last confirmed statuses and retry." : "Loading verified pickup statuses…"}</p>
         <button type="button" onClick={()=>onNavigate("orders")} className="min-h-11 mt-2 px-3 font-bold underline">Open Orders</button>
       </div>}
+      {orderReadState==="fresh"&&<p role="status" className="text-xs font-medium text-on-surface-variant">Order counts and values use loaded inbox records only, not complete sales history.</p>}
       <motion.section
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -739,20 +723,18 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 disabled={orderReadState!=="fresh"}
                 onClick={exportWeeklyCSV}
                 className="p-3 bg-surface-container-low text-primary rounded-xl hover:bg-surface-container-high transition-colors shadow-sm flex items-center gap-2 text-xs font-bold"
-                title="Download Weekly Report"
+                title="Download weekly inbox subset" aria-label="Download weekly inbox subset"
               >
                 <Download size={18} />
-                <span className="hidden sm:inline">Weekly Report</span>
+                <span className="hidden sm:inline">Weekly inbox CSV</span>
               </button>
               <button
-                onClick={() => {
-                  onRefresh();
-                  console.log("Dashboard refreshed");
-                }}
+                onClick={()=>void handleSyncAndVerify()}
+                disabled={isSyncing}
                 className="p-3 bg-surface-container-low text-on-surface-variant rounded-xl hover:bg-surface-container-high transition-colors shadow-sm"
                 title="Refresh Dashboard"
               >
-                <RefreshCw size={20} className={loading ? "animate-spin" : ""} />
+                <RefreshCw size={20} className={isSyncing ? "animate-spin" : ""} />
               </button>
             </div>
           </div>
@@ -823,11 +805,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                   shopId: s.id,
                   isOpen: newStatus,
                 });
-                if (!res.success) error = res.error;
+                if (!res.success || !res.freshShop || res.freshShop.is_active!==newStatus) error = res.error || "Availability not confirmed.";
               }
 
               if (!error) {
-                toast.success(`All storefronts are now ${newStatus ? "Online & Live" : "Offline & Closed"}!`, { id: "bulk-status-toggle" });
+                toast.success(confirmedAvailabilityMessage(newStatus,pickupOrderingEnabled()), { id: "bulk-status-toggle" });
                 onRefresh();
               } else {
                 toast.error("Failed to update all storefronts. Please check your connection.", { id: "bulk-status-toggle" });
@@ -847,13 +829,13 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
       {/* "At a Glance" Top Status Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        {/* Today's Orders Card */}
+        {/* Today's inbox orders Card */}
         <motion.div
           whileHover={{ y: -4 }}
           className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
         >
           <div className="flex justify-between items-start">
-            <p className="text-xs font-semibold text-on-surface-variant">Today's Orders</p>
+            <p className="text-xs font-semibold text-on-surface-variant">Today's inbox orders</p>
             <div className="p-2 bg-orange-500/10 rounded-xl text-orange-500">
               <ReceiptText size={18} />
             </div>
@@ -1058,16 +1040,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                   // Optimistic update
                   
 
-                  const { success, error } = await syncShopAvailability({
+                  const { success, error, freshShop } = await syncShopAvailability({
                     shopId: currentShop.id,
                     isOpen: newStatus,
                   });
 
-                  if (success) {
+                  if (success && freshShop) {
+                    toast.success(confirmedAvailabilityMessage(freshShop.is_active===true,pickupOrderingEnabled()));
                     await Promise.resolve(onRefresh());
-                    toast.success(
-                      `Storefront is now ${newStatus ? "Open & Live" : "Closed & Offline"}!`
-                    );
                   } else {
                     // Rollback
                     
@@ -1090,12 +1070,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 ) : currentShop.is_active ? (
                   <>
                     <X size={14} />
-                    <span>Go Offline</span>
+                    <span>Make unavailable</span>
                   </>
                 ) : (
                   <>
                     <Check size={14} />
-                    <span>Go Live Now</span>
+                    <span>Make available</span>
                   </>
                 )}
               </button>
@@ -1123,9 +1103,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             transition={{ delay: 0.1 }}
           >
             <StatCard
-              title="Avg Order Value"
+              title="Weekly inbox average"
               value={`R ${weeklyAvgOrderValue.toFixed(2)}`}
-              change={`R ${avgOrderValue.toFixed(0)} overall`}
+              change={`R ${avgOrderValue.toFixed(0)} loaded inbox`}
               icon={TrendingUp}
               colorClass="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
             />
@@ -1187,7 +1167,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 Pickup Inbox Activity
               </h2>
               <p className="text-sm text-on-surface-variant font-medium">
-                Counts and order values from your current pickup inbox
+                Loaded pickup inbox only · History may be incomplete
               </p>
             </div>
             {orders.length > 0 && (
@@ -1300,7 +1280,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 </div>
                 <h3 className="text-lg font-bold text-on-surface mb-2">Grow Your Business</h3>
                 <p className="text-xs text-on-surface-variant max-w-xs mx-auto opacity-70">
-                  We'll start tracking your sales trends automatically as soon as your first orders arrive.
+                  Order counts and values will appear as pickup records load.
                 </p>
               </div>
             )}

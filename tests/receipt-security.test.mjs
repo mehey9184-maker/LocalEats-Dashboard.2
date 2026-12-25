@@ -53,8 +53,9 @@ test('verified print scope is tied to Firebase shop ownership and revoked before
   }
   assert.match(app,/getFailedPrint\(selectedJob\.id, session\)/);
   assert.match(app,/deleteFailedPrint\(job\.id, session\)/);
-  assert.match(app,/printViaBluetooth\(bytes, session\.isCurrent\)/);
-  assert.match(app,/printViaUSB\(bytes, session\.isCurrent\)/);
+  assert.match(app,/const canContinue=\(\)=>session\.isCurrent\(\)&&findVerifiedPrintRow\(order.id\)===order/);
+  assert.match(app,/printViaBluetooth\(bytes, canContinue\)/);
+  assert.match(app,/printViaUSB\(bytes, canContinue\)/);
   assert.match(app,/key=\{orderReadScope \?\? "unverified"\}/);
   assert.doesNotMatch(app,/getFailedPrints\(\)/);
 });

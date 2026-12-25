@@ -194,15 +194,21 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
   // Search and Filter states
   const [searchTerm, setSearchTerm] = useState("");
+  const searchInput=React.useRef<HTMLInputElement>(null);
+  const customCategoryInput=React.useRef<HTMLInputElement>(null);
   const [filterCategory, setFilterCategory] = useState("All");
   const [menuPage,setMenuPage]=useState(0);
 
   const [editingPriceId, setEditingPriceId] = useState<number | string | null>(null);
   const [quickPrice,setQuickPrice]=useState("");
+  const priceTriggerRefs=React.useRef(new Map<string,HTMLButtonElement>());
+  const priceReturnFocus=React.useRef<string|null>(null);
+  React.useEffect(()=>{if(editingPriceId===null&&priceReturnFocus.current!==null){priceTriggerRefs.current.get(priceReturnFocus.current)?.focus();priceReturnFocus.current=null;}},[editingPriceId]);
   const quickPriceExpected=React.useRef<{id:number|string;price:number;scope:string|null}|null>(null);
   const [quickPriceSaving,setQuickPriceSaving]=useState(false);
   const [availabilityBusyId,setAvailabilityBusyId]=useState<number|string|null>(null);
   const [customCategory,setCustomCategory]=useState(false);
+  React.useEffect(()=>{if(customCategory)customCategoryInput.current?.focus();},[customCategory]);
   const [keepAdding,setKeepAdding]=useState(false);
 
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
@@ -293,11 +299,11 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   ))], [items]);
   const categoryOptions=useMemo(()=>menuCategoryOptions(items.map(item=>item.category),customCategory?"":formData.category),[items,formData.category,customCategory]);
   React.useEffect(() => {
-    if (!categories.includes(filterCategory)) setFilterCategory("All");
-  }, [categories, filterCategory]);
+    if (visibleMenu.state==="ready"&&!categories.includes(filterCategory)) setFilterCategory("All");
+  }, [categories, filterCategory,visibleMenu.state]);
 
   const activeMenuScope=React.useRef(selectedMenuScope);activeMenuScope.current=selectedMenuScope;
-  React.useLayoutEffect(()=>{++photoGeneration.current;setImageFile(null);setImagePreview(null);setRemovePhoto(false);setIsUploadingImage(false);setEditingItem(null);setEditingPriceId(null);quickPriceExpected.current=null;setActiveMenuSection("list");},[selectedMenuScope]);
+  React.useLayoutEffect(()=>{++photoGeneration.current;setImageFile(null);setImagePreview(null);setRemovePhoto(false);setIsUploadingImage(false);setEditingItem(null);setEditingPriceId(null);priceReturnFocus.current=null;quickPriceExpected.current=null;setActiveMenuSection("list");},[selectedMenuScope]);
 
   const handleAdd = () => {
     setFieldErrors({});setCustomCategory(false);setKeepAdding(false);
@@ -392,7 +398,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
         catch(error){if(activeMenuScope.current!==requestScope)return;setEditingItem(saved as unknown as MenuItem);toast.error((textChanged?"Menu details saved. ":"")+(error instanceof Error?error.message:"Photo was not confirmed. Refresh the menu before retrying."));return;}
       }
       if(activeMenuScope.current!==requestScope)return;
-      toast.success(editingItem?"Item updated":"Item added");setImageFile(null);setImagePreview(null);setRemovePhoto(false);
+      toast.success(editingItem?"Item update confirmed. Menu list sync follows.":"Item added. Menu list sync follows.");setImageFile(null);setImagePreview(null);setRemovePhoto(false);
       if(!editingItem&&keepAdding){
         newMenuId.current=crypto.randomUUID();setCustomCategory(false);setFieldErrors({});
         // Confirmed save retains shop/category, clears item-specific values for next entry.
@@ -412,7 +418,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     try{
       await MerchantApi.writeMenuItem(shop.id,item.id,"update",{is_available:!item.is_available},{is_available:item.is_available});
       if(activeMenuScope.current!==requestScope)return;
-      toast.success(item.is_available?"Item hidden":"Item available");
+      toast.success(item.is_available?"Item hidden. Menu list sync follows.":"Item available. Menu list sync follows.");
     }catch(error){if(activeMenuScope.current===requestScope)toast.error(error instanceof Error?error.message:"Availability was not confirmed.");}
     finally{menuWriteInFlight.current=false;setAvailabilityBusyId(null);}
   };
@@ -429,7 +435,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     try{
       await MerchantApi.writeMenuItem(shop.id,item.id,"update",{price:Math.round(val*100)/100},{price:original.price});
       if(activeMenuScope.current!==requestScope)return;
-      toast.success("Price updated");setEditingPriceId(null);
+      toast.success("Price updated. Menu list sync follows.");priceReturnFocus.current=String(itemId);setEditingPriceId(null);
     }catch(error){if(activeMenuScope.current===requestScope)toast.error(error instanceof Error?error.message:"Price was not confirmed.");}
     finally{menuWriteInFlight.current=false;setQuickPriceSaving(false);}
   };
@@ -476,14 +482,14 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               <div role="group" aria-label="Quick price editor" className="flex items-center gap-1 p-1">
                 <input type="number" inputMode="decimal" step="0.01" min="0" max="99999.99" autoFocus aria-label={`New price for ${item.name}`} className="w-[84px] min-h-[44px] rounded-le-inner bg-surface-container-low border border-outline-variant px-2 text-[16px] font-semibold text-on-surface outline-none focus:border-primary" value={quickPrice} disabled={quickPriceSaving}
                   onChange={e=>setQuickPrice(e.target.value)}
-                  onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void handleQuickPriceUpdate(item.id,quickPrice)}else if(e.key==="Escape"&&!quickPriceSaving)setEditingPriceId(null)}}/>
+                  onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void handleQuickPriceUpdate(item.id,quickPrice)}else if(e.key==="Escape"&&!quickPriceSaving){priceReturnFocus.current=String(item.id);setEditingPriceId(null)}}}/>
                 <button type="button" disabled={quickPriceSaving} onClick={()=>void handleQuickPriceUpdate(item.id,quickPrice)} aria-label="Save price" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-le-inner bg-primary text-on-primary"><Check size={20} aria-hidden="true"/></button>
-                <button type="button" disabled={quickPriceSaving} onClick={()=>setEditingPriceId(null)} aria-label="Cancel price edit" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-le-inner bg-surface-container-high text-on-surface"><X size={18} aria-hidden="true"/></button>
+                <button type="button" disabled={quickPriceSaving} onClick={()=>{priceReturnFocus.current=String(item.id);setEditingPriceId(null);}} aria-label="Cancel price edit" className="min-h-[44px] min-w-[44px] grid place-items-center rounded-le-inner bg-surface-container-high text-on-surface"><X size={18} aria-hidden="true"/></button>
               </div>
             ):menuWritesUnavailable(findVerifiedShop(item.shop_id))?(
               <span className="le-compact-static bg-surface/95 shadow-xs mt-2 mr-1">R {Number(item.price||0).toFixed(2)}</span>
             ):(
-              <button type="button" aria-label={`Edit price for ${item.name}, R ${Number(item.price||0).toFixed(2)}`} onClick={()=>{quickPriceExpected.current={id:item.id,price:item.price,scope:selectedMenuScope};setQuickPrice(String(item.price));setEditingPriceId(item.id)}} className="le-compact-target font-bold"><span className="le-compact-visual bg-surface/95 shadow-xs">R {Number(item.price||0).toFixed(2)}</span></button>
+              <button ref={node=>{if(node)priceTriggerRefs.current.set(String(item.id),node);else priceTriggerRefs.current.delete(String(item.id));}} type="button" aria-label={`Edit price for ${item.name}, R ${Number(item.price||0).toFixed(2)}`} onClick={()=>{quickPriceExpected.current={id:item.id,price:item.price,scope:selectedMenuScope};setQuickPrice(String(item.price));setEditingPriceId(item.id)}} className="le-compact-target font-bold"><span className="le-compact-visual bg-surface/95 shadow-xs">R {Number(item.price||0).toFixed(2)}</span></button>
             )}
           </div>
         </div>
@@ -647,13 +653,14 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               <Search size={18} className="absolute left-3.5 top-3.5 text-on-surface-variant/60" />
               <input
                 type="text"
+                ref={searchInput}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 aria-label="Search by name, description or category"
                 placeholder="Search menu"
                 className="w-full min-h-[44px] pl-10 pr-12 py-3 rounded-full bg-surface-container-low border border-outline-variant/20 text-sm font-semibold text-on-surface outline-none focus:ring-2 focus:ring-primary/40"
               />
-              {searchTerm&&<button type="button" aria-label="Clear search" className="absolute right-1 top-0 min-h-[44px] min-w-[44px] grid place-items-center rounded-full text-on-surface-variant" onClick={()=>setSearchTerm("")}><X size={18}/></button>}
+              {searchTerm&&<button type="button" aria-label="Clear search" className="absolute right-1 top-0 min-h-[44px] min-w-[44px] grid place-items-center rounded-full text-on-surface-variant" onClick={()=>{setSearchTerm("");searchInput.current?.focus();}}><X size={18}/></button>}
             </div>
 
             {/* Category Pills */}
@@ -668,7 +675,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                     filterCategory === cat ? "text-[#9a3412] dark:text-orange-200" : "text-on-surface-variant"
                   )}
                 >
-                  <span className={cn("le-compact-visual",filterCategory === cat?"bg-primary/10 dark:bg-primary/20":"bg-surface-container-low")}>{cat}</span>
+                  <span className={cn("le-compact-visual max-w-[12rem] truncate",filterCategory === cat?"bg-primary/10 dark:bg-primary/20":"bg-surface-container-low")}>{cat}</span>
                 </button>
               ))}
             </div>
@@ -677,7 +684,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
           {/* Item Count and Bulk Actions Bar */}
           <div className="flex items-center justify-between px-2">
             <span className="text-xs font-bold text-on-surface-variant">
-              {filteredItems.length?activeMenuPage*MENU_PAGE_SIZE+1:0}–{Math.min(filteredItems.length,(activeMenuPage+1)*MENU_PAGE_SIZE)} of {filteredItems.length} items
+              {visibleMenu.state==="ready"?`${filteredItems.length?activeMenuPage*MENU_PAGE_SIZE+1:0}–${Math.min(filteredItems.length,(activeMenuPage+1)*MENU_PAGE_SIZE)} of ${filteredItems.length} items`:visibleMenu.state==="failed"?"Menu unavailable":"Checking menu…"}
             </span>
 
           </div>
@@ -688,7 +695,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               <RotateCw size={32} className="animate-spin text-primary mx-auto" />
               <p className="text-xs font-bold text-on-surface-variant">Loading menu…</p>
             </div>
-          ) : filteredItems.length === 0 ? (
+          ) : visibleMenu.state==="failed"?(<p className="text-sm text-on-surface-variant px-2">Menu could not be verified. Try refreshing from the dashboard.</p>):filteredItems.length === 0 ? (
             <div className="py-16 text-center space-y-3 bg-surface-container-lowest rounded-3xl border border-outline-variant/15 p-6">
               <UtensilsCrossed size={40} className="text-on-surface-variant/40 mx-auto" />
               <h3 className="font-extrabold text-base text-on-surface">
@@ -831,7 +838,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                   <optgroup label="Common categories">{categoryOptions.suggestions.map(cat=><option key={cat} value={menuCategoryValue(cat)}>{cat}</option>)}</optgroup>
                   <option value={CUSTOM_MENU_CATEGORY}>Other — add category</option>
                 </select>
-                {customCategory&&<div className="mt-3"><label htmlFor="menu-custom-category" className="block text-sm font-semibold text-on-surface mb-1.5">New category</label><input id="menu-custom-category" value={formData.category} onChange={e=>{setFormData(prev=>({...prev,category:e.target.value}));setFieldErrors(prev=>({...prev,category:undefined}));}} placeholder="e.g. Family meals" aria-invalid={!!fieldErrors.category} aria-describedby={fieldErrors.category?"menu-category-error":undefined} className="le-menu-input"/></div>}
+                {customCategory&&<div className="mt-3"><label htmlFor="menu-custom-category" className="block text-sm font-semibold text-on-surface mb-1.5">New category</label><input ref={customCategoryInput} id="menu-custom-category" value={formData.category} onChange={e=>{setFormData(prev=>({...prev,category:e.target.value}));setFieldErrors(prev=>({...prev,category:undefined}));}} placeholder="e.g. Family meals" aria-invalid={!!fieldErrors.category} aria-describedby={fieldErrors.category?"menu-category-error":undefined} className="le-menu-input"/></div>}
                 {fieldErrors.category&&<p id="menu-category-error" role="alert" className="text-xs font-semibold text-error mt-1">{fieldErrors.category}</p>}
               </div>
             </div>

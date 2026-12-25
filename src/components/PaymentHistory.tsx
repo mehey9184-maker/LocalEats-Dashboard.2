@@ -1,6 +1,7 @@
 import React, {useMemo, useState} from "react";
 import {Info, ReceiptText, ShieldAlert, Store} from "lucide-react";
 import {MerchantSubscriptionPlans} from "./MerchantSubscriptionPlans";
+import {merchantHistoryDate} from "../services/merchantOrderPresentation";
 import type {Order, Shop} from "../types";
 
 interface PaymentHistoryProps {
@@ -16,10 +17,7 @@ interface PaymentHistoryProps {
 const orderValue=(value:unknown)=>
   typeof value==="number" && Number.isFinite(value) && value>0
     ? `R ${value.toFixed(2)}` : "Order value unavailable";
-const dateLabel=(value:string)=>{
-  const timestamp=new Date(value);
-  return Number.isNaN(timestamp.getTime())?"Date unavailable":timestamp.toLocaleDateString("en-ZA");
-};
+
 
 export const PaymentHistory:React.FC<PaymentHistoryProps>=({
   shopId,currentShop,orders=[],ordersVerified=false,shopVerified=false
@@ -74,6 +72,7 @@ export const PaymentHistory:React.FC<PaymentHistoryProps>=({
         <ReceiptText size={17} aria-hidden="true" className="text-primary"/>
         <h3 className="font-headline text-sm font-bold text-on-surface">Pickup order payment information</h3>
       </div>
+      <p className="text-xs text-on-surface-variant">Recent order records only. The server supplies up to 250 recent orders plus unfinished orders; older payments may not appear. Dates use South African time.</p>
       {!verified?<div role="status" className="rounded-2xl bg-surface-container-low p-6 text-center space-y-2">
         <ShieldAlert size={23} className="mx-auto text-on-surface-variant" aria-hidden="true"/>
         <p className="font-bold text-sm text-on-surface">Verified order information unavailable</p>
@@ -92,7 +91,7 @@ export const PaymentHistory:React.FC<PaymentHistoryProps>=({
               <div className="min-w-0 space-y-1">
                 <p className="text-xs font-mono font-bold text-primary">#{String(order.id).slice(0,8).toUpperCase()}</p>
                 <p className="font-bold text-sm text-on-surface break-words">{order.customer_name||"Customer"}</p>
-                <p className="text-[11px] text-on-surface-variant">{dateLabel(order.created_at)} · Pickup · Pay at shop</p>
+                <p className="text-[11px] text-on-surface-variant">{merchantHistoryDate(order.created_at)} · Pickup · Pay at shop</p>
               </div>
               <div className="min-w-0 sm:text-right space-y-1">
                 <p className="text-sm font-bold text-on-surface">{orderValue(order.total_price)}</p>
@@ -104,7 +103,7 @@ export const PaymentHistory:React.FC<PaymentHistoryProps>=({
         </div>
         {pickupOrders.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+20)}
           className="min-h-11 w-full rounded-xl border border-outline-variant/20 text-primary text-xs font-bold">
-          Show 20 more · {pickupOrders.length-limit} remaining
+          Show 20 more · {pickupOrders.length-limit} in recent result
         </button>}
       </>}
     </div>:<div aria-label="Subscription and billing plans">

@@ -4,6 +4,7 @@ import { Inbox, AlertTriangle, ArrowRight } from "lucide-react";
 import type { MerchantNoticeTopic } from "../hooks/usePageNotificationAttention";
 import { Order, MenuItem } from "../types";
 import { clsx, type ClassValue } from "clsx";
+import {noticeSummaryState, type MerchantReadState} from "../services/merchantOrderPresentation";
 import { twMerge } from "tailwind-merge";
 
 function cn(...inputs: ClassValue[]) {
@@ -15,6 +16,9 @@ export interface NotificationCenterSidePanelProps {
   onClose: () => void;
   orders: Order[];
   menuItems: MenuItem[];
+  orderState: MerchantReadState;
+  menuState: MerchantReadState;
+  onRetry: () => void;
   onPreviewTestNotice?: (topic: MerchantNoticeTopic) => void;
 }
 
@@ -23,6 +27,7 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
   onClose,
   orders,
   menuItems,
+  orderState,menuState,onRetry,
   onPreviewTestNotice,
 }) => {
   const pendingOrdersCount = Array.isArray(orders)
@@ -33,6 +38,7 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
     : [];
 
   const alerts = [];
+  const summary=noticeSummaryState(orderState,menuState);
 
   if (pendingOrdersCount > 0) {
     alerts.push({
@@ -40,8 +46,8 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
       type: "info",
       icon: <Inbox size={16} />,
       title: "Active Orders",
-      message: `You have ${pendingOrdersCount} active orders needing attention.`,
-      time: "Current",
+      message: `${pendingOrdersCount} active orders need attention${orderState==="fresh"?".":" in the last confirmed list."}`,
+      time: orderState==="fresh"?"Current":"Last confirmed",
     });
   }
 
@@ -51,8 +57,8 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
       type: "warning",
       icon: <AlertTriangle size={16} />,
       title: "Low Inventory",
-      message: `${lowStockItems.length} items are running low on stock. Please restock soon.`,
-      time: "Current",
+      message: `${lowStockItems.length} items ${menuState==="fresh"?"are running":"were last confirmed"} low on stock.`,
+      time: menuState==="fresh"?"Current":"Last confirmed",
     });
   }
 
@@ -115,7 +121,12 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
                   </div>
                 </section>
               )}
-              {alerts.length === 0 ? (
+              {summary.retry&&<div role="status" className="rounded-xl border border-amber-500/30 p-3 text-xs space-y-2">
+                <p className="font-bold">Notification summary not verified</p>
+                <p>Some order or inventory information is unavailable. Check again before assuming there are no alerts.</p>
+                <button type="button" onClick={onRetry} className="min-h-11 px-3 font-bold text-primary">Retry summary</button>
+              </div>}
+              {alerts.length === 0 && summary.current ? (
                 <div className="text-center p-8 mt-10">
                   <div className="w-16 h-16 bg-surface-container-highest rounded-full flex items-center justify-center mx-auto mb-4 text-on-surface-variant/40">
                     <Inbox size={32} />

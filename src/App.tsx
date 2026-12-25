@@ -1,3 +1,4 @@
+import {confirmedAvailabilityMessage} from "./services/merchantHomePickup";
 import { merchantConnectionHealth } from "./services/merchantConnectionHealth";
 import { AppVersion } from "./components/AppVersion";
 import {syncNotificationDataSaver} from "./services/notificationDataSaver";
@@ -156,6 +157,7 @@ import {
   clearVerifiedShopOwnership,
 } from "./utils/shopOwnership";
 import { MerchantApi, MerchantApiError } from "./services/MerchantApi";
+import { confirmedPrintOrder } from "./services/merchantOrderPresentation";
 import { createMerchantOrderReadCoordinator } from "./services/merchantOrderRecovery";
 import {MerchantOrderReadWarning} from "./components/MerchantOrderReadWarning";
 
@@ -503,9 +505,9 @@ function App() {
         status: "error",
         message: "Your merchant session could not be verified. Please sign out and sign in again.",
       });
-      return;
+      return null;
     }
-    await resolveMerchantShop(firebaseUid,true);
+    return resolveMerchantShop(firebaseUid,true);
   }, [resolveMerchantShop]);
 
   // Centralized Shop Location & Sync State Engine
@@ -1216,8 +1218,8 @@ function App() {
   const menuReadShopId=currentShop?.id == null ? null : String(currentShop.id);
   const menuReadRevision=verifiedMenuRevision(currentShop?.menu_revision);
   const menuReadScope=user && merchantShopGate.status==="ready" && menuReadShopId ? `${user.id}:${menuReadShopId}` : null;
-  const menuReadNeeded=["dashboard","menu","marketing","insights"].includes(activeTab);
-  const orderReadNeeded=pickupOrderingEnabled()||["dashboard","orders","marketing","coupons","insights","payments"].includes(activeTab);
+  const menuReadNeeded=isNotificationCenterOpen||["dashboard","menu","marketing","insights"].includes(activeTab);
+  const orderReadNeeded=pickupOrderingEnabled()||isNotificationCenterOpen||["dashboard","orders","marketing","coupons","insights","payments"].includes(activeTab);
   const [menuReadStatus,setMenuReadStatus]=useState<{scope:string|null;state:"loading"|"ready"|"failed"}>({scope:null,state:"loading"});
   const menuReadRequest = useRef(0);
   useEffect(()=>{const refresh=()=>{void fetchOrders();};window.addEventListener("merchant-pickup-order-confirmed",refresh);return()=>window.removeEventListener("merchant-pickup-order-confirmed",refresh);},[fetchOrders]);
@@ -1470,13 +1472,19 @@ function App() {
   }, [fetchOrders, fetchShops, fetchAllMenuItems, merchantShopGate.status, currentShop,menuReadNeeded,orderReadNeeded]);
 
   // --- ESC/POS Printing Actions ---
+  const printOrderState = useRef({state:orderReadStatus.state,orders,shopId:orderReadShopId});
+  const currentPrintReadState = !orderReadScope ? "unverified" : isOffline ? "failed" : orderReadStatus.state;
+  useLayoutEffect(()=>{printOrderState.current={state:currentPrintReadState,orders,shopId:orderReadShopId};},[currentPrintReadState,orders,orderReadShopId]);
+  const findVerifiedPrintRow=(id:string)=>{const snapshot=printOrderState.current;return confirmedPrintOrder(snapshot.state,snapshot.orders,snapshot.shopId,id);};
+
   const handlePrintDirect = async (order: Order, method: "bluetooth" | "usb") => {
     const session = printSessionRef.current;
     if (!session?.isCurrent() || String(order.shop_id) !== session.scope.shopId ||
-        !orders.some(row => row.id === order.id && String(row.shop_id) === session.scope.shopId)) {
+        findVerifiedPrintRow(order.id)!==order) {
       toast.error("This receipt is not available for the current verified shop.");
       return;
     }
+    const canContinue=()=>session.isCurrent()&&findVerifiedPrintRow(order.id)===order;
     const transport = method === "bluetooth" ? "Bluetooth" : "USB";
     toast.info("Running pre-flight printer diagnostic...");
     setPrintingHardwareLoading(true);
@@ -1484,14 +1492,15 @@ function App() {
     try {
       bytes = generateReceiptBytes(order, currentShop?.name || "LocalEats Merchant", printingFormat === "58mm" ? 58 : 80);
       const diag = await checkPrinterConnectivity(method);
-      if (!session.isCurrent()) return;
+      if (!canContinue()) {if(session.isCurrent())toast.error("Order changed or could not be verified. Refresh before printing.");return;}
       if (!diag.supported) {
         toast.error(`Diagnostic: ${diag.statusText}`);
         return;
       }
-      if (method === "bluetooth") await printViaBluetooth(bytes, session.isCurrent);
-      else await printViaUSB(bytes, session.isCurrent);
-      if (session.isCurrent()) toast.success(`Receipt printed successfully via Web ${transport}!`);
+      if (method === "bluetooth") await printViaBluetooth(bytes, canContinue);
+      else await printViaUSB(bytes, canContinue);
+      if (canContinue()) toast.success(`Receipt printed successfully via Web ${transport}!`);
+      else if(session.isCurrent())toast.error("Print outcome uncertain. Check the physical ticket before retrying.");
     } catch (err: unknown) {
       if (!session.isCurrent()) return;
       const errorMsg = err instanceof Error ? err.message : String(err);
@@ -1520,23 +1529,25 @@ function App() {
 
   const retryQueuedPrintDirect = async (selectedJob: QueuedPrintJob) => {
     const session = printSessionRef.current;
-    if (!session?.isCurrent() || !ownsPrintJob(selectedJob, session.scope)) return;
+    if (!session?.isCurrent() || !ownsPrintJob(selectedJob, session.scope) || !findVerifiedPrintRow(selectedJob.orderId)) return;
     toast.info("Receipt Printing Requested");
     setPrintingHardwareLoading(true);
     try {
-      // Never trust stale bytes held by a component. Re-read the exact scoped
-      // stored job immediately before trying the hardware.
+      // Re-read exact scoped job, then regenerate from the currently verified row.
       const job = await getFailedPrint(selectedJob.id, session);
       if (!session.isCurrent() || !job) return;
-      const bytes = new Uint8Array(job.binaryData);
+      const row=findVerifiedPrintRow(job.orderId);
+      if(!row||String(row.shop_id)!==session.scope.shopId)return;
+      const canContinue=()=>session.isCurrent()&&findVerifiedPrintRow(job.orderId)===row;
+      const bytes=generateReceiptBytes(row,currentShop?.name||"LocalEats Merchant",printingFormat==="58mm"?58:80);
       if ((navigator as Navigator & { bluetooth?: unknown }).bluetooth) {
         toast.info("Attempting print retry over Bluetooth...");
-        await printViaBluetooth(bytes, session.isCurrent);
+        await printViaBluetooth(bytes, canContinue);
       } else {
         toast.info("Attempting print retry over USB...");
-        await printViaUSB(bytes, session.isCurrent);
+        await printViaUSB(bytes, canContinue);
       }
-      if (!session.isCurrent()) return;
+      if (!canContinue()) {if(session.isCurrent())toast.error("Print outcome uncertain. Check the physical ticket before retrying.");return;}
       await deleteFailedPrint(job.id, session);
       if (!session.isCurrent()) return;
       toast.success("Retry Print Succeeded! Removing job from queue.");
@@ -1679,7 +1690,7 @@ function App() {
     return (
       <PendingShopApproval
         shop={merchantShopGate.shop}
-        onRefresh={refreshAuthoritativeMerchantShop}
+        onRefresh={async()=>{await refreshAuthoritativeMerchantShop();}}
         onSignOut={handleSignOut}
       />
     );
@@ -1922,7 +1933,10 @@ function App() {
         />
 
         <NotificationCenterSidePanel isOpen={isNotificationCenterOpen} onClose={() => setIsNotificationCenterOpen(false)}
-          orders={orders} menuItems={menuItems}
+          orders={orderReadScope?orders:[]} menuItems={menuReadScope&&menuReadStatus.scope===menuReadScope?menuItems:[]}
+          orderState={isOffline?"failed":orderReadScope?orderReadStatus.state:"unverified"}
+          menuState={isOffline?"failed":menuReadScope&&menuReadStatus.scope===menuReadScope?(menuReadStatus.state==="ready"?"fresh":menuReadStatus.state==="failed"?"failed":"unverified"):"unverified"}
+          onRetry={()=>{void fetchOrders();void fetchAllMenuItems(true);}}
           onPreviewTestNotice={isMerchantPreviewSimulatorEnabled()
             ? (topic)=>{setIsNotificationCenterOpen(false);pulseNavNotice(topic);}
             : undefined}
@@ -2162,10 +2176,8 @@ function App() {
                       isOpen: newStatus,
                     });
 
-                    if (success) {
-                      toast.success(
-                        `Shop is now ${newStatus ? "Open & Live" : "Closed & Offline"}`,
-                      );
+                    if (success && freshShop) {
+                      toast.success(confirmedAvailabilityMessage(freshShop.is_active===true,pickupOrderingEnabled()));
                       // Force a re-fetch of the current state immediately after success
                       try {
                         const verifiedShop = freshShop;
@@ -2274,8 +2286,8 @@ function App() {
                   shopId: currentShop.id,
                   isOpen: newStatus,
                 });
-                if (success) {
-                  toast.success(pickupOrderingEnabled() ? "Shop is now open." : "Shop is open. Pickup ordering remains disabled.");
+                if (success && freshShop) {
+                  toast.success(confirmedAvailabilityMessage(freshShop.is_active===true,pickupOrderingEnabled()));
                   // Force a re-fetch of the current state immediately after success
                   try {
                     const verifiedShop = freshShop;
@@ -2304,8 +2316,11 @@ function App() {
                   user={user}
                   onNavigate={setActiveTab}
                   onRefresh={async () => {
-                    await fetchShops();
+                    const verified=await refreshAuthoritativeMerchantShop();
+                    if(!verified||verified.approval_status!=="approved"||String(verified.id)!==String(currentShop?.id)||verified.owner_id!==firebaseAuth.currentUser?.uid)return null;
+                    const verificationGeneration=merchantShopRequest.current;
                     await Promise.all([fetchOrders(), fetchAllMenuItems(true)]);
+                    return verificationGeneration===merchantShopRequest.current&&verifiedMerchantUid.current===verified.owner_id&&firebaseAuth.currentUser?.uid===verified.owner_id?verified:null;
                   }}
                   onEditProfile={() => setActiveTab("storefront")}
                   onInstallApp={canOfferPwaInstall && isPwaInstallAvailable && !isPwaInstalled ? onInstallPwa : undefined}
@@ -2336,7 +2351,7 @@ function App() {
                   onConvertOrderToPickup={convertOrderToPickup}
                   onDeleteAllOrders={deleteAllOrders}
                   loading={loading}
-                  orderReadState={orderReadStatus.state}
+                  orderReadState={currentPrintReadState}
                   onRefresh={fetchOrders}
                   kitchenMode={kitchenMode}
                   setKitchenMode={setKitchenMode}
@@ -2362,7 +2377,7 @@ function App() {
                   currentShop={currentShop}
                   setShops={setShops}
                   shops={shops}
-                  menuItems={menuItems}
+                  menuItems={menuReadScope && menuReadStatus.scope === menuReadScope && menuReadStatus.state === "ready" ? menuItems : []}
                   orders={orders}
                   user={user}
                   onNavigateTab={setActiveTab}
@@ -2403,7 +2418,7 @@ function App() {
                       && currentShop.owner_id===user.id}
                     orders={orders}
                     ordersVerified={merchantShopGate.status==="ready"
-                      && orderReadStatus.state==="fresh"
+                      && currentPrintReadState==="fresh"
                       && orderReadScope===`${user?.id}:${currentShop.id}`}
                   />
                 ) : (

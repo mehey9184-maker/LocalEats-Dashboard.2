@@ -9,11 +9,13 @@ const bridge = read("src/lib/supabase.ts");
 const monitor = read("src/components/ConnectivityMonitor.tsx");
 const marketing = read("src/components/Marketing.tsx");
 
-test("L4-R1C queued printer retry receives the queued receipt bytes", () => {
+test("L4-R1C queued printer retry receives a scoped job but regenerates confirmed receipt bytes", () => {
   assert.ok(orders.includes("retryQueuedPrintDirect?: (job: QueuedPrintJob) => Promise<void>"));
   assert.ok(orders.includes("onClick={() => retryQueuedPrintDirect?.(job)}"));
   assert.ok(!orders.includes("retryQueuedPrintDirect?.(job.id)"));
-  assert.ok(app.includes("const bytes = new Uint8Array(job.binaryData)"));
+  assert.ok(app.includes("const row=findVerifiedPrintRow(job.orderId)"));
+  assert.ok(app.includes("const bytes=generateReceiptBytes(row"));
+  assert.ok(!app.includes("const bytes = new Uint8Array(job.binaryData)"));
 });
 
 test("L4-R1C bulk delete is unavailable without an approved retention API", () => {

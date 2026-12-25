@@ -514,37 +514,47 @@ export class MerchantApi {
     return shop as VerifiedMerchantShop;
   }
 
+  /** Capture the authenticated setup scope before any asynchronous upload. */
+  static captureShopSetupSession(): () => boolean {
+    const uid = auth.currentUser?.uid;
+    const generation = proofGeneration;
+    return () => Boolean(uid && sessionCurrent(uid,generation)());
+  }
+
   static async createShop(input: MerchantShopCreateInput): Promise<VerifiedMerchantShop> {
-    const finish=beginMerchantCriticalWork();
-    try{
-    const apiUrl = getApiUrl();
-    const headers = await getApiAuthHeaders();
-    let response: Response;
-
+    const finish = beginMerchantCriticalWork();
+    const uid = auth.currentUser?.uid;
+    const current = this.captureShopSetupSession();
     try {
-      response = await fetch(`${apiUrl}/api/v1/merchant/shop`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(input),
-      });
-    } catch {
-      throw new MerchantApiError("Unable to reach the LocalEats merchant service.");
-    }
-
-    const data = await readJsonResponse(response);
-    if (!response.ok) {
-      throw new MerchantApiError(
-        typeof data.error === "string" ? data.error : "Unable to create merchant shop.",
-        response.status,
-      );
-    }
-
-    const shop = data.shop || (data as VerifiedMerchantShop);
-    if (!shop || shop.id === null || shop.id === undefined) {
-      throw new MerchantApiError("LocalEats merchant service returned an invalid shop.", response.status);
-    }
-
-    return shop as VerifiedMerchantShop;
-    }finally{finish();}
+      if (!uid) throw new MerchantApiError("Sign in to create your shop.");
+      return await merchantRequestDeadline(async(signal,check) => {
+        const apiUrl = getApiUrl();
+        const headers = await getApiAuthHeaders();
+        check();
+        let response: Response;
+        try {
+          response = await fetch(`${apiUrl}/api/v1/merchant/shop`, {
+            method: "POST", headers, body: JSON.stringify(input), signal,
+          });
+        } catch {
+          throw new MerchantApiError("Unable to reach the LocalEats merchant service.");
+        }
+        check();
+        const data = await readJsonResponse(response);
+        check();
+        if (!response.ok) {
+          throw new MerchantApiError(
+            typeof data.error === "string" ? data.error : "Unable to create merchant shop.",
+            response.status,
+          );
+        }
+        const shop = data.shop || (data as VerifiedMerchantShop);
+        if (!shop || shop.id === null || shop.id === undefined) {
+          throw new MerchantApiError("LocalEats merchant service returned an invalid shop.", response.status);
+        }
+        requireOwnedShop(shop, uid);
+        return shop as VerifiedMerchantShop;
+      }, current);
+    } finally { finish(); }
   }
 }
