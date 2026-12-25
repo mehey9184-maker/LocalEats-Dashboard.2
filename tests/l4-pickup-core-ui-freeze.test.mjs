@@ -14,8 +14,11 @@ import { readFileSync } from 'node:fs';
 // row and Marketing static discount helper class fingerprints; count stays fixed.
 // Protects source className sequences, not a substitute for pixel-level device acceptance.
 const freeze={
- 'src/App.tsx': [530,'dc4eef67'],
- 'src/components/ShopProfile.tsx': [115,'d6fd82f4'],
+ // Approved High reliability repair: two warning styles extracted verbatim, staged updater adds guarded status.
+ 'src/App.tsx': [529,'529c2e6b'],
+ 'src/components/MerchantOrderReadWarning.tsx': [2,'594beb14'],
+ 'src/components/MerchantUpdateProgress.tsx': [6,'eb8af33e'],
+ 'src/components/ShopProfile.tsx': [101,'c3a5016e'],
  'src/components/OnboardingTour.tsx': [23,'1049ddad'],
  'src/components/MenuManagement.tsx': [120,'ef6ccf20'],
  'src/components/Marketing.tsx': [246,'13f2c59f'],

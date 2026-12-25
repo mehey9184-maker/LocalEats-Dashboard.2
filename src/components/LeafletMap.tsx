@@ -15,34 +15,26 @@ export interface LeafletMapProps {
   onLocationSelect?: (lat: number, lng: number) => void;
   deliveryRadiusKm?: number;
   deliveryRadiusEnabled?: boolean;
+  showMarker?:boolean;
 }
 
+function MapEvents({onLocationSelect}:{onLocationSelect?:LeafletMapProps["onLocationSelect"]}){
+  useMapEvents({click(e){onLocationSelect?.(e.latlng.lat,e.latlng.lng);}});
+  return null;
+}
+function ChangeView({coords,zoom}:{coords:LeafletMapProps["center"];zoom:number}){
+  const map=useMap();
+  useEffect(()=>{map.setView([coords.lat,coords.lng],zoom,{animate:false});},[coords.lat,coords.lng,zoom,map]);
+  return null;
+}
 export const LeafletMap: React.FC<LeafletMapProps> = ({
   center,
   zoom = 13,
   onLocationSelect,
   deliveryRadiusKm,
   deliveryRadiusEnabled = true,
+  showMarker=true,
 }) => {
-  const MapEvents = () => {
-    useMapEvents({
-      click(e) {
-        if (onLocationSelect) {
-          onLocationSelect(e.latlng.lat, e.latlng.lng);
-        }
-      },
-    });
-    return null;
-  };
-
-  const ChangeView = ({ coords }: { coords: { lat: number; lng: number } }) => {
-    const map = useMap();
-    useEffect(() => {
-      map.setView([coords.lat, coords.lng], zoom);
-    }, [coords.lat, coords.lng, map]);
-    return null;
-  };
-
   const radiusMeters = deliveryRadiusKm ? deliveryRadiusKm * 1000 : 0;
 
   return (
@@ -65,9 +57,9 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <Marker
+        {showMarker&&<Marker
           position={[center.lat, center.lng]}
-          draggable={true}
+          draggable={Boolean(onLocationSelect)}
           eventHandlers={{
             dragend: (e) => {
               const marker = e.target;
@@ -77,7 +69,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
               }
             },
           }}
-        />
+        />}
         {deliveryRadiusEnabled && radiusMeters > 0 && (
           <Circle
             center={[center.lat, center.lng]}
@@ -97,8 +89,8 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
             </Tooltip>
           </Circle>
         )}
-        <MapEvents />
-        <ChangeView coords={center} />
+        <MapEvents onLocationSelect={onLocationSelect} />
+        <ChangeView coords={center} zoom={zoom} />
       </MapContainer>
     </div>
   );

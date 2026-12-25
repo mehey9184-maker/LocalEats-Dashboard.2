@@ -1,3 +1,4 @@
+import {optionalStorageGet,optionalStorageSet} from "../utils/optionalStorage";
 import {pickupHomeOrders,pickupReadyCount,pickupReportCsv,pickupDayKey} from "../services/merchantHomePickup";
 import {pickupOrderingEnabled,merchantOrderReference} from "../services/merchantPickupPolicy";
 import { MerchantPhoto } from "../components/MerchantPhoto";
@@ -328,7 +329,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
   const [isSyncing, setIsSyncing] = useState(false);
   const [isMenuRetrying,setIsMenuRetrying]=useState(false);
   const [layoutMode, setLayoutMode] = useState<"compact" | "advanced">(() => {
-    return (localStorage.getItem("localeats_dashboard_layout") as "compact" | "advanced") || "compact";
+    return optionalStorageGet("localeats_dashboard_layout")==="advanced"?"advanced":"compact";
   });
   const { subscribeWithAuthGuard } = useAuthGuard();
 
@@ -702,7 +703,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 type="button"
                 onClick={() => {
                   setLayoutMode("compact");
-                  localStorage.setItem("localeats_dashboard_layout", "compact");
+                  optionalStorageSet("localeats_dashboard_layout", "compact");
                   toast.success("Switched to clean Minimalist view");
                 }}
                 className={cn(
@@ -718,7 +719,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 type="button"
                 onClick={() => {
                   setLayoutMode("advanced");
-                  localStorage.setItem("localeats_dashboard_layout", "advanced");
+                  optionalStorageSet("localeats_dashboard_layout", "advanced");
                   toast.success("Switched to Advanced Analytics view");
                 }}
                 className={cn(
@@ -1419,7 +1420,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           <button
             onClick={() => {
               setLayoutMode("advanced");
-              localStorage.setItem("localeats_dashboard_layout", "advanced");
+              optionalStorageSet("localeats_dashboard_layout", "advanced");
               toast.success("Advanced layout mode unlocked with full telemetries.");
             }}
             className="w-full md:w-auto px-5 py-2.5 bg-primary text-white font-black text-xs uppercase tracking-wider rounded-xl hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer text-center shadow-md shadow-primary/20"

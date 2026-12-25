@@ -389,7 +389,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       if(activeMenuScope.current!==requestScope)return;
       if(editingItem&&(imageFile||removePhoto)){
         try{await MerchantApi.writeMenuPhoto(shop.id,itemId,editingItem.image_url??null,removePhoto?null:imageFile);}
-        catch(error){setEditingItem(saved as unknown as MenuItem);toast.error((textChanged?"Menu details saved. ":"")+(error instanceof Error?error.message:"Photo was not confirmed. Refresh the menu before retrying."));return;}
+        catch(error){if(activeMenuScope.current!==requestScope)return;setEditingItem(saved as unknown as MenuItem);toast.error((textChanged?"Menu details saved. ":"")+(error instanceof Error?error.message:"Photo was not confirmed. Refresh the menu before retrying."));return;}
       }
       if(activeMenuScope.current!==requestScope)return;
       toast.success(editingItem?"Item updated":"Item added");setImageFile(null);setImagePreview(null);setRemovePhoto(false);

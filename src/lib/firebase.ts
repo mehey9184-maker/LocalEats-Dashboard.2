@@ -1,3 +1,4 @@
+import {optionalStorageSet,optionalStorageRemove} from "../utils/optionalStorage";
 import {projectMerchantSessionMetadata} from "./merchantSessionMetadata";
 import {legacyOrderWriteError} from "./legacyOrderWrite";
 import { initializeApp, getApps, getApp } from "firebase/app";
@@ -204,7 +205,7 @@ export async function formatFirebaseUserSession(fbUser: FirebaseUser): Promise<U
 export async function firebaseSignIn(email: string, password: string): Promise<User> {
   const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
   const sessionUser = await formatFirebaseUserSession(credential.user);
-  localStorage.setItem("localeats_user_session", JSON.stringify(sessionUser));
+  optionalStorageSet("localeats_user_session", JSON.stringify(sessionUser));
   return sessionUser;
 }
 
@@ -213,7 +214,7 @@ export async function firebaseSignInWithGoogle(): Promise<User> {
   provider.setCustomParameters({ prompt: 'select_account' });
   const credential = await signInWithPopup(auth, provider);
   const sessionUser = await formatFirebaseUserSession(credential.user);
-  localStorage.setItem("localeats_user_session", JSON.stringify(sessionUser));
+  optionalStorageSet("localeats_user_session", JSON.stringify(sessionUser));
   return sessionUser;
 }
 
@@ -244,7 +245,7 @@ export async function firebaseSignUp(
   });
 
   const sessionUser = await formatFirebaseUserSession(credential.user);
-  localStorage.setItem("localeats_user_session", JSON.stringify(sessionUser));
+  optionalStorageSet("localeats_user_session", JSON.stringify(sessionUser));
   return sessionUser;
 }
 
@@ -252,7 +253,7 @@ export async function firebaseSignOutUser(): Promise<void> {
   try {
     await firebaseSignOut(auth);
   } finally {
-    localStorage.removeItem("localeats_user_session");
+    optionalStorageRemove("localeats_user_session");
   }
 }
 

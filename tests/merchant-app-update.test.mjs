@@ -4,24 +4,17 @@ import {readFileSync} from 'node:fs';
 const app = readFileSync(new URL('../src/App.tsx', import.meta.url),'utf8');
 const sw = readFileSync(new URL('../src/sw.ts', import.meta.url),'utf8');
 
-test('online navigation checks the current deployment before cached shell, offline shell retained', async () => {
-  assert.match(sw,/registerRoute\(/);
-  const {freshAppShell} = await import('../src/utils/appUpdate.ts');
-  const cached = new Response('old dashboard');
-  const latest = new Response('new dashboard');
-  let gotCache = 0;
-  const request = new Request('https://dashboard.example/');
-  assert.equal(await freshAppShell(request, async (req,init) => {
-    assert.equal(req,request); assert.equal(init.cache,'no-cache'); return latest;
-  }, async()=>{gotCache++;return cached}),latest);
-  assert.equal(gotCache,0);
-  assert.equal(await freshAppShell(request,async()=>{throw Error('offline')},async()=>cached),cached);
-  const forbidden = new Response('Forbidden',{status:403});
-  assert.equal(await freshAppShell(request,async()=>forbidden,async()=>cached),forbidden);
-  assert.ok(sw.indexOf('registerRoute(') < sw.indexOf('precacheAndRoute(self.'));
-  assert.match(sw,/freshAppShell\(request,/);
+test('navigation selects a verified static release; no API route or premature takeover',()=>{
+ assert.match(sw,/request.method!=="GET"\|\|url.origin!==self.location.origin/);
+ assert.match(sw,/request.mode==="navigate"&&\(url.pathname==="\/"\|\|url.pathname==="\/index.html"\)/);
+ assert.match(sw,/event.respondWith\(releases.navigate\(request\)\)/);
+ assert.match(sw,/merchantStaticAssetPath\(url.pathname\)/);
+ assert.match(sw,/addEventListener\("install",event=>event.waitUntil\(releases.install\(\)\)\)/);
+ assert.match(sw,/await releases.verifyStaged/);
+ assert.match(sw,/clients.length!==1/);
+ const storage=readFileSync(new URL('../src/utils/merchantStaticRelease.ts',import.meta.url),'utf8');
+ assert.match(storage,/await healthy\(selected\)/);assert.match(storage,/byteDigest\(bytes\)===file.digest/);
 });
-
 test('subsequent root worker activation prompts rather than erasing notification registration or data', async () => {
   assert.doesNotMatch(app,/registration\.unregister\(\)|caches\.delete\(key\)/);
   const {observeRootUpdate} = await import('../src/utils/appUpdate.ts');

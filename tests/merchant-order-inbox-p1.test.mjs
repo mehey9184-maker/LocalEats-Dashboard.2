@@ -5,6 +5,7 @@ import {createMerchantOrderReadCoordinator} from "../src/services/merchantOrderR
 
 const app=readFileSync(new URL("../src/App.tsx",import.meta.url),"utf8");
 const api=readFileSync(new URL("../src/services/MerchantApi.ts",import.meta.url),"utf8");
+const warning=readFileSync(new URL("../src/components/MerchantOrderReadWarning.tsx",import.meta.url),"utf8");
 const policy=readFileSync(new URL("../src/services/merchantPickupPolicy.ts",import.meta.url),"utf8");
 const makeDeferred=()=>{
  let resolve,reject;
@@ -76,7 +77,7 @@ test("the Merchant app recovers on visibility, focus and reconnect, without back
  assert.match(app,/const orderReadCoordinator = useRef\(createMerchantOrderReadCoordinator/);
  assert.match(app,/orderReadCoordinator\.current\.activate\(orderReadScope\)/);
  assert.match(app,/orderReadCoordinator\.current\.activate\(null\)/);
- assert.match(app,/const data = await MerchantApi\.getOrders\(\)/);
+ assert.match(app,/const data = await MerchantApi\.getOrders\(signal,current\)/);
  assert.match(app,/String\(d\.shop_id\)===orderReadShopId/);
  assert.match(app,/if \(result\.kind === "stale"\) return/);
  assert.match(app,/if \(result\.kind === "failed"\)/);
@@ -93,12 +94,13 @@ test("the Merchant app recovers on visibility, focus and reconnect, without back
 
 test("a failed authoritative read shows an explicit warning and manual Retry, not a fake empty inbox",()=>{
  assert.match(app,/orderReadStatus\.state === "failed"/);
- assert.match(app,/role="alert"/);
- assert.match(app,/Order list could not be verified/);
- assert.match(app,/do not assume there are no new orders/);
- assert.match(app,/Last confirmed sync/);
- assert.match(app,/Retry order sync/);
- assert.match(app,/onClick=\{\(\) => void fetchOrders\(\)\}/);
+ assert.match(warning,/role="alert"/);
+ assert.match(warning,/Order list could not be verified/);
+ assert.match(warning,/do not assume there are no new orders/);
+ assert.match(warning,/Last confirmed sync/);
+ assert.match(warning,/Retry order sync/);
+ assert.match(app,/onRetry=\{\(\) => void fetchOrders\(\)\}/);
+ assert.match(warning,/onClick=\{onRetry\}/);
  assert.doesNotMatch(app,/localStorage\.setItem\(["']localeats_cached_orders/);
  assert.match(app,/setOrders\(combinedOrders\)/);
 });

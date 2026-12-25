@@ -26,7 +26,7 @@ function fixture(){
   MerchantApi:{getMerchantShop:()=>{apiReads++;return controls.read();}},
   formatFirebaseUserSession:fb=>controls.format(fb),registerVerifiedShopId(){},clearVerifiedShopOwnership(){},clearMerchantShopOperationalCache(){},
   setShops:rows=>shop=rows[0],setMerchantShopVerifiedAt:value=>verifiedAt=value,setFailedPrints(){},setPrintingHardwareLoading(){},setOrders(){},setMenuItems(){},setMerchantShopGate:value=>{gate=value;history.push(value.status);},setUser:value=>user=value,
-  getMerchantShopErrorMessage:()=> 'Verification unavailable',setDarkMode(){},setIsSessionChecking(){},setIsAuthReady(){},setLoading(){},localStorage:{setItem(){},removeItem(){}},console:{log(){},warn(){}}};
+  getMerchantShopErrorMessage:()=> 'Verification unavailable',setDarkMode(){},setIsSessionChecking(){},setIsAuthReady(){},setLoading(){},setIsEditingProfile(){},optionalStorageSet:()=>false,optionalStorageRemove:()=>false,console:{log(){},warn(){}}};
  const module={exports:{}};new Function('module','exports',...Object.keys(dependencies),compiled)(module,module.exports,...Object.values(dependencies));
  return {callbacks:module.exports,identity,controls,history,gate:()=>gate,shop:()=>shop,user:()=>user,reads:()=>apiReads,verifiedAt:()=>verifiedAt,ownPrintSession:(uid,id)=>{module.exports.printSessionRef.current={scope:{merchantUid:uid,shopId:id},invalidate(){printInvalidations++;}}},printInvalidations:()=>printInvalidations};
 }
