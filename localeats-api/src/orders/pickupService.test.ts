@@ -49,7 +49,7 @@ test("creation replay precedes repricing and retains original intent after actua
 });
 test("consent mismatch prevents any write; pickup creation never includes absent delivery proof fields",async()=>{
   const input=await request(); let calls=0;
-  const client=rpc(async(name,args)=>{calls++;assert.equal(name,"pickup_create_order");assert.equal(args.p_uid,"customer");
+  const client=rpc(async(name,args)=>{calls++;assert.equal(name,"pickup_create_order_reserved");assert.equal(args.p_uid,"customer");
     const record=args.p_record as Record<string,unknown>;assert.equal("delivery_pin_hash" in record,false);assert.equal("delivery_qr_hash" in record,false);
     return {data:{order:{id},replayed:false},error:null};});
   await assert.rejects(()=>createPickup(client,repo(),"customer",{...input,consent:{...input.consent!,totalMinor:1}}),/PRICE_CHANGED/);
@@ -130,7 +130,7 @@ test("R25 and two R25 pickup items quote and persist identical zero-fee menu tot
   assert.deepEqual(await pickupReadQuote(repository as unknown as PickupReadRepository,"customer",body),quote);
   let calls=0;
   const client=rpc(async(name,args)=>{
-   calls++;assert.equal(name,"pickup_create_order");const record=args.p_record as Record<string,unknown>;
+   calls++;assert.equal(name,"pickup_create_order_reserved");const record=args.p_record as Record<string,unknown>;
    assert.equal(record.price,quantity*25);assert.equal(record.service_fee,0);assert.equal(record.total_price,quote.total_minor/100);
    return {data:{order:{id,user_id:"customer",...record,delivery_type:"collection",payment_status:"unpaid"},replayed:false},error:null};
   });

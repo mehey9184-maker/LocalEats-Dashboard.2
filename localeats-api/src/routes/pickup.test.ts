@@ -100,7 +100,7 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
     }
     const created=await call("/api/v1/orders","customer",{...input,consent});
     assert.equal(created.status,201);assert.equal(created.body.order.create_intent_hash,undefined);
-    assert.equal(rpcCalls[0]![0],"pickup_create_order");assert.equal(rpcCalls[0]![1].p_uid,"customer");
+    assert.equal(rpcCalls[0]![0],"pickup_create_order_reserved");assert.equal(rpcCalls[0]![1].p_uid,"customer");
     persisted=true;
     for(const action of ["accept","ready","reject","payment-confirmation","collect"]){
       const before=rpcCalls.length;

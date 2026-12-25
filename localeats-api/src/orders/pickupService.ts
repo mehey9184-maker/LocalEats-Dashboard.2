@@ -67,7 +67,7 @@ export function pickupQuote(pricing: AuthoritativePrice) {
   return {...snapshot,pricing_fingerprint:draftHash(snapshot)};
 }
 const conflicts = new Set(["IDEMPOTENCY_CONFLICT","ORDER_STATE_CHANGED","INVALID_ORDER_TRANSITION","INVALID_PAYMENT_TRANSITION",
-  "PICKUP_CONTRACT_REQUIRED","PRICE_CHANGED","SHOP_UNAVAILABLE","MENU_ITEM_UNAVAILABLE","PICKUP_INITIAL_STATE_INVALID","SHOP_LOCATION_UNAVAILABLE"]);
+  "PICKUP_CONTRACT_REQUIRED","PICKUP_RECOVERY_REQUIRED","PICKUP_RECOVERY_CONFLICT","PRICE_CHANGED","SHOP_UNAVAILABLE","MENU_ITEM_UNAVAILABLE","PICKUP_INITIAL_STATE_INVALID","SHOP_LOCATION_UNAVAILABLE"]);
 export async function pickupRpc(client: RpcClient, name: string, args: Record<string, unknown>): Promise<unknown> {
   const {data,error}=await client.rpc(name,args);
   if (error) {
@@ -118,7 +118,7 @@ export async function createPickup(client: RpcClient, repository: OrderRepositor
     payment_method:input.payment_method,customer_name:customer.name,phone:customer.phone,email:customer.email,
     address:customer.address,city:customer.city,notes:[...input.items.map(l=>l.notes),customer.delivery_instructions].filter(Boolean).join(" • ") || null,
     launch_location:request.location};
-  const result=persistedResult(await pickupRpc(client,"pickup_create_order",{p_uid:uid,p_intent_hash:hash,p_record:record}));
+  const result=persistedResult(await pickupRpc(client,"pickup_create_order_reserved",{p_uid:uid,p_intent_hash:hash,p_record:record}));
   if(!result.replayed)invalidateOwnerOverviewCache();
   return result;
 }
