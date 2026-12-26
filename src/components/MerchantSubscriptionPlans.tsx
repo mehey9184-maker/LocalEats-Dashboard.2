@@ -1,10 +1,9 @@
 import React,{useEffect,useMemo,useState} from "react";
-import {CalendarClock,CheckCircle2,Clock3,Info,ShieldAlert} from "lucide-react";
+import {CalendarClock,Clock3,Info} from "lucide-react";
 import type {Shop} from "../types";
 
 export type PlanTier="free"|"plus"|"pro"|"premium"|"unverified";
 type PlanView={tier:PlanTier;label:string;status:string;expiry:number|null;source:string};
-const PLANS=[{id:"free",name:"Free",price:0},{id:"plus",name:"Plus",price:199},{id:"pro",name:"Pro",price:399},{id:"premium",name:"Premium",price:499}] as const;
 
 export function parsePlanExpiry(value:unknown):number|null {
   // Require an absolute date with an explicit timezone; no browser-local guessing.
@@ -17,13 +16,13 @@ export function planFromVerifiedShop(shop?:Shop):PlanView {
   if(shop.subscription_status==="trial")return {
     tier:"free",label:"Free introductory period",status:"trial",
     expiry:parsePlanExpiry(shop.trial_end_date),
-    source:"Trial status reported by the shop API; not a financial ledger"
+    source:"Trial status reported by LocalEats; not a payment record"
   };
   const activeTier=(["plus","pro","premium"] as const).find(t=>t===shop.subscription_plan);
   if(shop.subscription_status==="active"&&activeTier)return {
     tier:activeTier,label:activeTier[0].toUpperCase()+activeTier.slice(1),status:"active",
     expiry:parsePlanExpiry(shop.subscription_expires_at),
-    source:"Plan reported by the shop API; payment not independently verified"
+    source:"Plan reported by LocalEats; payment not independently verified"
   };
   if(shop.subscription_status==="expired"||shop.subscription_status==="past_due")return {
     tier:"unverified",label:"Renewal review pending",status:shop.subscription_status,
@@ -36,7 +35,7 @@ export function planFromVerifiedShop(shop?:Shop):PlanView {
   };
   return {
     tier:"free",label:"Free mode",status:"unknown",expiry:null,
-    source:"Billing is not active; a three-month expiry has not been assigned by the API"
+    source:"Billing is not active. No confirmed trial end date."
   };
 }
 export function countdownParts(deadline:number,now:number){
@@ -62,7 +61,7 @@ export function SubscriptionCountdown({deadline,sample=false}:{deadline:number|n
       {t.elapsed?"Deadline passed":`${t.days}d ${pad(t.hours)}h ${pad(t.minutes)}m ${pad(t.seconds)}s`}
     </p>
     <p className="text-[11px] text-on-surface-variant">
-      {sample?"Illustrative timer only":`API date: ${new Intl.DateTimeFormat("en-ZA",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Johannesburg"}).format(new Date(deadline))} (South Africa)`}
+      {sample?"Illustrative timer only":`End date: ${new Intl.DateTimeFormat("en-ZA",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Johannesburg"}).format(new Date(deadline))} (South Africa)`}
     </p>
     {t.elapsed&&!sample&&<p className="text-xs text-on-surface-variant">Expiry does not automatically suspend the shop.</p>}
   </div>;
@@ -96,7 +95,7 @@ export function MerchantSubscriptionPlans({shop,verified}:{shop?:Shop;verified:b
         <SubscriptionCountdown deadline={current.expiry}/>
       </div>
       <p className="text-xs text-on-surface-variant">
-        This display does not collect money, create a renewal, change shop approval or notify Super Admin.
+        No payment or renewal can be made here. Shop approval is unchanged.
       </p>
       {canDemo&&<div className="space-y-2 border-t border-primary/20 pt-3">
         <button type="button" onClick={()=>setDemo({shopId:shop?.id,deadline:sampleDeadline===null?Date.now()+2*86400000:null})}
@@ -109,37 +108,10 @@ export function MerchantSubscriptionPlans({shop,verified}:{shop?:Shop;verified:b
         </div>}
       </div>}
     </section>
-    <section className="space-y-2">
-      <h3 className="font-headline text-base font-extrabold text-on-surface">LocalEats plans</h3>
-      <p className="text-xs text-on-surface-variant">
-        Planned three-month free introductory period, followed by a chosen monthly tier. Tier benefits and launch dates are not finalized.
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        {PLANS.map(plan=>{
-          const isCurrent=current.tier===plan.id;
-          return <article key={plan.id} className={`rounded-2xl border p-4 space-y-2 min-w-0 ${isCurrent?"bg-primary/5 border-primary/40":"bg-surface-container-low border-outline-variant/15"}`}>
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="font-headline font-black text-on-surface">{plan.name}</h4>
-              {isCurrent&&<span className="text-[10px] font-bold text-primary inline-flex items-center gap-1">
-                <CheckCircle2 size={12} aria-hidden="true"/> {current.status==="unknown"?"Display mode":"Current"}
-              </span>}
-            </div>
-            <div className="flex items-end gap-1">
-              <span className="font-headline text-2xl font-extrabold text-on-surface">R{plan.price}</span>
-              <span className="text-xs text-on-surface-variant mb-1">{plan.id==="free"?"/ intro":"/ month"}</span>
-            </div>
-            <p className="text-xs text-on-surface-variant leading-5">
-              {plan.id==="free"?"Three months planned; start date not yet confirmed":"Future tier · benefits still being decided"}
-            </p>
-            <p className="text-xs font-semibold text-on-surface-variant">{plan.id==="free"?"Introductory offer · launch date pending":"Not available for purchase yet"}</p>
-          </article>;
-        })}
-      </div>
+    <section className="rounded-2xl border border-outline-variant/15 bg-surface-container-low p-4 sm:p-5 space-y-2">
+      <h3 className="font-headline text-base font-bold text-on-surface">Merchant subscription</h3>
+      <p className="text-xs text-on-surface-variant leading-5">Planned three-month free introductory period, followed by one monthly subscription. The price, start date and benefits are not confirmed.</p>
+      <p className="flex items-start gap-2 text-xs font-semibold text-on-surface-variant"><Info size={15} className="shrink-0" aria-hidden="true"/> Not available for purchase yet. We will give notice before billing begins.</p>
     </section>
-    <p role="note" className="text-xs text-on-surface-variant leading-5">
-      <Info size={14} aria-hidden="true" className="inline mr-1"/>
-      Expiry notifications and face-to-face payment confirmation for Super Admin are proposed for a later, separately approved backend phase.
-      <ShieldAlert size={14} aria-hidden="true" className="inline ml-1"/>
-    </p>
   </div>;
 }

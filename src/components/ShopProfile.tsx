@@ -34,10 +34,10 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({ shop }) => {
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-2xl md:text-3xl font-headline font-bold text-on-surface tracking-tight">
-            Storefront Profile
+            Shop profile
           </h2>
           <p className="text-xs md:text-sm text-on-surface-variant font-medium">
-            Read-only. View recorded shop details. Editing is unavailable until verified saving is supported.
+            Read-only. View your recorded shop details. Editing is not available yet.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -69,7 +69,7 @@ export const ShopProfile: React.FC<ShopProfileProps> = ({ shop }) => {
           <section className="bg-surface-container-lowest p-5 md:p-8 rounded-2xl md:rounded-[2rem] border border-outline-variant/10 shadow-sm space-y-6">
             <h3 className="text-base md:text-lg font-semibold flex items-center gap-2">
               <Store size={18} className="text-primary md:w-5 md:h-5" />
-              Basic Information
+              Shop details
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">

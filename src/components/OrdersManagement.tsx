@@ -1,3 +1,4 @@
+import {isNamedTestShop,ticketItemSummary,terminalOnMerchantDay} from "../services/merchantPickupPresentation";
 import {confirmedPrintOrder,merchantPastDay,merchantDateMatches} from "../services/merchantOrderPresentation";
 import {OrderArrival} from "./OrderArrival";
 import {buildReceiptDocument,printReceiptDocument} from "../utils/receiptDocument";
@@ -981,7 +982,7 @@ Notes: "${order.notes || "None"}"
       const matchesOrderType = orderTypeFilter === "All" || o.order_type === orderTypeFilter;
 
       // History filters use the shop's civil day, not the browser timezone.
-      const matchesDate = viewMode !== "history" || merchantDateMatches(o.completed_at || o.created_at,startDate,endDate);
+      const matchesDate = viewMode !== "history" || merchantDateMatches(o.completed_at || o.updated_at || o.created_at,startDate,endDate);
 
       return (
         matchesSearch &&
@@ -1042,17 +1043,7 @@ Notes: "${order.notes || "None"}"
   const fulfilledOrdersToday = useMemo(() => {
     const now = new Date();
     return orders.filter((o) => {
-      const isFulfilled = o.status === "completed" || o.status === "cancelled";
-      let isToday = false;
-      if (o.created_at) {
-        const d = new Date(o.created_at);
-        if (!isNaN(d.getTime())) {
-          isToday =
-            d.getFullYear() === now.getFullYear() &&
-            d.getMonth() === now.getMonth() &&
-            d.getDate() === now.getDate();
-        }
-      }
+      const isFulfilledToday=terminalOnMerchantDay(o,now.getTime());
 
       const matchesSearch =
         o.product_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -1062,7 +1053,7 @@ Notes: "${order.notes || "None"}"
         o.customer_name?.toLowerCase().includes(customerSearch.toLowerCase());
       const matchesPhone = !phoneSearch || o.phone?.includes(phoneSearch);
 
-      return isFulfilled && isToday && matchesSearch && matchesCustomer && matchesPhone;
+      return isFulfilledToday && matchesSearch && matchesCustomer && matchesPhone;
     });
   }, [orders, searchTerm, customerSearch, phoneSearch]);
 
@@ -1223,7 +1214,7 @@ Notes: "${order.notes || "None"}"
                         )
                       }
                     >
-                    {isPickupOrder(order) && <PickupOrderActions order={order}/>}
+                    {isPickupOrder(order) && <PickupOrderActions order={order} testShop={isNamedTestShop(currentShop,order)}/>}
 
                       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-4">
                         <div className="relative flex items-start gap-3 w-full sm:w-auto">
@@ -1414,7 +1405,7 @@ Notes: "${order.notes || "None"}"
                         )}
                       >
                         <span className="text-on-surface-variant font-medium">
-                          {order.product_name}
+                          {ticketItemSummary(order)}
                         </span>
                         {!isPickupOrder(order)&&<span className="text-on-surface font-semibold">
                           R {Number(order.total_price || 0).toFixed(2)}
@@ -2465,18 +2456,19 @@ Notes: "${order.notes || "None"}"
     <div className="space-y-2 md:space-y-3">
       <div className="flex flex-col md:flex-row md:items-center gap-2">
       {compactAvailable&&<div role="group" aria-label="Choose Orders layout" className="flex w-fit max-w-full gap-1 rounded-2xl border border-outline-variant/15 bg-surface-container-low p-1">
-        {([{id:"original",label:"A · Original",description:"Full order cards"},{id:"compact",label:"B · Compact",description:"Quick kitchen view"}] as const).map(option=>
+        {([{id:"original",label:"A · Original",description:"Full cards"},{id:"compact",label:"B · Compact",description:"Quick view"}] as const).map(option=>
           <button key={option.id} type="button" aria-pressed={ordersView===option.id} onClick={()=>chooseOrdersView(option.id)}
             className="relative isolate min-h-11 min-w-0 rounded-xl px-3 py-1 text-left font-bold text-sm transition-colors text-on-surface-variant aria-pressed:text-primary">
             {ordersView===option.id&&<motion.span aria-hidden="true" layoutId={reduceOrderMotion?undefined:"merchant-orders-view-selector"} transition={reduceOrderMotion?{duration:0}:{type:"spring",stiffness:300,damping:28}} className="absolute inset-0 -z-10 rounded-xl bg-surface-container-lowest shadow-sm"/>}
             <span className="block">{option.label}</span><span className="block text-[11px] font-semibold text-on-surface-variant">{option.description}</span>
           </button>)}
       </div>}
-      {!compactView&&<p role="status" className="text-xs text-on-surface-variant rounded-lg bg-surface-container-low/50 px-3 py-2 w-fit max-w-full md:max-w-[42rem] self-start md:self-center">{pickupOrderingEnabled() ? "Confirm actual payment before handover and Collected. Pickup actions require server confirmation." : "Pickup order, payment and collection changes are disabled pending separately approved database activation. Existing management and historical delivery records remain available."}{viewMode==="history"&&!compactView&&<span> Historical delivery records remain available.</span>}</p>}
+      {!compactView&&<p role="status" className="text-xs text-on-surface-variant rounded-lg bg-surface-container-low/50 px-3 py-2 w-fit max-w-full md:max-w-[42rem] self-start md:self-center">{pickupOrderingEnabled() ? "Confirm payment before handing over food. Mark collected only after handover. Changes need confirmation from LocalEats." : "Pickup order changes are not enabled. You can still view orders and history."}{viewMode==="history"&&!compactView&&<span> Historical delivery records remain available.</span>}</p>}
       </div>
       {compactView ? (
       <OrdersFocusedWorkspace
         fixedCompact
+        shop={currentShop}
         realOrders={displayedOrders}
         fakeOrders={fakeOrders}
         completedRealOrders={fulfilledOrdersToday}
@@ -2508,9 +2500,9 @@ Notes: "${order.notes || "None"}"
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="max-w-2xl space-y-0.5">
             <h2 className="font-headline text-xl md:text-2xl font-bold text-on-surface tracking-tight">
-              Orders Management
+              Orders
             </h2>
-
+            {isNamedTestShop(currentShop)&&<p className="text-xs font-bold text-amber-800 dark:text-amber-200">TEST SHOP · saved test orders, not food sales</p>}
           </div>
           
           <div className="hidden md:flex items-center gap-2 shrink-0 relative">
@@ -2543,24 +2535,24 @@ Notes: "${order.notes || "None"}"
             <button
               onClick={() => changeOrderView("active")}
               className={cn(
-                "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
+                "min-h-11 px-4 py-1.5 rounded-full text-xs font-semibold transition-all",
                 viewMode === "active"
                   ? "bg-surface-container-lowest shadow-sm text-primary"
                   : "text-on-secondary-container hover:bg-surface-container-high",
               )}
             >
-              Current Orders
+              Current
             </button>
             <button
               onClick={() => changeOrderView("history")}
               className={cn(
-                "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
+                "min-h-11 px-4 py-1.5 rounded-full text-xs font-semibold transition-all",
                 viewMode === "history"
                   ? "bg-surface-container-lowest shadow-sm text-primary"
                   : "text-on-secondary-container hover:bg-surface-container-high",
               )}
             >
-              Order History
+              History
             </button>
           </div>
 
@@ -2773,7 +2765,7 @@ Notes: "${order.notes || "None"}"
                   <Calendar size={18} className="text-primary shrink-0" />
                   <div>
                     <h4 className="text-xs font-black uppercase tracking-wider text-on-surface">Filter by Date Range</h4>
-                    <p className="text-[10px] text-on-surface-variant font-semibold">Recent verified records only · Up to 250 recent orders plus unfinished orders · South African dates</p>
+                    <p className="text-[10px] text-on-surface-variant font-semibold">Recent records: up to 250 orders plus unfinished orders · South African dates</p>
                   </div>
                 </div>
 
@@ -2831,9 +2823,9 @@ Notes: "${order.notes || "None"}"
 
             <div className="flex items-center justify-between gap-2 mb-0">
               <h3 className="font-headline text-base sm:text-lg min-w-0 font-bold flex items-center gap-1 sm:gap-2">
-                {viewMode === "active" ? "Kitchen queue" : "Order History"}
+                {viewMode === "active" ? "Kitchen queue" : "History"}
                 <span className="bg-primary-fixed text-on-primary-fixed text-xs px-2 sm:px-2.5 py-1 rounded-full whitespace-nowrap">
-                  {displayedOrders.length} Real
+                  {displayedOrders.length} {isNamedTestShop(currentShop)?"Test shop":"Saved"}
                 </span>
                 {canFakeOrders && fakeOrders.length>0 && <span className="rounded-full bg-amber-100 text-amber-900 text-[10px] font-black px-2 py-1">+{fakeOrders.length} FAKE</span>}
               </h3>
@@ -3187,7 +3179,7 @@ Notes: "${order.notes || "None"}"
                         </div>}
 
                         {/* Action buttons with inline input forms */}
-                        {isPickupOrder(order) ? <PickupOrderActions order={order} queueSummary/> : acceptingOrderId === order.id ? (
+                        {isPickupOrder(order) ? <PickupOrderActions order={order} testShop={isNamedTestShop(currentShop,order)} queueSummary/> : acceptingOrderId === order.id ? (
                           <div className="space-y-2 mt-3 pt-3 border-t border-outline-variant/5">
                             <label className="text-[9px] font-bold uppercase tracking-wider text-on-surface-variant/60 block">Order Notes & Custom Message</label>
                             <input
@@ -3417,7 +3409,7 @@ Notes: "${order.notes || "None"}"
                         </div>
 
                         {/* Action buttons with inline input forms */}
-                        {isPickupOrder(order) ? <PickupOrderActions order={order} queueSummary/> : order.status === "accepted" ? (
+                        {isPickupOrder(order) ? <PickupOrderActions order={order} testShop={isNamedTestShop(currentShop,order)} queueSummary/> : order.status === "accepted" ? (
                           preparingOrderId === order.id ? (
                             <div className="space-y-2 mt-3 pt-3 border-t border-outline-variant/5">
                               <label className="text-[9px] font-bold uppercase tracking-wider text-on-surface-variant/60 block">Prep Time (mins)</label>
@@ -3677,7 +3669,7 @@ Notes: "${order.notes || "None"}"
                         {/* Action buttons */}
                         <div className="mt-4 pt-4 border-t-2 border-dashed border-outline-variant/20 flex flex-col items-stretch gap-4">
                           {!isPickupOrder(order)&&<div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>}
-                          {isPickupOrder(order) ? <PickupOrderActions order={order} queueSummary/> : <button
+                          {isPickupOrder(order) ? <PickupOrderActions order={order} testShop={isNamedTestShop(currentShop,order)} queueSummary/> : <button
                             onClick={() => onUpdateStatus(order.id, "completed")}
                             className="w-full mt-4 py-5 bg-blue-600 text-white text-lg md:text-xl font-black uppercase tracking-widest rounded-2xl shadow-xl hover:bg-blue-500 active:scale-95 transition-all cursor-pointer text-center block"
                           >
@@ -3813,7 +3805,7 @@ Notes: "${order.notes || "None"}"
                           <div className="text-center font-mono font-black text-2xl text-on-surface bg-surface-container-high py-2 rounded-xl">TOTAL: R {Number(order.total_price || 0).toFixed(2)}</div>
                           <span className="text-[9px] font-bold text-zinc-500 font-mono uppercase">Done</span>
                         </div>
-                        {isPickupOrder(order) && <PickupOrderActions order={order} compact recoveryOnly/>}
+                        {isPickupOrder(order) && <PickupOrderActions order={order} testShop={isNamedTestShop(currentShop,order)} compact recoveryOnly/>}
 
                         {/* Quick Tag Toggles */}
                         <details className="mt-2 border-t border-outline-variant/10 pt-1 text-xs">

@@ -2,6 +2,14 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.6",
+      "recordedOn": "2026-12-26",
+      "notes": [
+        "Clearer pickup order quantities, South African timestamps, current and earlier tickets, and simulated test-shop payments.",
+        "Simpler verified merchant workflow, with separate payment and handover confirmation; no new ordering or billing authority."
+      ]
+    },
+    {
       "version": "1.0.5",
       "recordedOn": "2026-12-26",
       "notes": [

@@ -21,8 +21,8 @@ test("merchant logout revokes the local authenticated installation before signou
 
 test("Ready but unpaid is not presented as a paid sale or completed handover",()=>{
  assert.match(pickup,/status==="ready_for_pickup" && order.payment_status==="unpaid"/);
- assert.match(pickup,/Ready · awaiting actual payment at the counter/);
- assert.match(pickup,/Do not mark Collected or count this as revenue until payment/);
+ assert.match(pickup,/Awaiting payment. Confirm payment before handing over food/);
+ assert.match(pickup,/Mark collected only after handover. Do not count this as revenue until payment/);
  assert.match(pickup,/status==="ready_for_pickup" && order.payment_status==="paid"/);
  assert.match(pickup,/Paid · Awaiting handover/);
  assert.match(pickup,/Confirm the food has actually been handed to the customer/);

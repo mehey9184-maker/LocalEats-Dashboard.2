@@ -7,7 +7,7 @@ test('A is the original order board by default; B fixes the compact board and re
  assert.match(app,/localStorage.getItem\(ordersViewKey\)==="compact"\?"compact":"original"/);
  assert.match(app,/A · Original/);assert.match(app,/B · Compact/);
  assert.match(app,/compactAvailable&&ordersView==="compact"/);
- assert.match(app,/\{compactView \? \([\s\S]*?<OrdersFocusedWorkspace\s+fixedCompact[\s\S]*?\) : <>[\s\S]*?Orders Management/);
+ assert.match(app,/\{compactView \? \([\s\S]*?<OrdersFocusedWorkspace\s+fixedCompact[\s\S]*?\) : <>[\s\S]*?<h2[^>]*>\s*Orders\s*<\/h2>/);
  assert.match(app,/\)\}\s*<\/div>\s*<\/>\}\s*<div>\s*\{\/\* Cancellation reasons Modal/);
  assert.match(focused,/props.fixedCompact\?"compact"/);
  assert.match(focused,/!props.fixedCompact&&<div/);

@@ -55,7 +55,7 @@ test("L1C-3: incoming fake order enters the four Kanban columns without changing
   assert.match(orders, /<PreviewFakeOrderTrigger/);
   assert.equal((orders.match(/<PreviewFakeOrderCard key=\{order\.id\}/g) ?? []).length, 4);
   assert.match(orders, /displayedOrders\.length === 0 && \(viewMode !== "active" \|\| fakeOrders\.length===0\)/);
-  assert.match(orders, /\{displayedOrders\.length\} Real/);
+  assert.match(orders, /\{displayedOrders\.length\} \{isNamedTestShop\(currentShop\)\?"Test shop":"Saved"\}/);
   assert.match(orders, /\+\{fakeOrders\.length\} FAKE/);
   assert.doesNotMatch(orders, /\[\.\.\.orders,\.\.\.fakeOrders\]|\[\.\.\.fakeOrders,\.\.\.orders\]/);
 });
@@ -184,11 +184,11 @@ test("L1C-3 polish: compact tickets have high-contrast text and a single-line it
 test("L1C-3 polish: Accept and Reject share a safe action group that wraps when narrow",()=>{
   const actions=readFileSync(new URL("../src/components/PickupOrderActions.tsx",import.meta.url),"utf8");
   assert.ok(actions.includes('className="flex flex-wrap w-full items-stretch gap-2 min-w-0"'));
-  assert.ok(actions.includes('"Accept & Prep"'));
+  assert.ok(actions.includes('"Accept order"'));
   assert.ok(actions.includes("label===\"Reject\""));
   assert.ok(actions.includes("Reject fake order (reason required)"));
   assert.ok(actions.includes("w-11 shrink-0 border border-slate-200"));
-  assert.ok(actions.includes("bg-orange-500 hover:bg-orange-600 text-white"));
+  assert.ok(actions.includes("bg-[#c2410c] hover:bg-[#9a3412] text-white"));
   assert.ok(actions.includes("bg-emerald-600 hover:bg-emerald-700 text-white"));
   assert.ok(actions.includes("aria-label={reject ?"));
   assert.ok(actions.includes("const reason=window.prompt"));
@@ -363,8 +363,8 @@ test("P3.1 payment page cannot settle money or fabricate financial PDF records",
     'generateFinancialAndCodReport','Export Financial PDF',
     'jsPDF','autoTable(','localStorage.setItem(','supabase.from('
   ])assert.ok(!pay.includes(forbidden),"P3.1 must not contain unsupported settlement or export: "+forbidden);
-  assert.ok(pay.includes("This page cannot mark a transaction paid, received or settled."));
-  assert.ok(pay.includes("not cash receipts, bank statements or proof of settlement"));
+  assert.ok(pay.includes("This page cannot change payment or settlement status."));
+  assert.ok(pay.includes("not receipts or bank statements"));
   assert.ok(pay.includes('role="note"'));
 });
 
@@ -377,8 +377,8 @@ test("P3.1 order payment flags are read-only and strictly from fresh verified ow
   assert.ok(pay.includes("String(order.shop_id)===String(shopId)"));
   assert.ok(pay.includes('order.delivery_type==="collection"'));
   assert.ok(pay.includes("if(!verified)return []"));
-  assert.ok(pay.includes("Order API: marked paid"));
-  assert.ok(pay.includes("Not independent payment proof"));
+  assert.ok(pay.includes("Marked paid in Orders"));
+  assert.ok(pay.includes("Not proof of payment"));
   assert.ok(pay.includes("Verified order information unavailable"));
   assert.ok(pay.includes("No pickup orders in the verified result"));
   assert.ok(!pay.includes("from \"../lib/supabase\""));
@@ -390,7 +390,7 @@ test("P3.1 order payment flags are read-only and strictly from fresh verified ow
 
 test("P3.1 billing copy is honest, pickup-first, and no live payment features are enabled",()=>{
   const pay=readFileSync(new URL("../src/components/PaymentHistory.tsx",import.meta.url),"utf8");
-  assert.ok(pay.includes("Pickup-first · Customers pay at the shop."));
+  assert.ok(pay.includes("Customers pay at the shop."));
   assert.ok(pay.includes("Online checkout and merchant payouts are not active."));
   const plans=readFileSync(new URL("../src/components/MerchantSubscriptionPlans.tsx",import.meta.url),"utf8");
   assert.ok(pay.includes("<MerchantSubscriptionPlans"));
@@ -409,16 +409,17 @@ test("P3.1 billing copy is honest, pickup-first, and no live payment features ar
   assert.ok(!pay.includes("payment handover"));
 });
 
-test("P3.2 planned Free/Plus/Pro/Premium cards show correct prices without collecting money",()=>{
+test("LE-UX-M01 hides proposed tiers and preserves read-only current plan",()=>{
   const plans=readFileSync(new URL("../src/components/MerchantSubscriptionPlans.tsx",import.meta.url),"utf8");
   const pay=readFileSync(new URL("../src/components/PaymentHistory.tsx",import.meta.url),"utf8");
-  for(const tier of ['{id:"free",name:"Free",price:0}','{id:"plus",name:"Plus",price:199}','{id:"pro",name:"Pro",price:399}','{id:"premium",name:"Premium",price:499}']){
-    assert.ok(plans.includes(tier),"Missing approved plan: "+tier);
-  }
+  assert.ok(plans.includes("followed by one monthly subscription"));
+  assert.ok(!/price:(199|399|499)/.test(plans),"Proposed pricing must not be presented as offers");
+  assert.ok(!plans.includes("PLANS.map"),"No unapproved selectable plans");
+  assert.ok(plans.includes('const activeTier=(["plus","pro","premium"] as const)'),"Verified legacy tiers still render as current plan");
   assert.ok(pay.includes("<MerchantSubscriptionPlans shop={currentShop} verified={"));
   assert.ok(plans.includes("Your current plan"));
   assert.ok(plans.includes("Billing is not active"));
-  assert.ok(plans.includes("Tier benefits and launch dates are not finalized"));
+  assert.ok(plans.includes("The price, start date and benefits are not confirmed"));
   assert.ok(plans.includes("Not available for purchase yet"));
   assert.ok(!plans.includes("onCheckout"));
   assert.ok(!plans.includes("onActivateSubscription"));
@@ -464,7 +465,7 @@ test("P3.2 countdown sample is isolated to the no-write branch Preview",()=>{
   assert.ok(plans.includes('"verified-plan-clock"'));
   assert.ok(plans.includes('data-testid="subscription-expiry-unverified"'));
   assert.ok(plans.includes("Expiry does not automatically suspend the shop."));
-  assert.ok(plans.includes("later, separately approved backend phase"));
+  assert.ok(plans.includes("No payment or renewal can be made here. Shop approval is unchanged."));
 });
 
 test("P3 final: shop-scoped pickup read does not coerce unknown settlement facts",()=>{
@@ -495,10 +496,10 @@ test("P3 final release: no plan or pickup payment label without authenticated cu
 
 test("P3 final UI: Free is an introductory mode, not something a merchant needs to purchase",()=>{
   const plans=readFileSync(new URL("../src/components/MerchantSubscriptionPlans.tsx",import.meta.url),"utf8");
-  assert.ok(plans.includes('plan.id==="free"?"Introductory offer · launch date pending":"Not available for purchase yet"'));
+  assert.ok(plans.includes('Planned three-month free introductory period'));
   assert.ok(plans.includes('text-xs text-on-surface-variant leading-5'));
   assert.ok(plans.includes('min-h-10 rounded-lg'));
-  assert.ok(plans.includes('grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'));
+  assert.ok(plans.includes('Merchant subscription'));
 });
 
 test("Settings S1: eliminate client-side PAN/CVV capture, fake vault confirmation and storage",()=>{
@@ -588,11 +589,11 @@ test("Settings S2 keeps future modules dormant rather than deleting source or al
   assert.ok(app.includes('settingsCategory === "billing"'));
   assert.ok(app.includes('settingsCategory === "operations" && (\n                      <SimpleOpeningHours'));
   assert.ok(app.includes('settingsCategory === "account" && ('));
-  assert.ok(app.includes("App Walkthrough Tour"));
+  assert.ok(app.includes("App guide"));
   assert.ok(app.includes("Payments & Plans"));
   assert.ok(app.includes('currentShop?.owner_id===user.id'));
   assert.ok(app.includes("Shop information is being verified."));
-  assert.ok(app.includes("Change your shop name, photos and address in Storefront Profile."));
+  assert.ok(app.includes("View your shop name, photos and address. Editing is unavailable."));
   const storefront=app.slice(app.indexOf('settingsCategory === "storefront" && ('),app.indexOf('settingsCategory === "account" && (',app.indexOf('settingsCategory === "storefront" && (')));
   assert.ok(!storefront.includes("<LocationSyncIndicator"),"Technical GPS sync controls should not clutter owner Settings");
   assert.ok(app.includes('onClick={()=>setActiveTab("payments")}'));
@@ -606,8 +607,8 @@ test("Settings S2 opening-hours overview cannot claim a fake save or send direct
   assert.ok(view.includes('data-testid="settings-s2-opening-hours"'));
   assert.ok(view.includes('verified && !!shop'));
   assert.ok(view.includes('typeof shop?.is_active==="boolean"'));
-  assert.ok(view.includes("It does not mean that real customer ordering has been activated."));
-  assert.ok(view.includes("The old hours form did not save to the verified shop schedule."));
+  assert.ok(view.includes("Shop availability is verified separately from customer ordering."));
+  assert.ok(view.includes("Weekly hours and holiday scheduling cannot be edited yet."));
   assert.ok(view.includes("No hours or shop status will be changed from this page."));
   assert.ok(view.includes("Shop status cannot be confirmed until your authenticated shop profile is verified."));
   assert.ok(app.includes('currentShop?.owner_id===user.id'));

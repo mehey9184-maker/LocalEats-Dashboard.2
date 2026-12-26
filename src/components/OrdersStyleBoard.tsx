@@ -1,7 +1,8 @@
 import React,{useMemo,useState} from "react";
 import {ChevronDown, ChevronUp, ShoppingBag} from "lucide-react";
 import {motion,AnimatePresence,useReducedMotion} from "framer-motion";
-import type {Order} from "../types";
+import {isNamedTestShop,ticketItemSummary} from "../services/merchantPickupPresentation";
+import type {Shop,Order} from "../types";
 import {isPickupOrder,pickupPaymentLabel,merchantOrderReference} from "../services/merchantPickupPolicy";
 import {PickupOrderActions} from "./PickupOrderActions";
 import {OrderArrival} from "./OrderArrival";
@@ -27,18 +28,20 @@ const stageFor=(entry:BoardEntry):Stage=>{
 const money=(v:unknown)=>v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))?`R ${Number(v).toFixed(2)}`:"Amount unavailable";
 
 
-function RealOrderTicket({order,style,index,renderRealOrder}:{
- order:Order;style:OrderBoardStyle;index:number;renderRealOrder:(order:Order,index:number)=>React.ReactNode
+function RealOrderTicket({order,style,index,renderRealOrder,shop}:{
+ shop?:Shop|null;order:Order;style:OrderBoardStyle;index:number;renderRealOrder:(order:Order,index:number)=>React.ReactNode
 }){
  const [expanded,setExpanded]=useState(false);
  const roomy=style==="expediter";
  const pickup=isPickupOrder(order);
+ const testShop=isNamedTestShop(shop,order);
  return <article data-testid="styled-real-order" className={
    `min-w-0 overflow-hidden bg-surface-container-lowest border border-outline-variant/30 shadow-sm ${roomy?"p-3.5 rounded-2xl space-y-2.5":"p-2.5 rounded-xl space-y-1.5"}`
  }>
    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0">
      <div className="min-w-0">
        <p className="font-mono text-[12px] font-bold text-slate-900 dark:text-zinc-100 break-all">#{pickup ? merchantOrderReference(order) : String(order.id).slice(-9).toUpperCase()}</p>
+       {testShop&&<p className="text-[11px] font-bold text-amber-800 dark:text-amber-200">TEST SHOP · simulation</p>}
        {roomy&&<p className="text-[11px] font-semibold text-on-surface-variant mt-1">{pickup?"Counter pickup":"Existing order"}</p>}
      </div>
      {!expanded&&<OrderArrival createdAt={order.created_at} status={order.status}/>}
@@ -48,12 +51,12 @@ function RealOrderTicket({order,style,index,renderRealOrder}:{
      <p className="font-bold tabular-nums text-right text-slate-900 dark:text-zinc-100 text-[14px] max-w-[7rem] [overflow-wrap:anywhere]">{money(order.total_price)}</p>
    </div>
    <p className={`text-on-surface-variant font-semibold [overflow-wrap:anywhere] ${roomy?"text-xs":"text-[11px]"}`}>
-     <ShoppingBag size={12} className="inline-block mr-1" aria-hidden="true"/>{order.product_name||"Open full order for items"}
+     <ShoppingBag size={12} className="inline-block mr-1" aria-hidden="true"/>{ticketItemSummary(order)}
    </p>
    <OrderCustomerNote order={order} compact={!roomy}/>
    {pickup && !expanded ? <div className={roomy?"rounded-xl bg-surface-container-low/50 p-2":"rounded-lg bg-surface-container-low/50 p-1.5"}>
-     {!roomy&&<p className="text-[12px] font-medium text-on-surface-variant mb-1">{pickupPaymentLabel(order)}</p>}
-     <PickupOrderActions order={order} compact={!roomy}/>
+     {!roomy&&<p className="text-[12px] font-medium text-on-surface-variant mb-1">{testShop?(order.payment_status==="paid"?"Simulated payment confirmed":"Simulated payment pending"):pickupPaymentLabel(order)}</p>}
+     <PickupOrderActions order={order} compact={!roomy} testShop={testShop}/>
    </div>:!pickup && !expanded ? <span className="text-[11px] text-on-surface-variant">Existing order · view details</span> : null}
    {expanded&&<div className="border-t border-outline-variant/15 pt-3 min-w-0" onClick={e=>e.stopPropagation()}>
      {renderRealOrder(order,index)}
@@ -65,8 +68,8 @@ function RealOrderTicket({order,style,index,renderRealOrder}:{
  </article>;
 }
 
-export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onDemoAction,renderRealOrder,stageFilter}:{
- entries:BoardEntry[];completedEntries?:BoardEntry[];style:OrderBoardStyle;
+export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onDemoAction,renderRealOrder,stageFilter,shop}:{
+ shop?:Shop|null;entries:BoardEntry[];completedEntries?:BoardEntry[];style:OrderBoardStyle;
  viewMode:"active"|"history";onDemoAction:PreviewTestPickupAction;
  renderRealOrder:(order:Order,index:number)=>React.ReactNode;
  stageFilter:"all"|"pending"|"preparing"|"ready";
@@ -97,13 +100,13 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
  },[allEntries]);
 
  const renderEntry=(entry:BoardEntry,index:number)=><motion.div key={`${entry.kind}:${entry.order.id}`} data-order-ticket={entry.order.id} layout={reduced?false:"position"} initial={reduced?false:{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,transition:{duration:reduced?0:0.18}}} transition={{layout:{duration:reduced?0:0.5,ease:[0.4,0,0.2,1]},opacity:{duration:reduced?0:0.18},y:{duration:reduced?0:0.22}}} className="min-w-0 relative">
-  {entry.kind==="fake"?<PreviewFakeOrderCard order={entry.order} onDemoAction={onDemoAction} variant={style}/>:<RealOrderTicket order={entry.order} style={style} index={index} renderRealOrder={renderRealOrder}/>}
+  {entry.kind==="fake"?<PreviewFakeOrderCard order={entry.order} onDemoAction={onDemoAction} variant={style}/>:<RealOrderTicket order={entry.order} style={style} index={index} renderRealOrder={renderRealOrder} shop={shop}/>}
  </motion.div>;
 
  if(viewMode==="history"){
    const shown=allEntries.slice(0,visibleHistory);
    return <section data-testid="style-history-list" className="space-y-3">
-     <p className="text-xs text-on-surface-variant">History uses your selected ticket style.{allEntries.some(e=>e.kind==="fake")?" Fake results are browser-only.":""}</p>
+     {allEntries.some(e=>e.kind==="fake")&&<p className="text-xs text-on-surface-variant">Test orders stay in this browser.</p>}
      <div className={`relative grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 min-w-0 ${roomy?"gap-4":"gap-2"}`}>
        <AnimatePresence initial={false} mode="popLayout">{shown.map(renderEntry)}</AnimatePresence>
      </div>
@@ -142,8 +145,8 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${lane.dot}`}/>
              <h3 className={`min-w-0 [overflow-wrap:anywhere] font-bold text-on-surface ${roomy?"text-xs":"text-[11px]"}`}>{lane.label}</h3>
            </div>
-           <span className="shrink-0 rounded-full bg-surface-container-lowest dark:bg-zinc-800 border border-outline-variant/10 px-2 py-1 text-[10px] font-bold tabular-nums text-on-surface" aria-label={`${counts[lane.key].real} real and ${counts[lane.key].fake} fake orders`}>
-             {counts[lane.key].real} real{counts[lane.key].fake>0?` · ${counts[lane.key].fake} test`:""}
+           <span className="shrink-0 rounded-full bg-surface-container-lowest dark:bg-zinc-800 border border-outline-variant/10 px-2 py-1 text-[10px] font-bold tabular-nums text-on-surface" aria-label={`${counts[lane.key].real} ${isNamedTestShop(shop)?"saved test shop":"saved"} orders and ${counts[lane.key].fake} browser samples`}>
+             {counts[lane.key].real} {isNamedTestShop(shop)?"test":"orders"}{counts[lane.key].fake>0?` · ${counts[lane.key].fake} sample`:""}
            </span>
          </header>
          <div className={`relative min-w-0 flex flex-col ${roomy?"gap-3":"gap-2"}`}>

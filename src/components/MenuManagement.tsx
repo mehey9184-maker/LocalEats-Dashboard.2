@@ -557,7 +557,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
   return (
     <div className="w-full space-y-6">
-      {activeMenuSection==="list"&&<p className="text-xs text-on-surface-variant" role="status">{editableShop?(editableShop.menu_photos_enabled===true?"Edit names, prices, descriptions, categories, availability and compressed photos. Stock and dietary editing are not yet available.":"Edit names, prices, descriptions, categories and availability. Photo, stock and dietary editing are not yet available."):"Menu is read-only until secure menu editing is enabled for your shop."}</p>}
+      {activeMenuSection==="list"&&<p className="text-xs text-on-surface-variant" role="status">{editableShop?(editableShop.menu_photos_enabled===true?"Edit items, prices, availability and photos. Stock and dietary editing are not available yet.":"Edit items, prices and availability. Photos, stock and dietary editing are not available yet."):"Menu is read-only until secure menu editing is enabled for your shop."}</p>}
       {menuError && <p role="alert" className="text-sm font-semibold text-error">{menuError}</p>}
       {/* Background Revalidating Indicator */}
       {isBackgroundSyncing && (
@@ -575,10 +575,10 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
         <div>
           <h2 className="text-xl font-extrabold text-on-surface flex items-center gap-2">
             <UtensilsCrossed size={22} className="text-primary" />
-            <span>Menu & inventory</span>
+            <span>Menu</span>
           </h2>
           <p className="text-xs text-on-surface-variant mt-1">
-            Items, prices and availability.
+            Manage food, prices and availability.
           </p>
         </div>
 
