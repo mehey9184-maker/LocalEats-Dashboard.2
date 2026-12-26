@@ -8,6 +8,7 @@ import {MerchantApi} from "../services/MerchantApi";
 import {pickupOrderingEnabled,type PickupAction} from "../services/merchantPickupPolicy";
 import {pickupState,pickupPaymentLabel,pickupAmountLabel,merchantOrderReference} from "../services/merchantPickupPolicy";
 import {isMerchantPreviewSimulatorEnabled} from "../services/merchantPreviewSimulator";
+import {pickupPaymentMethodLabel,pickupPaymentConfirmationPrompt,pickupCollectionLabel} from "../services/merchantPickupPresentation";
 import {pickupNeedsUncollectedAttention,pickupUnpaidWaitingMinutes} from "../services/pickupNoShow";
 
 type SimulatedTransition = (action: PickupAction, extra: Record<string,unknown>) => Promise<void> | void;
@@ -31,6 +32,8 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
    typeof order?.id==="string" && /^FAKE-L1C3-[0-9]+$/.test(order.id);
  let status:string;
  try{status=pickupState(order);}catch{return <p role="alert" className="text-xs text-amber-700">Pickup state unavailable. Required schema is not installed; no action was saved.</p>;}
+ const methodLabel=pickupPaymentMethodLabel(order);
+ const collectedLabel=pickupCollectionLabel(order);
  const awaitingHandover=status==="ready_for_pickup" && order.payment_status==="paid";
  const needsFollowUp=!simulated && !testShop && order.delivery_type==="collection" && !!order.id &&
    !String(order.id).startsWith("FAKE-") && pickupNeedsUncollectedAttention(order);
@@ -55,8 +58,11 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
    if(!reason?.trim())return;extra.reason=reason;
   }
   if(action==="confirm_payment"){
-   if(!window.confirm(simulated ? "TEST ONLY: Simulate a cash/card payment? No real money will be recorded." : testShop ? "TEST SHOP: record simulated payment only for this order? No actual money should change hands." : "Confirm you have actually received payment at the shop?"))return;
-   extra.payment_method=label.includes("cash") ? "cash" : "card_machine";
+   const actualMethod=label.includes("cash") ? "cash" : "card_machine";
+   const prompt=pickupPaymentConfirmationPrompt(order,actualMethod,testShop,simulated);
+   if(!prompt){setError("Payment amount or order state unavailable. Refresh before confirming payment.");return;}
+   if(!window.confirm(prompt))return;
+   extra.payment_method=actualMethod;
   }
   if(action==="collect"){
    if(!window.confirm(simulated ? "TEST ONLY: Simulate food handover? Nothing will be marked collected in the real system." : testShop ? "TEST SHOP: record simulated collection of this order? No physical food is required." : "Confirm the food has actually been handed to the customer?"))return;
@@ -102,6 +108,8 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
   {testShop&&!compact&&<p className="text-xs font-bold text-amber-800 dark:text-amber-200">TEST SHOP · simulated fulfillment</p>}
   {simulated && !compact && <p className="text-[10px] font-bold text-amber-900 dark:text-amber-200">Sample pickup · No real order</p>}
   {!compact && !awaitingHandover && <p className="text-[12px] leading-5 font-semibold text-slate-700 dark:text-zinc-200">{queueSummary?null:<>Pickup · {status==="collected" ? "Collected" : status==="ready_for_pickup" ? "Ready" : status} · </>}{status==="cancelled"&&order.payment_status==="unpaid"?"No payment recorded":testShop?(order.payment_status==="paid"?"Simulated payment confirmed":"Simulated payment pending"):pickupPaymentLabel(order)}</p>}
+  {methodLabel&&<p className="text-xs font-semibold text-on-surface-variant">{methodLabel}</p>}
+  {collectedLabel&&<p className="text-xs font-semibold text-on-surface-variant">{collectedLabel}</p>}
   {awaitingHandover && <p role="status" className="text-xs font-bold text-slate-800 dark:text-slate-100">{testShop?"Simulated payment · Awaiting simulated handover":"Paid · Awaiting handover"}</p>}
   {!compact && <p className="text-xs">{testShop?pickupAmountLabel(order).replace("Pay at shop:","Simulated order total:"):status==="cancelled"?pickupAmountLabel(order).replace("Pay at shop:","Order total:"):status==="collected"?pickupAmountLabel(order).replace("Pay at shop:","Paid at shop:"):pickupAmountLabel(order)}</p>}
   {!recoveryOnly && needsFollowUp ? <div className="text-xs text-amber-800 dark:text-amber-200 space-y-1">

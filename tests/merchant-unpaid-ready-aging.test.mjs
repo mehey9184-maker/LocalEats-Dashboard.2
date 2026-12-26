@@ -36,7 +36,8 @@ test("future or malicious clock timestamps do not invent payment facts",()=>{
 test("existing merchant actions keep separate actual payment and food-handover confirmations",()=>{
  const source=readFileSync("src/components/PickupOrderActions.tsx","utf8");
  assert.match(source,/pickupNeedsUncollectedAttention\(order\)/);
- assert.match(source,/confirm you have actually received payment|Confirm you have actually received payment/i);
+ assert.match(source,/pickupPaymentConfirmationPrompt\(order,actualMethod,testShop,simulated\)/);
+ assert.match(readFileSync("src/services/merchantPickupPresentation.ts","utf8"),/Confirm you have actually received payment/i);
  assert.match(source,/Confirm the food has actually been handed to the customer/);
  assert.match(source,/merchant-pickup-order-confirmed/);
 });

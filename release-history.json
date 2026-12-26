@@ -2,6 +2,14 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.7",
+      "recordedOn": "2026-12-26",
+      "notes": [
+        "All kitchen stages remain visible on mobile as pickups move between stages.",
+        "Clear customer-selected payment method, exact confirmation amount, recorded method and verified South African collection time."
+      ]
+    },
+    {
       "version": "1.0.6",
       "recordedOn": "2026-12-26",
       "notes": [

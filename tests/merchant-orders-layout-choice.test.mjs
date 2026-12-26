@@ -22,6 +22,7 @@ test('presentation can be selected on live merchant domain without granting fake
  assert.doesNotMatch(view,/VITE_PICKUP_ORDERING_ENABLED/);
  const actions=read('src/components/PickupOrderActions.tsx');
  assert.match(actions,/const canAct=simulated \|\| pickupOrderingEnabled\(\)/);
- assert.match(actions,/actually received payment at the shop/);
+ assert.match(actions,/pickupPaymentConfirmationPrompt\(order,actualMethod,testShop,simulated\)/);
+ assert.match(read("src/services/merchantPickupPresentation.ts"),/actually received payment at the shop/);
  assert.match(actions,/food has actually been handed to the customer/);
 });
