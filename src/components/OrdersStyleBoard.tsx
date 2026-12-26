@@ -74,7 +74,6 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
  renderRealOrder:(order:Order,index:number)=>React.ReactNode;
  stageFilter:"all"|"pending"|"preparing"|"ready";
 }){
- const [mobileStage,setMobileStage]=useState<Stage>("pending");
  const reduced=useReducedMotion();
  const visibilityKey=style+"|"+viewMode+"|"+stageFilter;
  const initialLanes:Record<Stage,number>={pending:6,preparing:6,ready:6,fulfilled:6};
@@ -122,24 +121,16 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
 
  const shownLanes=stageFilter==="all"?LANES:LANES.filter(l=>l.key===stageFilter);
  return <section data-testid="dual-style-kanban" data-style={style} className="min-w-0 space-y-2">
-   <div className="flex items-center justify-between gap-2 md:hidden">
-     <p className="text-[11px] font-bold text-on-surface-variant">Kitchen stages</p>
-     <span className="text-[11px] text-on-surface-variant">Choose a stage</span>
-   </div>
-   {stageFilter==="all"&&<div role="tablist" aria-label="Mobile kitchen lane" className="flex md:hidden gap-1.5 overflow-x-auto pb-2 max-w-full">
-     {LANES.map(lane=><button key={lane.key} type="button" role="tab"
-       aria-selected={mobileStage===lane.key} onClick={()=>setMobileStage(lane.key)}
-       className="le-compact-target shrink-0 text-xs font-bold tabular-nums">
-       <span className={`le-compact-visual border ${mobileStage===lane.key?"bg-primary text-on-primary border-primary":"bg-surface-container-low border-outline-variant/10 text-on-surface"}`}>{lane.short} {counts[lane.key].real+counts[lane.key].fake}</span>
-     </button>)}
-   </div>}
    <div className={`grid min-w-0 items-start grid-cols-1 ${shownLanes.length===1?"":"md:grid-cols-2 2xl:grid-cols-4"} ${compact?"gap-2 lg:gap-3":"gap-3 lg:gap-4"}`}>
      {shownLanes.map(lane=>{
        const stageEntries=allEntries.filter(e=>stageFor(e)===lane.key);
        const limited=stageEntries.slice(0,visibleByLane[lane.key]);
-       const isMobileHidden=stageFilter==="all"&&mobileStage!==lane.key;
+       // All means every populated stage on mobile, too. Keep desktop columns intact.
+       // An explicit stage filter still shows its empty state. When truly empty, show New.
+       const hideEmptyOnMobile=stageFilter==="all"&&stageEntries.length===0&&
+         (allEntries.length>0||lane.key!=="pending");
        return <section key={lane.key} data-testid={`lane-${lane.key}`}
-         className={`min-w-0 flex flex-col overflow-hidden border border-outline-variant/15 ${roomy?`rounded-2xl p-3 bg-surface-container-low/80 dark:bg-zinc-900/60`:`rounded-xl p-2 bg-surface-container-low/70 dark:bg-zinc-900/50`} ${isMobileHidden?"hidden md:flex":"flex"}`}>
+         className={`min-w-0 flex flex-col overflow-hidden border border-outline-variant/15 ${roomy?`rounded-2xl p-3 bg-surface-container-low/80 dark:bg-zinc-900/60`:`rounded-xl p-2 bg-surface-container-low/70 dark:bg-zinc-900/50`} ${hideEmptyOnMobile?"hidden md:flex":"flex"}`}>
          <header className={`sticky top-0 z-10 flex items-center justify-between gap-2 min-w-0 ${roomy?"pb-3 px-1":"pb-2 px-0.5"}`}>
            <div className="flex min-w-0 gap-2 items-center">
              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${lane.dot}`}/>

@@ -26,7 +26,8 @@ const freeze={
  'src/components/MenuManagement.tsx': [121,'d53d9744'],
  'src/components/Marketing.tsx': [246,'13f2c59f'],
  'src/components/OrdersFocusedWorkspace.tsx': [67,'4b00c149'],
- 'src/components/OrdersStyleBoard.tsx': [39,'9fdc696c'],
+ // F1 owner-approved: remove redundant mobile-only stage tabs and hide only empty mobile lanes.
+ 'src/components/OrdersStyleBoard.tsx': [33,'3188a1b7'],
  'src/components/MerchantMobileNavigation.tsx': [16,'7d07c90f'],
  'src/components/OrdersManagement.tsx': [657,'2401913a'],
  'src/components/DashboardOverview.tsx': [253,'b494637c'],

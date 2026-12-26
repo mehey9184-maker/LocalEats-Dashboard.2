@@ -1,3 +1,4 @@
+import {merchantOrderReference} from "./merchantPickupPolicy.ts";
 import {merchantHistoryDate} from "./merchantOrderPresentation.ts";
 
 // View-only label from the verified shop already supplied to the merchant page.
@@ -36,4 +37,39 @@ export function terminalOnMerchantDay(order:{status:string;delivery_type?:string
  }
  // Legacy deliveries do not share that immutable terminal contract.
  return ticketDayLabel(order.completed_at,now)==="Today";
+}
+
+type PickupPaymentDisplay={id:string;delivery_type?:unknown;pickup_status?:unknown;status?:unknown;payment_status?:unknown;payment_method?:unknown;total_price?:unknown};
+const methodName=(method:unknown):string|null=>method==="cash"?"Cash":method==="card_machine"?"Card machine":null;
+
+// The server stores the requested method until payment, then replaces it with the method actually received.
+export function pickupPaymentMethodLabel(order:PickupPaymentDisplay):string|null {
+ if(order.delivery_type!=="collection")return null;
+ const method=methodName(order.payment_method);
+ if(order.payment_status==="unpaid")return method?`Customer chose: ${method}`:"Customer payment choice unavailable";
+ if(order.payment_status==="paid")return method?`Paid by: ${method}`:"Recorded payment method unavailable";
+ return null;
+}
+
+export function pickupPaymentConfirmationPrompt(order:PickupPaymentDisplay,actualMethod:"cash"|"card_machine",testShop:boolean,simulated=false):string|null {
+ const method=methodName(actualMethod);
+ if(order.delivery_type!=="collection"||order.payment_status!=="unpaid"||
+   (order.pickup_status??order.status)!=="ready_for_pickup"||!method||
+   typeof order.total_price!=="number"||!Number.isFinite(order.total_price)||order.total_price<0)return null;
+ const original=methodName(order.payment_method);
+ const mismatch=original&&original!==method?`\nCustomer chose ${original}; you selected ${method}. Confirm the actual method received.`:"";
+ const instruction=simulated?"TEST ONLY: Simulate payment; no real money will be recorded.":
+   testShop?"TEST SHOP: Record simulated payment only. No actual money should change hands.":
+   "Confirm you have actually received payment at the shop?";
+ return `${instruction}\nOrder #${merchantOrderReference(order)} · R ${order.total_price.toFixed(2)} · ${method}${mismatch}`;
+}
+
+const collectionTime=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Johannesburg",hourCycle:"h23",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+export function pickupCollectionLabel(order:{status?:unknown;delivery_type?:unknown;pickup_status?:unknown;completed_at?:string;updated_at?:string;created_at?:string;payment_status?:unknown;revision?:unknown},now=Date.now()):string|null {
+ // Same immutable terminal contract as terminalOnMerchantDay. Other timestamps may describe a different action.
+ if(order.delivery_type!=="collection"||order.status!=="completed"||order.pickup_status!=="collected"||
+   order.payment_status!=="paid"||order.revision!==4)return null;
+ const value=order.completed_at||order.updated_at;
+ if(!value||!ticketDayLabel(value,now)||(order.created_at&&Number.isFinite(Date.parse(order.created_at))&&Date.parse(value)<Date.parse(order.created_at)))return null;
+ return `Collected: ${collectionTime.format(new Date(value)).replace(" at ",", ")} SAST`;
 }

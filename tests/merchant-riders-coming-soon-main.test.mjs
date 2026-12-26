@@ -92,7 +92,8 @@ test("L1C-3: actual pickup buttons are shared; simulated actions cannot invoke M
   assert.match(actions, /\} else \{\s*await MerchantApi\.transitionPickupOrder\(apiOrder,action,extra\)/);
   assert.ok(actions.includes('const simulated=!!onSimulate && isMerchantPreviewSimulatorEnabled()'));
   assert.ok(actions.includes('const canAct=simulated || pickupOrderingEnabled()'));
-  assert.match(actions, /TEST ONLY: Simulate a cash\/card payment/);
+  assert.match(actions, /pickupPaymentConfirmationPrompt\(order,actualMethod,testShop,simulated\)/);
+  assert.match(readFileSync(new URL("../src/services/merchantPickupPresentation.ts",import.meta.url),"utf8"), /TEST ONLY: Simulate payment; no real money will be recorded/);
   assert.match(actions, /TEST ONLY: Simulate food handover/);
 });
 
@@ -123,7 +124,9 @@ test("L1C-3: large test batches are bounded and mobile lanes do not overflow", (
   assert.ok(board.includes("pending:6,preparing:6,ready:6,fulfilled:6"));
   assert.ok(board.includes("slice(0,visibleByLane[lane.key])"));
   assert.ok(board.includes("Show 6 more"));
-  assert.ok(board.includes('role="tablist" aria-label="Mobile kitchen lane"'));
+  assert.ok(board.includes('hideEmptyOnMobile?"hidden md:flex":"flex"'));
+  assert.ok(!board.includes("mobileStage"),"All must not silently hide populated mobile lanes");
+  assert.ok(focused.includes('aria-label="Queue status"'));
   assert.ok(board.includes("min-w-0"));
   assert.ok(!board.includes("w-[400px]"));
   assert.ok(!board.includes("min-h-[500px]"));

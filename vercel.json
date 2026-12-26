@@ -7,6 +7,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "review/merchant-qa-refinements-20261226": false,
       "review/le-ux-m01-20261226": false,
       "review/checkout-compatibility-rehearsal-20261226": false,
       "integration/customer-api-read-compat": false,
