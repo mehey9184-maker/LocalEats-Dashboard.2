@@ -37,7 +37,6 @@ import {
   Users,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
   Store,
   ChevronRight,
   Bike,
@@ -537,7 +536,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
   }, [orders, timeframe, chartMetric]);
 
   const greeting = useMemo(() => {
-    const hour = new Date().getHours();
+    const hour = Number(new Intl.DateTimeFormat("en-ZA",{timeZone:"Africa/Johannesburg",hour:"numeric",hourCycle:"h23"}).format(new Date()));
     if (hour < 12) return "Good Morning";
     if (hour < 18) return "Good Afternoon";
     return "Good Evening";
@@ -571,18 +570,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
   const todayOrders = useMemo(() => orders.filter(order=>pickupDayKey(order.created_at)===pickupDayKey(Date.now())),[orders]);
 
   const todayOrdersCount = todayOrders.length;
-
-  const yesterdayOrdersCount = useMemo(() => {
-    const yesterday=pickupDayKey(Date.now()-24*60*60*1000);
-    return orders.filter(order=>pickupDayKey(order.created_at)===yesterday).length;
-  },[orders]);
-
-  const todayTrendIsPositive = todayOrdersCount >= yesterdayOrdersCount;
-  const todayTrendText = yesterdayOrdersCount === 0
-    ? "No yesterday rows loaded"
-    : todayOrdersCount >= yesterdayOrdersCount
-      ? `+${todayOrdersCount - yesterdayOrdersCount} vs yesterday`
-      : `-${yesterdayOrdersCount - todayOrdersCount} vs yesterday`;
 
   const activeMenuItemsCount = useMemo(() => {
     return menuItems.filter(item => item.is_available).length;
@@ -651,7 +638,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         <p>{orderReadState==="failed" ? "Pickup statuses could not be refreshed. Open Orders to review the last confirmed statuses and retry." : "Loading verified pickup statuses…"}</p>
         <button type="button" onClick={()=>onNavigate("orders")} className="min-h-11 mt-2 px-3 font-bold underline">Open Orders</button>
       </div>}
-      {orderReadState==="fresh"&&<p role="status" className="text-xs font-medium text-on-surface-variant">Order counts and values use loaded inbox records only, not complete sales history.</p>}
+      {orderReadState==="fresh"&&<p role="status" className="text-xs font-medium text-on-surface-variant">Summary of loaded orders, not full sales history.</p>}
       <motion.section
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -674,7 +661,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               )}
             </div>
             <p className="text-sm text-on-surface-variant font-medium">
-              Today’s kitchen overview.
+              Your kitchen today.
             </p>
           </div>
 
@@ -685,35 +672,37 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
             <div className="flex bg-surface-container-low p-1 rounded-xl border border-outline-variant/10 shadow-xs justify-center sm:justify-start">
               <button
                 type="button"
+                aria-pressed={layoutMode === "compact"}
                 onClick={() => {
                   setLayoutMode("compact");
                   optionalStorageSet("localeats_dashboard_layout", "compact");
-                  toast.success("Switched to clean Minimalist view");
+                  toast.success("Simple view");
                 }}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer",
+                  "min-h-11 px-3 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer",
                   layoutMode === "compact"
                     ? "bg-primary text-white shadow-sm"
                     : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
                 )}
               >
-                <span>Minimalist</span>
+                <span>Simple</span>
               </button>
               <button
                 type="button"
+                aria-pressed={layoutMode === "advanced"}
                 onClick={() => {
                   setLayoutMode("advanced");
                   optionalStorageSet("localeats_dashboard_layout", "advanced");
-                  toast.success("Switched to Advanced Analytics view");
+                  toast.success("Detailed view");
                 }}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer",
+                  "min-h-11 px-3 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer",
                   layoutMode === "advanced"
                     ? "bg-primary text-white shadow-sm"
                     : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
                 )}
               >
-                <span>Advanced</span>
+                <span>Detailed</span>
               </button>
             </div>
 
@@ -743,7 +732,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
       {/* Storefront Ownership Sync & Repair Card */}
       <details open={!currentShop ? true : undefined} className="bg-surface-container-low border border-outline-variant/10 rounded-2xl p-4 shadow-sm">
-        <summary className="cursor-pointer text-sm font-bold text-on-surface">{currentShop ? "Store linked · Ownership settings" : "Verify store ownership"}</summary>
+        <summary className="cursor-pointer text-sm font-bold text-on-surface">{currentShop ? "Shop linked · Verify details" : "Verify store ownership"}</summary>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4">
         <div className="flex items-center gap-4">
           <div className="p-3 bg-emerald-500/10 text-emerald-600 rounded-2xl shrink-0">
@@ -829,26 +818,23 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
       {/* "At a Glance" Top Status Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        {/* Today's inbox orders Card */}
+        {/* Today's loaded orders Card */}
         <motion.div
           whileHover={{ y: -4 }}
           className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
         >
           <div className="flex justify-between items-start">
-            <p className="text-xs font-semibold text-on-surface-variant">Today's inbox orders</p>
+            <p className="text-xs font-semibold text-on-surface-variant">Today's loaded orders</p>
             <div className="p-2 bg-orange-500/10 rounded-xl text-orange-500">
               <ReceiptText size={18} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
+          <div className="mt-4 flex flex-wrap items-baseline gap-2">
             <span className={cn("font-black text-on-surface tracking-tight",orderReadState==="fresh" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
               {orderReadState==="fresh" ? todayOrdersCount : orderReadState==="failed" ? "Unavailable" : "Loading…"}
             </span>
-            <span className={cn(
-              "text-[10px] font-black px-2 py-0.5 rounded-full flex items-center gap-1",
-              todayTrendIsPositive ? "bg-emerald-500/15 text-emerald-500" : "bg-rose-500/15 text-rose-500"
-            )}>
-              {orderReadState==="fresh" ? `${todayTrendIsPositive ? "↑" : "↓"} ${todayTrendText}` : "Open Orders to verify"}
+            <span className="text-xs font-medium text-on-surface-variant">
+              {orderReadState==="fresh" ? "Loaded orders" : "Open Orders to check"}
             </span>
           </div>
           <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-orange-500 to-rose-500 opacity-80" />
@@ -876,18 +862,18 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
           <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500 opacity-80" />
         </motion.div>
 
-        {/* Active Menu Items Card */}
+        {/* Available menu items Card */}
         <motion.section aria-label="Menu availability"
           whileHover={{ y: -4 }}
           className="bg-surface-container-low/95 dark:bg-surface-container/95 border border-outline-variant/30 rounded-[20px] p-4 md:p-6 shadow-sm relative overflow-hidden"
         >
           <div className="flex justify-between items-start">
-            <p className="text-xs font-semibold text-on-surface-variant">Active Menu Items</p>
+            <p className="text-xs font-semibold text-on-surface-variant">Available menu items</p>
             <div className="p-2 bg-blue-500/10 rounded-xl text-blue-500">
               <Pizza size={18} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
+          <div className="mt-4 flex flex-wrap items-baseline gap-2">
             <span className={cn("font-black text-on-surface tracking-tight",menuReadState==="ready" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
               {menuReadState==="ready" ? activeMenuItemsCount : menuReadState==="failed" ? "Unavailable" : "Loading…"}
             </span>
@@ -910,7 +896,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
               <UtensilsCrossed size={18} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
+          <div className="mt-4 flex flex-wrap items-baseline gap-2">
             <span className={cn("font-black text-on-surface tracking-tight",orderReadState==="fresh" ? "text-2xl md:text-3.5xl" : "text-sm md:text-base")}>
               {orderReadState==="fresh" ? readyForPickup : orderReadState==="failed" ? "Unavailable" : "Loading…"}
             </span>
@@ -1001,8 +987,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
               <p className="text-xs md:text-sm text-on-surface-variant font-medium leading-relaxed max-w-xl">
                 {currentShop.is_active
-                  ? pickupOrderingEnabled() ? "Your shop is marked available. Pickup actions require API confirmation; payment and handover are separate." : "Your shop is marked available. Customers can browse eligible menus. Pickup checkout is temporarily disabled pending database activation."
-                  : "Your shop is marked unavailable. Customers cannot place new pickup orders while it is unavailable."}
+                  ? pickupOrderingEnabled() ? "Your shop is available. Confirm payment and collection separately in Orders." : "Your shop is available to browse. Pickup ordering is not enabled."
+                  : "New pickup orders are unavailable while your shop is paused."}
               </p>
 
               {currentShop.availability_override_until && currentShop.is_active && <p className="text-xs text-on-surface-variant">Open outside hours until {new Intl.DateTimeFormat("en-ZA",{timeZone:"Africa/Johannesburg",hour:"2-digit",minute:"2-digit"}).format(new Date(currentShop.availability_override_until))} SAST. You can close early.</p>}
@@ -1012,24 +998,24 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 </p>
               )}
 
-              {currentShop.updated_at ? (
-                <p className="text-[10px] font-mono font-black text-emerald-500 flex items-center gap-1.5 pt-1 uppercase tracking-widest">
+              {currentShop.updated_at && Number.isFinite(Date.parse(currentShop.updated_at)) ? (
+                <p className="text-xs font-medium text-on-surface-variant flex items-center gap-1.5 pt-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Store Status: Synced & Saved ({new Date(currentShop.updated_at).toLocaleDateString()} {new Date(currentShop.updated_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})})
+                  Recorded update: {new Date(currentShop.updated_at).toLocaleString("en-ZA", {dateStyle:"medium", timeStyle:"short", timeZone:"Africa/Johannesburg"})} SAST
                 </p>
               ) : (
-                <p className="text-[10px] font-mono font-black text-amber-500 flex items-center gap-1.5 pt-1 uppercase tracking-widest">
+                <p className="text-xs font-medium text-on-surface-variant flex items-center gap-1.5 pt-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500/80 animate-pulse" />
-                  Availability read from API · Last update time unavailable
+                  Last update time unavailable
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row items-center gap-3 justify-center shrink-0 min-w-[200px] relative z-10 border-t md:border-t-0 md:border-l border-outline-variant/10 pt-4 md:pt-0 md:pl-6">
+          <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row items-center gap-3 justify-center shrink-0 w-full md:w-auto md:min-w-[200px] relative z-10 border-t md:border-t-0 md:border-l border-outline-variant/10 pt-4 md:pt-0 md:pl-6">
             <div className="text-center md:text-right lg:text-center w-full">
               <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide block mb-1.5">
-                Shop Status Control
+                Shop status
               </span>
               <button
                 disabled={isStatusToggling}
@@ -1056,7 +1042,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                   setIsStatusToggling(false);
                 }}
                 className={cn(
-                  "w-full px-6 py-3 rounded-2xl font-headline font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-md flex items-center justify-center gap-2",
+                  "w-full px-6 py-3 rounded-2xl font-headline font-semibold text-sm min-h-11 transition-all duration-300 shadow-md flex items-center justify-center gap-2",
                   currentShop.is_active
                     ? "bg-error text-white hover:bg-error/95 shadow-error/10 hover:scale-[1.02]"
                     : "bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-500/10 hover:scale-[1.02]"
@@ -1070,12 +1056,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
                 ) : currentShop.is_active ? (
                   <>
                     <X size={14} />
-                    <span>Make unavailable</span>
+                    <span>Pause shop</span>
                   </>
                 ) : (
                   <>
                     <Check size={14} />
-                    <span>Make available</span>
+                    <span>Make shop available</span>
                   </>
                 )}
               </button>
@@ -1383,32 +1369,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
 
       {/* Suburb Dispatch Trends & Zone Profitability Section */}
       {/* Legacy delivery analytics remain unmounted during the pickup launch. */}
-
-      {/* Compact View Guidance Block */}
-      {layoutMode === "compact" && (
-        <div className="bg-surface-container-low border border-outline-variant/10 rounded-[2.5rem] p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 mt-6 relative overflow-hidden">
-          <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-            <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <Sparkles size={20} />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-on-surface">Compact View Active</h3>
-              <p className="text-xs text-on-surface-variant max-w-xl mt-0.5 leading-relaxed">
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => {
-              setLayoutMode("advanced");
-              optionalStorageSet("localeats_dashboard_layout", "advanced");
-              toast.success("Advanced layout mode unlocked with full telemetries.");
-            }}
-            className="w-full md:w-auto px-5 py-2.5 bg-primary text-white font-black text-xs uppercase tracking-wider rounded-xl hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer text-center shadow-md shadow-primary/20"
-          >
-            Unlock Full Analytics
-          </button>
-        </div>
-      )}
 
       {/* Low Stock Alerts Section */}
       {menuItems.filter((i) => i.stock_quantity !== null && i.stock_quantity !== undefined && i.stock_quantity !== -1 && (i.stock_quantity || 0) < 5).length > 0 && (

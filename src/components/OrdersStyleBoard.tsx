@@ -103,7 +103,7 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
  if(viewMode==="history"){
    const shown=allEntries.slice(0,visibleHistory);
    return <section data-testid="style-history-list" className="space-y-3">
-     <p className="text-xs text-on-surface-variant">History uses your selected ticket style.{allEntries.some(e=>e.kind==="fake")?" Fake results are browser-only.":""}</p>
+     {allEntries.some(e=>e.kind==="fake")&&<p className="text-xs text-on-surface-variant">Test orders stay in this browser.</p>}
      <div className={`relative grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 min-w-0 ${roomy?"gap-4":"gap-2"}`}>
        <AnimatePresence initial={false} mode="popLayout">{shown.map(renderEntry)}</AnimatePresence>
      </div>
@@ -142,8 +142,8 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${lane.dot}`}/>
              <h3 className={`min-w-0 [overflow-wrap:anywhere] font-bold text-on-surface ${roomy?"text-xs":"text-[11px]"}`}>{lane.label}</h3>
            </div>
-           <span className="shrink-0 rounded-full bg-surface-container-lowest dark:bg-zinc-800 border border-outline-variant/10 px-2 py-1 text-[10px] font-bold tabular-nums text-on-surface" aria-label={`${counts[lane.key].real} real and ${counts[lane.key].fake} fake orders`}>
-             {counts[lane.key].real} real{counts[lane.key].fake>0?` · ${counts[lane.key].fake} test`:""}
+           <span className="shrink-0 rounded-full bg-surface-container-lowest dark:bg-zinc-800 border border-outline-variant/10 px-2 py-1 text-[10px] font-bold tabular-nums text-on-surface" aria-label={counts[lane.key].fake>0?`${counts[lane.key].real} real and ${counts[lane.key].fake} fake orders`:`${counts[lane.key].real} orders`}>
+             {counts[lane.key].real}{counts[lane.key].fake>0?" real":""}{counts[lane.key].fake>0?` · ${counts[lane.key].fake} test`:""}
            </span>
          </header>
          <div className={`relative min-w-0 flex flex-col ${roomy?"gap-3":"gap-2"}`}>

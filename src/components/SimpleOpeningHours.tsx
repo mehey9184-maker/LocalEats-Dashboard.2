@@ -28,14 +28,14 @@ export function SimpleOpeningHours({
           </span>
           <div>
             <h4 className="font-bold text-sm text-on-surface">Shop availability</h4>
-            <p className="text-xs text-on-surface-variant">Current shop profile status</p>
+            <p className="text-xs text-on-surface-variant">Recorded shop status</p>
           </div>
         </div>
         <span className="rounded-full border border-outline-variant/20 px-3 py-1.5 text-xs font-bold text-on-surface">{status}</span>
       </div>
       <p className="text-xs leading-5 text-on-surface-variant">
         {available
-          ?"This is the shop's verified availability flag. It does not mean that real customer ordering has been activated."
+          ?"Shop availability is verified separately from customer ordering."
           :"Shop status cannot be confirmed until your authenticated shop profile is verified."}
       </p>
     </div>
@@ -46,13 +46,13 @@ export function SimpleOpeningHours({
         </span>
         <div>
           <h4 className="font-bold text-sm text-on-surface">Weekly opening hours</h4>
-          <p className="text-xs text-on-surface-variant">Schedule awaiting verification</p>
+          <p className="text-xs text-on-surface-variant">Editing unavailable</p>
         </div>
       </div>
       <div role="status" className="flex items-start gap-2 rounded-xl border border-outline-variant/15 bg-surface-container-high/40 p-3">
         <Info size={16} aria-hidden="true" className="shrink-0 mt-0.5 text-on-surface-variant"/>
         <p className="text-xs leading-5 text-on-surface-variant">
-          The old hours form did not save to the verified shop schedule. Editing and automatic holiday scheduling are hidden until the LocalEats API can confirm changes. No hours or shop status will be changed from this page.
+          Weekly hours and holiday scheduling cannot be edited yet. View recorded hours in your shop profile. No hours or shop status will be changed from this page.
         </p>
       </div>
     </div>

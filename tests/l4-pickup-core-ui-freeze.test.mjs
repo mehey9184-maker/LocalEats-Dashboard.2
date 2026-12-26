@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 // row and Marketing static discount helper class fingerprints; count stays fixed.
 // Protects source className sequences, not a substitute for pixel-level device acceptance.
 // Medium owner-directed repairs: truthful order coverage, menu recovery text and bounded pills, stale-print status. Keep all unaffected fingerprints exact.
+// LE-UX-M01: owner-approved Home redundant card removal, wrapping and action hit targets; Orders controls and compact count copy.
 const freeze={
  // Approved High reliability repair: two warning styles extracted verbatim, staged updater adds guarded status.
  'src/App.tsx': [529,'529c2e6b'],
@@ -26,8 +27,8 @@ const freeze={
  'src/components/OrdersFocusedWorkspace.tsx': [66,'a53abf45'],
  'src/components/OrdersStyleBoard.tsx': [38,'2f1af71f'],
  'src/components/MerchantMobileNavigation.tsx': [16,'7d07c90f'],
- 'src/components/OrdersManagement.tsx': [656,'c7f2b896'],
- 'src/components/DashboardOverview.tsx': [258,'d3576526'],
+ 'src/components/OrdersManagement.tsx': [656,'72021996'],
+ 'src/components/DashboardOverview.tsx': [252,'93abd1ed'],
  'src/components/OrderArrival.tsx': [4,'36a23be7'],
 };
 function fingerprint(source,path){

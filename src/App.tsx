@@ -2519,16 +2519,16 @@ function App() {
                       </div>
                       <div className="text-left">
                         <p className="font-bold text-on-surface">
-                          Storefront Profile
+                          Shop profile
                         </p>
                         <p className="text-xs text-on-surface-variant line-clamp-1 md:line-clamp-none">
-                          Change your shop name, photos and address in Storefront Profile.
+                          View your shop name, photos and address. Editing is unavailable.
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 self-end md:self-auto">
                       <span className="text-[10px] items-center font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-full whitespace-nowrap">
-                        Edit profile
+                        View profile
                       </span>
                       <ChevronRight
                         size={18}
@@ -2574,7 +2574,7 @@ function App() {
                     onClick={() => {
                       setActiveTab("dashboard");
                       setOnboardingOpen(true);
-                      toast.success("✨ Starting interactive walkthrough tour...");
+                      toast.success("Opening app guide…");
                     }}
                     className="w-full flex items-center justify-between p-5 bg-gradient-to-r from-primary/[0.04] to-transparent hover:from-primary/[0.08] hover:to-primary/[0.02] rounded-2xl transition-all border border-primary/10 group shadow-sm shadow-primary/[0.02]"
                   >
@@ -2584,10 +2584,10 @@ function App() {
                       </div>
                       <div className="text-left">
                         <p className="font-bold text-on-surface">
-                          App Walkthrough Tour
+                          App guide
                         </p>
                         <p className="text-xs text-on-surface-variant">
-                          Restart the guided interactive manual tour of your workspace resources.
+                          Learn how to use your dashboard.
                         </p>
                       </div>
                     </div>
@@ -3754,7 +3754,7 @@ function App() {
                           <span className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><Wallet size={20} aria-hidden="true"/></span>
                           <span className="text-left">
                             <span className="block font-bold text-on-surface">Payments & Plans</span>
-                            <span className="block text-xs text-on-surface-variant">View your plan and future subscription options</span>
+                            <span className="block text-xs text-on-surface-variant">View your current plan and billing status</span>
                           </span>
                         </span>
                         <ChevronRight size={18} className="text-on-surface-variant/60" aria-hidden="true"/>

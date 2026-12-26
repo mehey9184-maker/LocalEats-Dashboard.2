@@ -2465,14 +2465,14 @@ Notes: "${order.notes || "None"}"
     <div className="space-y-2 md:space-y-3">
       <div className="flex flex-col md:flex-row md:items-center gap-2">
       {compactAvailable&&<div role="group" aria-label="Choose Orders layout" className="flex w-fit max-w-full gap-1 rounded-2xl border border-outline-variant/15 bg-surface-container-low p-1">
-        {([{id:"original",label:"A · Original",description:"Full order cards"},{id:"compact",label:"B · Compact",description:"Quick kitchen view"}] as const).map(option=>
+        {([{id:"original",label:"A · Original",description:"Full cards"},{id:"compact",label:"B · Compact",description:"Quick view"}] as const).map(option=>
           <button key={option.id} type="button" aria-pressed={ordersView===option.id} onClick={()=>chooseOrdersView(option.id)}
             className="relative isolate min-h-11 min-w-0 rounded-xl px-3 py-1 text-left font-bold text-sm transition-colors text-on-surface-variant aria-pressed:text-primary">
             {ordersView===option.id&&<motion.span aria-hidden="true" layoutId={reduceOrderMotion?undefined:"merchant-orders-view-selector"} transition={reduceOrderMotion?{duration:0}:{type:"spring",stiffness:300,damping:28}} className="absolute inset-0 -z-10 rounded-xl bg-surface-container-lowest shadow-sm"/>}
             <span className="block">{option.label}</span><span className="block text-[11px] font-semibold text-on-surface-variant">{option.description}</span>
           </button>)}
       </div>}
-      {!compactView&&<p role="status" className="text-xs text-on-surface-variant rounded-lg bg-surface-container-low/50 px-3 py-2 w-fit max-w-full md:max-w-[42rem] self-start md:self-center">{pickupOrderingEnabled() ? "Confirm actual payment before handover and Collected. Pickup actions require server confirmation." : "Pickup order, payment and collection changes are disabled pending separately approved database activation. Existing management and historical delivery records remain available."}{viewMode==="history"&&!compactView&&<span> Historical delivery records remain available.</span>}</p>}
+      {!compactView&&<p role="status" className="text-xs text-on-surface-variant rounded-lg bg-surface-container-low/50 px-3 py-2 w-fit max-w-full md:max-w-[42rem] self-start md:self-center">{pickupOrderingEnabled() ? "Confirm payment before handing over food. Mark collected only after handover. Changes need confirmation from LocalEats." : "Pickup order changes are not enabled. You can still view orders and history."}{viewMode==="history"&&!compactView&&<span> Historical delivery records remain available.</span>}</p>}
       </div>
       {compactView ? (
       <OrdersFocusedWorkspace
@@ -2508,7 +2508,7 @@ Notes: "${order.notes || "None"}"
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="max-w-2xl space-y-0.5">
             <h2 className="font-headline text-xl md:text-2xl font-bold text-on-surface tracking-tight">
-              Orders Management
+              Orders
             </h2>
 
           </div>
@@ -2543,24 +2543,24 @@ Notes: "${order.notes || "None"}"
             <button
               onClick={() => changeOrderView("active")}
               className={cn(
-                "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
+                "min-h-11 px-4 py-1.5 rounded-full text-xs font-semibold transition-all",
                 viewMode === "active"
                   ? "bg-surface-container-lowest shadow-sm text-primary"
                   : "text-on-secondary-container hover:bg-surface-container-high",
               )}
             >
-              Current Orders
+              Current
             </button>
             <button
               onClick={() => changeOrderView("history")}
               className={cn(
-                "px-4 py-1.5 rounded-full text-xs font-bold transition-all",
+                "min-h-11 px-4 py-1.5 rounded-full text-xs font-semibold transition-all",
                 viewMode === "history"
                   ? "bg-surface-container-lowest shadow-sm text-primary"
                   : "text-on-secondary-container hover:bg-surface-container-high",
               )}
             >
-              Order History
+              History
             </button>
           </div>
 
@@ -2773,7 +2773,7 @@ Notes: "${order.notes || "None"}"
                   <Calendar size={18} className="text-primary shrink-0" />
                   <div>
                     <h4 className="text-xs font-black uppercase tracking-wider text-on-surface">Filter by Date Range</h4>
-                    <p className="text-[10px] text-on-surface-variant font-semibold">Recent verified records only · Up to 250 recent orders plus unfinished orders · South African dates</p>
+                    <p className="text-[10px] text-on-surface-variant font-semibold">Recent records: up to 250 orders plus unfinished orders · South African dates</p>
                   </div>
                 </div>
 
@@ -2831,9 +2831,9 @@ Notes: "${order.notes || "None"}"
 
             <div className="flex items-center justify-between gap-2 mb-0">
               <h3 className="font-headline text-base sm:text-lg min-w-0 font-bold flex items-center gap-1 sm:gap-2">
-                {viewMode === "active" ? "Kitchen queue" : "Order History"}
+                {viewMode === "active" ? "Kitchen queue" : "History"}
                 <span className="bg-primary-fixed text-on-primary-fixed text-xs px-2 sm:px-2.5 py-1 rounded-full whitespace-nowrap">
-                  {displayedOrders.length} Real
+                  {displayedOrders.length} {canFakeOrders && fakeOrders.length>0 ? "real" : "orders"}
                 </span>
                 {canFakeOrders && fakeOrders.length>0 && <span className="rounded-full bg-amber-100 text-amber-900 text-[10px] font-black px-2 py-1">+{fakeOrders.length} FAKE</span>}
               </h3>

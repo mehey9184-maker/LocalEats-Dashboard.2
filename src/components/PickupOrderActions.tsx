@@ -117,11 +117,11 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
     </details>
   </div> : !compact && status==="ready_for_pickup" && order.payment_status==="unpaid" && (
     <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-200">
-      Ready · awaiting actual payment at the counter. Do not mark Collected or count this as revenue until payment and food handover are confirmed.
+      Awaiting payment. Confirm payment before handing over food. Mark collected only after handover. Do not count this as revenue until payment and handover are confirmed.
       {pickupUnpaidWaitingMinutes(order)!==null && " · "+pickupUnpaidWaitingMinutes(order)+" min since last status update"}
     </p>
   )}
-  {!recoveryOnly && !needsFollowUp && callHref && <a className="text-xs underline" href={callHref}>Optional call: {"phone" in order && typeof order.phone==="string" ? order.phone : ""}</a>}
+  {!recoveryOnly && !needsFollowUp && callHref && <a className="text-xs underline" href={callHref}>Call customer: {"phone" in order && typeof order.phone==="string" ? order.phone : ""}</a>}
   {!handoverPending && actions.length>0 && <div role="group" aria-label="Pickup order actions" className="flex flex-wrap w-full items-stretch gap-2 min-w-0">
     {actions.map(label=>{
       const reject=label==="Reject";
@@ -131,7 +131,7 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
       return <button key={label} type="button"
         disabled={busy || pending || !canAct || !isPresent || showServerConfirmation}
         onClick={()=>void act(label)}
-        aria-label={reject ? (simulated ? "Reject fake order (reason required)" : "Reject order (reason required)") : label}
+        aria-label={reject ? (simulated ? "Reject fake order (reason required)" : "Reject order (reason required)") : accept ? "Accept order (starts preparing)" : label}
         aria-describedby={!canAct ? disabledHintId : undefined}
         title={reject ? "Reject — requires a reason" : simulated ? "TEST ONLY: local sample, no real order" : pickupOrderingEnabled() ? "Confirm actual order facts" : "Requires separately approved pickup database activation"}
         className={`${!confirmed?"disabled:opacity-50":""} min-h-11 rounded-xl inline-flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm shadow-sm disabled:cursor-not-allowed motion-safe:active:scale-[0.98] transition-transform motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
@@ -140,12 +140,12 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
             : ready
               ? "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-emerald-600 hover:bg-emerald-700 text-white"
               : accept
-                ? "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-orange-500 hover:bg-orange-600 text-white dark:bg-[#c2410c] dark:hover:bg-[#9a3412]"
-                : "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-orange-500 hover:bg-orange-600 text-white dark:bg-[#c2410c] dark:hover:bg-[#9a3412]"}` }
+                ? "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-[#c2410c] hover:bg-[#9a3412] text-white"
+                : "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-[#c2410c] hover:bg-[#9a3412] text-white"}` }
       >
         {reject?<X size={17} strokeWidth={2.5} aria-hidden="true"/>:<>
           {busy&&activeAction===label?<Loader2 size={16} strokeWidth={2.5} aria-hidden="true" className="motion-safe:animate-spin"/>:(accept||ready)&&<Check size={16} strokeWidth={2.5} aria-hidden="true"/>}
-          <span className="min-w-0 [overflow-wrap:anywhere] text-center leading-snug">{busy&&activeAction===label?"Confirming…":confirmed?"Confirmed":accept?"Accept & Prep":ready?"Mark Ready":label}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere] text-center leading-snug">{busy&&activeAction===label?"Confirming…":confirmed?"Confirmed":accept?"Accept order":ready?"Mark ready":label}</span>
         </>}
       </button>;
     })}

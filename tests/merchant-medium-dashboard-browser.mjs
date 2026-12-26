@@ -15,7 +15,7 @@ try{
   await context.route("**/*",route=>{const request=route.request();if(!["GET","HEAD"].includes(request.method()))networkWrites++;return new URL(request.url()).hostname==="127.0.0.1"?route.continue():route.abort();});
   const page=await context.newPage();
   await page.goto(base);
-  await page.getByText("Order counts and values use loaded inbox records only, not complete sales history.").waitFor();
+  await page.getByText("Summary of loaded orders, not full sales history.").waitFor();
   await page.getByTitle("Refresh Dashboard").click();
   await page.getByText("Shop verification was not confirmed. Refresh and try again.").waitFor();
   assert.equal(await page.getByText("Shop ownership verified.",{exact:true}).count(),0);

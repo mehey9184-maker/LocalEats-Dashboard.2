@@ -41,7 +41,7 @@ export const PaymentHistory:React.FC<PaymentHistoryProps>=({
       <div className="space-y-1">
         <h2 className="font-headline text-xl font-extrabold text-on-surface">Payments</h2>
         <p className="text-xs text-on-surface-variant">
-          Pickup-first · Customers pay at the shop. Online checkout and merchant payouts are not active.
+          Customers pay at the shop. Online checkout and merchant payouts are not active.
         </p>
       </div>
       <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-low border border-outline-variant/15 px-3 py-1.5 text-[11px] font-bold text-on-surface-variant">
@@ -49,12 +49,12 @@ export const PaymentHistory:React.FC<PaymentHistoryProps>=({
       </span>
     </header>
 
-    <div role="note" className="rounded-2xl border border-primary/15 bg-primary/5 px-4 py-3 flex items-start gap-3">
+    {tab==="pickup"&&<div role="note" className="rounded-2xl border border-primary/15 bg-primary/5 px-4 py-3 flex items-start gap-3">
       <Info size={17} aria-hidden="true" className="text-primary shrink-0 mt-0.5"/>
       <p className="text-xs leading-5 text-on-surface">
-        Payment flags in order records are <strong>not cash receipts, bank statements or proof of settlement.</strong> This page cannot mark a transaction paid, received or settled.
+        These are order payment records, <strong>not receipts or bank statements.</strong> Confirm pickup payment in Orders only after receiving it. This page cannot change payment or settlement status.
       </p>
-    </div>
+    </div>}
 
     <div role="group" aria-label="Payment sections" className="flex flex-wrap gap-2">
       <button type="button" aria-pressed={tab==="pickup"} onClick={()=>setTab("pickup")}
@@ -67,12 +67,12 @@ export const PaymentHistory:React.FC<PaymentHistoryProps>=({
       </button>
     </div>
 
-    {tab==="pickup"?<div aria-label="Pickup order payment information" className="space-y-3">
+    {tab==="pickup"?<div aria-label="Pickup payments" className="space-y-3">
       <div className="flex items-center gap-2">
         <ReceiptText size={17} aria-hidden="true" className="text-primary"/>
-        <h3 className="font-headline text-sm font-bold text-on-surface">Pickup order payment information</h3>
+        <h3 className="font-headline text-sm font-bold text-on-surface">Pickup payments</h3>
       </div>
-      <p className="text-xs text-on-surface-variant">Recent order records only. The server supplies up to 250 recent orders plus unfinished orders; older payments may not appear. Dates use South African time.</p>
+      <p className="text-xs text-on-surface-variant">Records include up to 250 recent orders plus unfinished orders. Older records may not appear. South African dates.</p>
       {!verified?<div role="status" className="rounded-2xl bg-surface-container-low p-6 text-center space-y-2">
         <ShieldAlert size={23} className="mx-auto text-on-surface-variant" aria-hidden="true"/>
         <p className="font-bold text-sm text-on-surface">Verified order information unavailable</p>
@@ -82,11 +82,11 @@ export const PaymentHistory:React.FC<PaymentHistoryProps>=({
         <p className="font-bold text-sm text-on-surface">No pickup orders in the verified result</p>
         <p className="text-xs text-on-surface-variant">This does not confirm that no payments occurred. No independent payment ledger is connected.</p>
       </div>:<>
-        <p className="text-[11px] text-on-surface-variant">Showing order facts for {currentShop?.name||"your shop"}, not a settlement report.</p>
+        <p className="text-[11px] text-on-surface-variant">Records for {currentShop?.name||"your shop"} (not a settlement report).</p>
         <div className="space-y-2">
           {pickupOrders.slice(0,limit).map(order=>{
-            const apiFlag=order.payment_status==="paid"?"Order API: marked paid"
-              :order.payment_status==="unpaid"?"Order API: not marked paid":"Order payment flag unavailable";
+            const apiFlag=order.payment_status==="paid"?"Marked paid in Orders"
+              :order.payment_status==="unpaid"?"Payment not confirmed":"Payment status unavailable";
             return <article key={order.id} className="min-w-0 flex flex-wrap justify-between items-center gap-3 rounded-2xl bg-surface-container-low border border-outline-variant/15 p-4">
               <div className="min-w-0 space-y-1">
                 <p className="text-xs font-mono font-bold text-primary">#{String(order.id).slice(0,8).toUpperCase()}</p>
@@ -96,7 +96,7 @@ export const PaymentHistory:React.FC<PaymentHistoryProps>=({
               <div className="min-w-0 sm:text-right space-y-1">
                 <p className="text-sm font-bold text-on-surface">{orderValue(order.total_price)}</p>
                 <p className="text-[11px] text-on-surface-variant font-semibold">{apiFlag}</p>
-                <p className="text-[10px] text-on-surface-variant">Not independent payment proof</p>
+                <p className="text-[10px] text-on-surface-variant">Not proof of payment</p>
               </div>
             </article>;
           })}
