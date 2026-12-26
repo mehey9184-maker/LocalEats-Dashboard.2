@@ -2,6 +2,14 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.8",
+      "recordedOn": "2026-12-26",
+      "notes": [
+        "A compact update notice opens a clear, responsive dialog without interrupting orders.",
+        "Update checks show verified file counts, safe retry guidance and release notes after the new version opens."
+      ]
+    },
+    {
       "version": "1.0.7",
       "recordedOn": "2026-12-26",
       "notes": [

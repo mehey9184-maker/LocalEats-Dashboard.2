@@ -33,7 +33,6 @@ import {
   RefreshCw,
   Settings,
   HelpCircle,
-  Check,
   ShieldCheck,
   MapPin,
   AlertTriangle,
@@ -85,7 +84,10 @@ import { useAppNavigation } from "./hooks/useAppNavigation";
 import { isRootAppWorker, observeRootUpdate, newerMerchantBuild, readMerchantWorkerBuild, applyMerchantUpdate, type MerchantUpdateProgress as UpdateProgress } from "./utils/appUpdate";
 declare const __MERCHANT_APP_BUILD_ID__: string;
 import {merchantCriticalWorkActive,subscribeMerchantCriticalWork,merchantPickupRecoveryPending,merchantUpdateBlockReason,tryBeginMerchantUpdate} from "./utils/merchantUpdateGuard";
-import {MerchantUpdateProgress} from "./components/MerchantUpdateProgress";
+import {MerchantUpdateNotice,MerchantUpdateProgress} from "./components/MerchantUpdateProgress";
+import {rememberMerchantUpdate,readMerchantUpdateMarker,confirmMerchantUpdateMarker,clearMerchantUpdateMarker} from "./utils/merchantUpdatePresentation";
+import {version as merchantVersion} from "../package.json";
+import merchantReleaseHistory from "../release-history.json";
 import { usePageNotificationAttention } from "./hooks/usePageNotificationAttention";
 import { isMerchantPreviewSimulatorEnabled } from "./services/merchantPreviewSimulator";
 import { useAppInitializer } from "./hooks/useAppInitializer";
@@ -317,6 +319,9 @@ function App() {
   const [updateBuild, setUpdateBuild] = useState<string|null>(null);
   const criticalWork=useSyncExternalStore(subscribeMerchantCriticalWork,merchantCriticalWorkActive,()=>false);
   const [updateBusy,setUpdateBusy]=useState(false);
+  const [updateDialogOpen,setUpdateDialogOpen]=useState(false);
+  const [updateError,setUpdateError]=useState<string|null>(null);
+  const [updateCompleted,setUpdateCompleted]=useState(false);
   const [updateProgress,setUpdateProgress]=useState<UpdateProgress|null>(null);
   const [updatePhase,setUpdatePhase]=useState<"checking"|"reopening">("checking");
   const dismissedBuild=useRef<string|null>(null);
@@ -326,6 +331,23 @@ function App() {
   const notifiedPendingOrders = useRef<{scope:string|null;ids:Set<string>}>({scope:null,ids:new Set()});
   const activeSoundRef = useRef<{ pause: () => void } | null>(null);
   const merchantAlertAudio = useRef(createMerchantAlertAudio());
+
+  useEffect(()=>{
+    let active=true;
+    // A same-tab marker may request notes, but never proves installation. Verify the
+    // exact running bundle against the selected controlling root worker after reopening.
+    try{
+      const storage=window.sessionStorage,running=__MERCHANT_APP_BUILD_ID__;
+      if(readMerchantUpdateMarker(storage,running)){
+        if(!("serviceWorker" in navigator)){clearMerchantUpdateMarker(storage);return;}
+        const container=navigator.serviceWorker,controller=container.controller;
+        void readMerchantWorkerBuild(controller,window.location.origin).then(build=>{
+          if(active&&confirmMerchantUpdateMarker(storage,running,container.controller===controller?build:null))setUpdateCompleted(true);
+        });
+      }
+    }catch{/* Optional notes; unavailable storage cannot affect safe update. */}
+    return()=>{active=false;};
+  },[]);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -598,24 +620,30 @@ function App() {
     const safe=()=>!!uid&&firebaseAuth.currentUser?.uid===uid&&!merchantUpdateBlockReason({...updateSafetyRef.current,
       critical:updateSafetyRef.current.critical||merchantCriticalWorkActive(),
       recovering:merchantPickupRecoveryPending(firebaseAuth.currentUser?.uid)});
-    if(!safe()){toast.info(merchantUpdateBlockReason(updateSafetyRef.current)||"Finish current work before updating.");return;}
-    const releaseLock=tryBeginMerchantUpdate();if(!releaseLock){toast.info("Finish current work before updating.");return;}
-    setUpdateBusy(true);setUpdateProgress(null);setUpdatePhase("checking");
+    if(!safe()){setUpdateError(merchantUpdateBlockReason(updateSafetyRef.current)||"Finish current work before updating.");return;}
+    const releaseLock=tryBeginMerchantUpdate();if(!releaseLock){setUpdateError("Finish current work before updating.");return;}
+    setUpdateError(null);setUpdateBusy(true);setUpdateProgress(null);setUpdatePhase("checking");
     try{
       await applyMerchantUpdate(navigator.serviceWorker,window.location.origin,updateBuild,safe,setUpdateProgress,setUpdatePhase);
       if(!safe())throw Error("Work is active. The current page was kept.");
+      // Marker has no authority; only the new running bundle + selected controller can consume it.
+      try{rememberMerchantUpdate(window.sessionStorage,__MERCHANT_APP_BUILD_ID__,updateBuild);}catch{/* Optional. */}
       window.location.reload();
       // A browser can cancel a navigation; never lock this old tab indefinitely.
-      setTimeout(()=>{releaseLock();setUpdateBusy(false);},4000);
+      setTimeout(()=>{
+        try{clearMerchantUpdateMarker(window.sessionStorage);}catch{/* Optional. */}
+        releaseLock();setUpdateBusy(false);setUpdateError("The dashboard did not reopen. Keep this page and try again.");
+      },4000);
     }catch(error){
-      toast.error(error instanceof Error?error.message:"Update could not be verified. Try again later.");
+      try{clearMerchantUpdateMarker(window.sessionStorage);}catch{/* Optional. */}
+      setUpdateError(error instanceof Error?error.message:"Update could not be verified. Try again later.");
       releaseLock();setUpdateBusy(false);
     }
   };
 
   const dismissMerchantUpdate=()=>{
     if(updateBuild){dismissedBuild.current=updateBuild;try{localStorage.setItem("localeats-merchant-dismissed-build",updateBuild);}catch{/* Optional. */}}
-    setUpdateBuild(null);
+    setUpdateBuild(null);setUpdateDialogOpen(false);setUpdateError(null);
   };
 
   useEffect(() => {
@@ -4105,69 +4133,13 @@ function App() {
         )}
       </AnimatePresence>
 
-      {updateBusy&&<MerchantUpdateProgress phase={updatePhase} progress={updateProgress}/>}
-      {/* Update Notifier Floating Button */}
-      <AnimatePresence>
-        {updateBuild && (
-          <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.8 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 150, scale: 0.8 }}
-            drag="x"
-            dragConstraints={{ left: -50, right: 150 }}
-            dragElastic={0.15}
-            onDragEnd={(event, info) => {
-              if (Math.abs(info.offset.x) > 50) {
-                dismissMerchantUpdate();
-
-              }
-            }}
-            title="A new LocalEats version is available"
-            className={cn(
-              "fixed z-[60] cursor-grab active:cursor-grabbing select-none flex items-center gap-1.5 bg-[#FF5400] text-white pl-5 pr-3 py-3 rounded-full shadow-2xl shadow-orange-500/60 border-2 border-white/20 transition-all font-body active:scale-95 hover:scale-102",
-              kitchenMode ? "bottom-8 left-6" : "bottom-24 md:bottom-8 left-6"
-            )}
-          >
-            <button
-              type="button"
-              onClick={() => void handleMerchantUpdate()}
-              disabled={updateBusy||!!updateReason}
-              title={updateReason??"Check and reopen the new dashboard"}
-              className="flex items-center gap-3 text-left cursor-pointer disabled:opacity-80"
-            >
-              <div className="relative shrink-0">
-                <RefreshCw size={18} className="text-white" />
-                <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
-                </span>
-              </div>
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest opacity-80 leading-none mb-0.5">
-                  Update available
-                </p>
-                <p className="text-xs font-black leading-none">
-                  {updateReason?"Finish current work":"Update when ready"}
-                </p>
-                {updateReason&&<p className="mt-1 max-w-[180px] text-[10px] leading-tight">{updateReason}</p>}
-              </div>
-            </button>
-
-            <div className="h-4 w-[1px] bg-white/25 mx-1 shrink-0" />
-
-            <button
-              onClick={() => {
-                dismissMerchantUpdate();
-
-              }}
-              className="p-1 hover:bg-white/10 rounded-full transition-colors shrink-0 cursor-pointer"
-              title="Dismiss update notice"
-            >
-              <Check size={14} className="text-white" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Update Notifier Floating Button: compact information only; never starts an update. */}
+      {updateBuild&&!updateCompleted&&<MerchantUpdateNotice kitchenMode={kitchenMode}
+        onOpen={()=>{setUpdateError(null);setUpdateDialogOpen(true);}} onDismiss={dismissMerchantUpdate}/>}
+      {(updateDialogOpen||updateBusy||updateCompleted)&&<MerchantUpdateProgress
+        phase={updatePhase} progress={updateProgress} busy={updateBusy} reason={updateReason} error={updateError} available={!!updateBuild}
+        onUpdate={()=>void handleMerchantUpdate()} onClose={()=>{if(!updateBusy){setUpdateDialogOpen(false);setUpdateError(null);setUpdateCompleted(false);}}}
+        installedRelease={updateCompleted?{version:merchantVersion,notes:merchantReleaseHistory.releases.find(release=>release.version===merchantVersion)?.notes??[]}:null}/>}
       
       <LegalDocsModal isOpen={showLegal} onClose={() => setShowLegal(false)} />
 
