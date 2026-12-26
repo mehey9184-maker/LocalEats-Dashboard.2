@@ -63,12 +63,19 @@ function recordState(value:unknown):State|null{
  return {current,previous,selected:raw.selected};
 }
 function manifestFiles(entries:ManifestEntry[],origin:string){
- const files=entries.flatMap(entry=>{
+ // Vite PWA can emit the same icon through both the precache glob and
+ // web manifest. Collapse identical entries, but reject conflicting revisions.
+ const unique=new Map<string,{path:string;revision:string|null}>();
+ for(const entry of entries){
   const url=new URL(typeof entry==="string"?entry:entry.url,origin+"/");
-  if(url.origin!==origin||url.search||url.hash||!staticPath(url.pathname))return [];
-  return [{path:url.pathname,revision:(typeof entry==="string"?null:entry.revision)||null}];
- }).sort((a,b)=>a.path.localeCompare(b.path));
- if(files.length<2||files.length>300||new Set(files.map(file=>file.path)).size!==files.length||
+  if(url.origin!==origin||url.search||url.hash||!staticPath(url.pathname))continue;
+  const revision=(typeof entry==="string"?null:entry.revision)||null;
+  const existing=unique.get(url.pathname);
+  if(existing&&existing.revision!==revision)throw Error("Conflicting static build manifest revisions.");
+  if(!existing)unique.set(url.pathname,{path:url.pathname,revision});
+ }
+ const files=[...unique.values()].sort((a,b)=>a.path.localeCompare(b.path));
+ if(files.length<2||files.length>300||
    !files.some(file=>file.path==="/index.html"&&typeof file.revision==="string")||!files.some(file=>file.path.endsWith(".js")))
   throw Error("Verified static build manifest missing.");
  return files;
