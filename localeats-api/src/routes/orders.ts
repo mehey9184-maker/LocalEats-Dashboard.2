@@ -81,12 +81,15 @@ router.post("/quote", authenticateFirebase, async (req: AuthenticatedRequest, re
     if (!userId) throw new OrderContractError(401, "UNAUTHORIZED", "Authentication is required.");
 
     const request = parsePickupInput(req.body,false);
-    const quote = pickupQuote(await pickupPricing(repository,userId,request));
-    const canSubmit = !req.authUser?.isAnonymous && canSubmitControlledPickup({
+    const price = await pickupPricing(repository,userId,request);
+    const quote = pickupQuote(price);
+    const paymentMethods=price.payment_methods;
+    const supported=paymentMethods.some(method=>method===request.input.payment_method);
+    const canSubmit = supported && !req.authUser?.isAnonymous && canSubmitControlledPickup({
       shop_id: request.input.shop_id,
       user_id: userId,
     });
-    res.status(200).json({ success: true, quote: { ...quote, can_submit: canSubmit } });
+    res.status(200).json({ success: true, quote: { ...quote, payment_methods: paymentMethods, can_submit: canSubmit } });
   } catch (error) {
     sendOrderError(res, error);
   }

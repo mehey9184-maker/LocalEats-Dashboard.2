@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: mehey9184-maker/LocalEats-app
-          ref: 87d1fc70d0f506057be1805d8f2226e7bd313245
+          ref: 5117a64f588c54bcdc08cecb1652c12b2b76bded # exact reviewed Customer payment policy candidate
           path: customer-checkout-contract
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444

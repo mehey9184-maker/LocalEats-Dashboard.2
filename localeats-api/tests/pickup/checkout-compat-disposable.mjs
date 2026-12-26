@@ -29,6 +29,7 @@ try{
  await setup.query("alter table public.shops add column logo_url text");
  // Existing contract requires the configured test shop ID; all contents here are fictional.
  await setup.query("insert into public.shops(id,owner_id,name,location,is_active,approval_status,lat,lng) values($1,$2,$3,$4,true,'approved',-26,28)",["shop-my-kota-ivory-park","fixture-merchant","Synthetic kitchen","Tembisa synthetic fixture"]);
+ await setup.query("update public.shops set pickup_payment_methods=ARRAY['cash','card_machine'] where id=$1",["shop-my-kota-ivory-park"]);
  await setup.query("insert into public.menu_items values($1,$2,$3,30,true)",["fixture-meal","shop-my-kota-ivory-park","Fixture meal"]);
  const {authAdmin}=await import("../../dist/lib/firebaseAdmin.js");
  const {supabaseAdmin}=await import("../../dist/lib/supabaseAdmin.js");

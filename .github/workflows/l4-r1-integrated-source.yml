@@ -11,6 +11,9 @@ on:
     branches: [main]
     paths:
       - 'localeats-api/src/routes/catalog.ts'
+      - 'localeats-api/src/orders/pickupService.ts'
+      - 'localeats-api/src/routes/orders.ts'
+      - 'localeats-api/tests/pickup/**'
       - 'localeats-api/src/routes/catalog.test.ts'
       - 'localeats-api/tests/l4-r1-*'
       - 'localeats-api/tests/l3-n8u-z-preview-readonly-smoke*'
@@ -92,7 +95,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: mehey9184-maker/LocalEats-app
-          ref: 55251bcd2d96f8bf02348367830013da69a43124
+          ref: 5117a64f588c54bcdc08cecb1652c12b2b76bded # exact reviewed Customer payment policy candidate
           path: customer-candidate
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444

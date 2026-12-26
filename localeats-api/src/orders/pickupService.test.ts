@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {merchantCommandReceipt,parsePickupInput,pickupPricing,pickupQuote,creationHash,createPickup,commandPickup,type RpcClient} from "./pickupService.js";
+import {merchantCommandReceipt,parsePickupInput,pickupPricing,pickupQuote,creationHash,createPickup,commandPickup,type RpcClient,type PickupOrderRepository} from "./pickupService.js";
 import {drainPickupPush} from "./pickupPush.js";
 import {draftTransition} from "../contracts/pickupDraft.js";
 import {OrderContractError} from "./orderContract.js";
-import type {OrderRepository,StoredOrder} from "./orderService.js";
+import type {StoredOrder} from "./orderService.js";
 const id="550e8400-e29b-41d4-a716-446655440000";
 test('merchant receipt exposes only matching persisted command facts',()=>{
  const event={command_id:id,order_id:id,actor_uid:'merchant',kind:'accepted',revision:1,command_hash:'private',details:{reason:'private'}};
@@ -17,7 +17,7 @@ test('merchant receipt exposes only matching persisted command facts',()=>{
 const raw=()=>({contract_version:"pickup-v1",idempotency_key:id,shop_id:"shop",items:[{menu_item_id:"item",quantity:1}],
   delivery_type:"collection",delivery_schedule_mode:"standard",payment_method:"cash",customer_details:{name:"Customer",phone:"+27712345678"},
   launch_location:{lat:-26,lng:28}});
-const repo=():OrderRepository=>({findOrderByIdempotencyKey:async()=>null,findShop:async()=>({id:"shop",name:"Shop",location:"Tembisa",is_active:true,
+const repo=():PickupOrderRepository=>({findOrderByIdempotencyKey:async()=>null,findPickupPaymentMethods:async()=>["cash","card_machine"],findShop:async()=>({id:"shop",name:"Shop",location:"Tembisa",is_active:true,
   approval_status:"approved",archived_at:null,latitude:-26,longitude:28,lat:-26,lng:28}),
   findMenuItems:async()=>[{id:"item",shop_id:"shop",name:"Meal",price:25,is_available:true}],insertOrder:async()=>{throw Error("not atomic");}});
 const rpc=(call:(name:string,args:Record<string,unknown>)=>Promise<unknown>):RpcClient=>({rpc:call} as unknown as RpcClient);
@@ -160,4 +160,12 @@ test("confirmed new pickup or command invalidates process-local Admin aggregate,
  assert.equal(await load(),2);
  await commandPickup(rpc(async()=>({data:{order:{id},replayed:false},error:null})),"merchant",id,"accept",body);
  assert.equal(await load(),3);ownerOverviewCache.invalidate();
+});
+
+test("payment-policy change at the database lock returns a precise refusal, never success", async()=>{
+ const input=await request();
+ for(const code of ["UNSUPPORTED_PAYMENT_METHOD","PAYMENT_METHOD_CONFIGURATION_UNAVAILABLE"]){
+  await assert.rejects(()=>createPickup(rpc(async()=>({data:null,error:{message:code}})),repo(),"customer",input),
+    e=>e instanceof OrderContractError && e.status===409 && e.code===code);
+ }
 });

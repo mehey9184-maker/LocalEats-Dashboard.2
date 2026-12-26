@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: mehey9184-maker/LocalEats-app
-          ref: 8ba6129173eb628d629f9696d3eb84c0e24e9bfe # Customer main after PR #53
+          ref: 5117a64f588c54bcdc08cecb1652c12b2b76bded # exact reviewed Customer payment policy candidate
           path: customer-original-ui
           persist-credentials: false
       - name: Validate Customer adapter matches the pickup-only reviewed release

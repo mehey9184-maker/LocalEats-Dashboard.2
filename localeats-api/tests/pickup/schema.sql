@@ -32,3 +32,7 @@ insert into public.orders(id,shop_id,user_id,status,delivery_status,rider_id) va
  ('550e8400-e29b-41d4-a716-000000000093','shop','historical','ready_for_pickup','rider_assigned','550e8400-e29b-41d4-a716-000000000099');
 
 alter table public.shops add column opening_time text default '00:00', add column closing_time text default '23:59';
+
+-- Synthetic policies only; never presume an unconfigured hosted shop accepts payment.
+alter table public.shops add column pickup_payment_methods text[];
+update public.shops set pickup_payment_methods=ARRAY['cash','card_machine'] where id='shop';
