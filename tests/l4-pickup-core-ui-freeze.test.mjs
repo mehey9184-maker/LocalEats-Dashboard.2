@@ -17,10 +17,11 @@ import { readFileSync } from 'node:fs';
 // 2026-12-26 pickup rehearsal: exact one added visible label class in each affected file; all other fingerprints remain unchanged.
 // LE-UX-M01: owner-approved Home redundant card removal, wrapping and action hit targets; Orders controls and compact count copy.
 const freeze={
+ // Owner-approved update dialog: compact notice and modal only; all unaffected fingerprints remain exact.
  // Approved High reliability repair: two warning styles extracted verbatim, staged updater adds guarded status.
- 'src/App.tsx': [529,'529c2e6b'],
+ 'src/App.tsx': [516,'9f84d535'],
  'src/components/MerchantOrderReadWarning.tsx': [2,'594beb14'],
- 'src/components/MerchantUpdateProgress.tsx': [6,'eb8af33e'],
+ 'src/components/MerchantUpdateProgress.tsx': [26,'31a4849a'],
  'src/components/ShopProfile.tsx': [101,'c3a5016e'],
  'src/components/OnboardingTour.tsx': [23,'1049ddad'],
  'src/components/MenuManagement.tsx': [121,'d53d9744'],
