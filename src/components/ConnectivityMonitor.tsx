@@ -1,9 +1,9 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Wifi, WifiOff, RefreshCw, Layers, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../lib/utils";
 import type { ConnectionHealth } from "../services/merchantConnectionHealth";
-import { getQueuedMutations } from "../utils/offlineSyncQueue";
+import { getQueuedMutationCount } from "../utils/offlineSyncQueue";
 
 interface ConnectivityMonitorProps {
   healthStatus: ConnectionHealth;
@@ -15,38 +15,50 @@ export function ConnectivityMonitor({ healthStatus, onOpenDiagnostics, className
   const isOnline = healthStatus !== "offline";
   const statusLabel={offline:"Offline",connecting:"Checking",degraded:"Order sync failed","shop-verified":"Shop verified",connected:"Orders verified"}[healthStatus];
 
-  const [pendingSyncs, setPendingSyncs] = useState<number>(0);
+  const [pendingSyncs,setPendingSyncs]=useState<number|null>(null);
+  const [countFailed,setCountFailed]=useState(false);
+  const refreshRef=useRef<()=>void>(()=>{});
 
-  // 1. Fetch & poll queued offline mutations count
-  const updatePendingCount = useCallback(async () => {
-    try {
-      const items = await getQueuedMutations();
-      setPendingSyncs(items.length);
-    } catch {
-      // ignore IndexedDB read error
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => { void updatePendingCount(); });
-
-    const handleQueueUpdated = () => updatePendingCount();
-    window.addEventListener("offline_queue_updated", handleQueueUpdated);
-    window.addEventListener("online", updatePendingCount);
-
-    const interval = setInterval(updatePendingCount, 5000);
-
-    return () => {
-      window.removeEventListener("offline_queue_updated", handleQueueUpdated);
-      window.removeEventListener("online", updatePendingCount);
-      clearInterval(interval);
+  useEffect(()=>{
+    let active=true,running=false,queued=false;
+    const refresh=async()=>{
+      if(!active||document.hidden)return;
+      if(running){queued=true;return;}
+      running=true;
+      try{
+        const count=await getQueuedMutationCount();
+        if(active){setPendingSyncs(count);setCountFailed(false);}
+      }catch{
+        if(active)setCountFailed(true);
+      }finally{
+        running=false;
+        if(queued&&active){queued=false;void refresh();}
+      }
     };
-  }, [updatePendingCount]);
+    const check=()=>{void refresh();};
+    refreshRef.current=check;
+    check();
+    window.addEventListener("offline_queue_updated",check);
+    window.addEventListener("online",check);
+    window.addEventListener("focus",check);
+    document.addEventListener("visibilitychange",check);
+    // Cross-tab/legacy changes have a bounded visible fallback; not a server request.
+    const interval=window.setInterval(check,60_000);
+    return ()=>{
+      active=false;
+      refreshRef.current=()=>{};
+      window.removeEventListener("offline_queue_updated",check);
+      window.removeEventListener("online",check);
+      window.removeEventListener("focus",check);
+      document.removeEventListener("visibilitychange",check);
+      window.clearInterval(interval);
+    };
+  },[]);
 
   // Legacy offline records are review-only; never replay their mutations.
   const handleTriggerSync = (event: React.MouseEvent) => {
     event.stopPropagation();
-    void updatePendingCount();
+    refreshRef.current();
     toast.warning("Legacy offline changes require review. Nothing was synchronized.", {
       description: "Compare them with authoritative orders and menu data before acting.",
     });
@@ -72,13 +84,13 @@ export function ConnectivityMonitor({ healthStatus, onOpenDiagnostics, className
   return (
     <div className={cn("flex items-center gap-2", className)}>
       {/* 1. Sync Pending Counter Badge (Visible in top header when items are pending) */}
-      {pendingSyncs > 0 && (
+      {(countFailed || (pendingSyncs!==null && pendingSyncs>0)) && (
         <button
           onClick={handleTriggerSync}
           className="le-compact-target text-[11px] font-bold text-amber-950 dark:text-amber-200"
           title="Legacy offline records require review and will not be automatically replayed"
         >
-          <span className="le-compact-visual gap-1.5 border border-amber-400/30 bg-amber-100 dark:bg-amber-950/50"><Layers size={12} /><span>{pendingSyncs} REVIEW</span></span>
+          <span className="le-compact-visual gap-1.5 border border-amber-400/30 bg-amber-100 dark:bg-amber-950/50"><Layers size={12} />{countFailed?<span>Review unavailable</span>:<span>{pendingSyncs} REVIEW</span>}</span>
         </button>
       )}
 

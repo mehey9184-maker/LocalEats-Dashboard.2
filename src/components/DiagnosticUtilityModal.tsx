@@ -64,11 +64,10 @@ export const DiagnosticUtilityModal: React.FC<DiagnosticUtilityModalProps> = ({
   useEffect(()=>{if(isOpen){refreshLog();setPingResult({status:"idle"});}},[isOpen,refreshLog]);
 
   // Copy structured diagnostic report
-  const handleCopyDiagnosticReport = () => {
+  const handleCopyDiagnosticReport = async () => {
     const report = {
       timestamp: new Date().toISOString(),
       navigatorOnline: isOnline,
-      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
       apiGatewayPing: pingResult,
       orderReadState,
       serviceHealth: serviceLoading || null,
@@ -76,7 +75,7 @@ export const DiagnosticUtilityModal: React.FC<DiagnosticUtilityModalProps> = ({
     };
 
     try {
-      navigator.clipboard.writeText(JSON.stringify(report, null, 2));
+      await navigator.clipboard.writeText(JSON.stringify(report, null, 2));
       setCopiedReport(true);
       toast.success("Diagnostic report copied to clipboard!");
       setTimeout(() => setCopiedReport(false), 2500);
@@ -116,7 +115,7 @@ export const DiagnosticUtilityModal: React.FC<DiagnosticUtilityModalProps> = ({
                 Network & Gateway Diagnostics
               </h3>
               <p className="text-xs text-on-surface-variant font-medium">
-                Verified shop and order connection status
+                Verified shop and order connection status · local only
               </p>
             </div>
           </div>

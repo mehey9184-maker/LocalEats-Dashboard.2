@@ -16,6 +16,7 @@ const id="550e8400-e29b-41d4-a716-446655440000";
 test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atomic persistence",async()=>{
   const originalFrom=supabaseAdmin.from,originalRpc=supabaseAdmin.rpc,originalVerify=authAdmin.verifyIdToken;
   const reads:Array<{table:string;filters:Array<[string,unknown]>}>=[],rpcCalls:Array<[string,Record<string,unknown>]> = [];
+  let paymentMethods:unknown=["cash","card_machine"];
   let persisted=false,unavailable=false,orderShop="shop-my-kota-ivory-park",orderCustomer="customer",subscription:Record<string,unknown>|undefined;
   Object.assign(authAdmin,{verifyIdToken:async(token:string)=>{if(token==="expired") throw Error("expired");return {uid:token};}});
   Object.assign(supabaseAdmin,{rpc:async(name:string,args:Record<string,unknown>)=>{
@@ -34,7 +35,7 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
   }});
   Object.assign(supabaseAdmin,{from:(table:string)=>{
     const filters:Array<[string,unknown]>=[];reads.push({table,filters});
-    const result=()=>({data:["shops","shops_with_availability"].includes(table) ? {id:"shop-my-kota-ivory-park",owner_id:"merchant",name:"Shop",location:"Tembisa",is_active:true,effective_is_active:true,availability_revision:0,approval_status:"approved",archived_at:null,lat:-26,lng:28} :
+    const result=()=>({data:["shops","shops_with_availability"].includes(table) ? {id:"shop-my-kota-ivory-park",owner_id:"merchant",name:"Shop",location:"Tembisa",is_active:true,effective_is_active:true,availability_revision:0,approval_status:"approved",archived_at:null,lat:-26,lng:28,pickup_payment_methods:paymentMethods} :
       table==="menu_items" ? [{id:"item",shop_id:"shop-my-kota-ivory-park",name:"Meal",price:25,is_available:true}] :
       table==="pickup_order_events" ? [] : persisted ? {id,shop_id:orderShop,user_id:orderCustomer,delivery_type:"collection",create_intent_hash:"a".repeat(64)} : null,error:null});
     type FixtureResult=ReturnType<typeof result>;
@@ -78,6 +79,24 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
     const quote=await call("/api/v1/orders/quote","customer",input);
     assert.equal(quote.status,200);assert.equal(quote.body.quote.total_minor,2500);assert.equal(quote.cache,"no-store");
     assert.equal(quote.body.quote.can_submit, true);
+    assert.deepEqual(quote.body.quote.payment_methods,["cash","card_machine"]);
+    for (const policy of [["cash"],["card_machine"],null,["bogus"],["cash","cash"]]) {
+      paymentMethods=policy;
+      const restricted=await call("/api/v1/orders/quote","customer",input);
+      assert.equal(restricted.status,200);
+      assert.equal(restricted.body.quote.can_submit,Array.isArray(policy)&&policy.length===1&&policy[0]==="cash");
+    }
+    paymentMethods=["cash"];
+    const card={...input,payment_method:"card_machine"};
+    const cardQuote=await call("/api/v1/orders/quote","customer",card);
+    assert.deepEqual(cardQuote.body.quote.payment_methods,["cash"]);
+    assert.equal(cardQuote.body.quote.can_submit,false);
+    const beforeUnsupported=rpcCalls.length;
+    const deniedMethod=await call("/api/v1/orders","customer",{...card,consent:{currency:"ZAR",total_minor:cardQuote.body.quote.total_minor,pricing_fingerprint:cardQuote.body.quote.pricing_fingerprint}});
+    assert.equal(deniedMethod.status,409);assert.equal(deniedMethod.body.code,"UNSUPPORTED_PAYMENT_METHOD");
+    assert.equal(rpcCalls.length,beforeUnsupported);
+    paymentMethods=["cash","card_machine"];
+
     const otherQuote = await call("/api/v1/orders/quote", "other", input);
     assert.equal(otherQuote.status, 200);
     assert.equal(otherQuote.body.quote.can_submit, false);
@@ -100,7 +119,7 @@ test("mounted pickup API authenticates, scopes inbox/subscriptions and uses atom
     }
     const created=await call("/api/v1/orders","customer",{...input,consent});
     assert.equal(created.status,201);assert.equal(created.body.order.create_intent_hash,undefined);
-    assert.equal(rpcCalls[0]![0],"pickup_create_order");assert.equal(rpcCalls[0]![1].p_uid,"customer");
+    assert.equal(rpcCalls[0]![0],"pickup_create_order_reserved");assert.equal(rpcCalls[0]![1].p_uid,"customer");
     persisted=true;
     for(const action of ["accept","ready","reject","payment-confirmation","collect"]){
       const before=rpcCalls.length;

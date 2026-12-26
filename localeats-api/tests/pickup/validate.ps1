@@ -52,6 +52,8 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Close/create invariant failed.'}
   Write-Output 'AVAILABILITY_CLOSE_CREATE_RACE_PASSED'
   if($Journey -or $Serve) {
+    & (Join-Path $PostgresBin 'psql.exe') -X --no-password -d $testConnection -v ON_ERROR_STOP=1 -f (Join-Path $repoRoot 'supabase/drafts/pickup_create_recovery.sql')
+    if($LASTEXITCODE -ne 0) { throw 'Recovery ledger fixture failed.' }
     $mode=if($Serve){'serve'}else{'test'}
     & node --experimental-strip-types (Join-Path $PSScriptRoot 'journey.mjs') $testConnection (Join-Path $PostgresBin 'psql.exe') $mode
     if($LASTEXITCODE -ne 0) { throw 'Two-client pickup journey failed.' }

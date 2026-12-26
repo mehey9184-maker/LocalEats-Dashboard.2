@@ -86,8 +86,10 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
 
   // Filter menu items for selected store
   const storeMenuItems = useMemo(() => {
-    if (!activeShop) return menuItems;
-    return menuItems.filter((item) => String(item.shop_id) === String(activeShop.id));
+    if (!activeShop) return [];
+    return menuItems.filter((item) => String(item.shop_id) === String(activeShop.id)
+      && item.is_available === true && typeof item.name === "string" && item.name.trim()
+      && typeof item.price === "number" && Number.isFinite(item.price) && item.price >= 0);
   }, [menuItems, activeShop]);
 
   // Main Segment Navigation: Dashboard Summary, Campaign Builder, Tool Library
@@ -154,27 +156,28 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
 
   // Derived auto-generated message
   const generatedMessage = useMemo(() => {
-    const shopName = activeShop?.name || "Our Shop";
-    const shopLocation = activeShop?.address || activeShop?.location || activeShop?.city || "Township";
-    const featuredItemName = customFeaturedItem || storeMenuItems[0]?.name || "Kota Special";
-    const featuredItemPrice = storeMenuItems.find((i) => i.name === featuredItemName)?.price;
-    const priceText = featuredItemPrice ? `for only R${featuredItemPrice}` : "";
+    const shopName = activeShop?.name?.trim() || "Our Shop";
+    const shopLocation = [activeShop?.address, activeShop?.location, activeShop?.city].find(value => typeof value === "string" && value.trim())?.trim();
+    const featuredItem = storeMenuItems.find((i) => String(i.id) === customFeaturedItem);
+    const shopLine = shopLocation ? `\nLocation: ${shopLocation}` : "";
+    const menuLink = `\n\nBrowse the menu: ${storeUrl}\nPickup ordering availability is shown inside LocalEats. Pickup only. Pay at the shop when ordering is available.`;
+    const neutral = `Explore ${shopName} on LocalEats. Check the menu and current availability.${shopLine}${menuLink}`;
 
     switch (selectedPreset) {
       case "opening":
-        return `🔥 *EXPLORE ${shopName} ON LOCALEATS!* 🔥\n\nExplore local favourites! Browse our menu on your phone in ${shopLocation}. Pickup ordering availability is shown inside LocalEats.\n\n👉 *Explore Our Menu:*\n${storeUrl}\n\n✅ Pickup only. Pay at the shop when ordering is available.\n⚡ Powered by LocalEats SA`;
+        return `*EXPLORE ${shopName.toUpperCase()} ON LOCALEATS!*\n\n${neutral}`;
       case "lunch":
-        return `🍔 *LUNCH MENU AT ${shopName.toUpperCase()}!* 🕒\n\nHungry? Treat yourself today to our fresh ${featuredItemName} ${priceText}! Explore our menu and prices in LocalEats. Pickup ordering is available only when shown in the app.\n\n📲 *Explore the menu:*\n${storeUrl}\n\nShare with friends who love local food!`;
       case "item_deal":
-        return `✨ *MENU SPOTLIGHT: ${featuredItemName.toUpperCase()}* ✨\n\nMade fresh to order at *${shopName}* ${priceText}.\n\nSee the menu inside LocalEats:\n👉 ${storeUrl}\n\n📍 Location: ${shopLocation}\nPickup only - pay at the shop when ordering is available.`;
+        if (!featuredItem) return neutral;
+        return `*MENU SPOTLIGHT: ${featuredItem.name.trim().toUpperCase()}*\n\nSee ${featuredItem.name.trim()} at ${shopName}. Listed price: R${featuredItem.price.toFixed(2)}. Check the latest menu and availability in the app.${shopLine}${menuLink}`;
       case "pickup":
-        return `*PICKUP FOOD FROM ${shopName.toUpperCase()}!*\n\nExplore the menu on LocalEats and check whether pickup ordering is available.\n\nLocation: ${shopLocation}\nPay at the shop when collecting. No delivery.\n\nExplore: ${storeUrl}`;
+        return `*PICKUP MENU AT ${shopName.toUpperCase()}*\n\n${neutral}`;
       case "discount":
-        return `🎉 *CHECK OFFERS ON LOCALEATS!* 🎁\n\nBrowse *${shopName}* on LocalEats. Only offers confirmed active in the app can be redeemed. Do not share unconfirmed voucher codes.\n\n👉 *Check available offers:*\n${storeUrl}\n\nNo promotion is guaranteed unless shown as active inside LocalEats.`;
+        return `*CHECK OFFERS ON LOCALEATS!*\n\nBrowse ${shopName}. Only offers confirmed active in the app can be redeemed.${menuLink}`;
       case "weekend":
-        return `🔥 *WEEKEND VIBES AT ${shopName.toUpperCase()}!* 🎉\n\nRelax and let us do the cooking! Fresh hot Kotas and township favorites ready for you and your family.\n\n📲 *Browse the local menu:*\n${storeUrl}\n\nHave a great weekend! 🍻🍔`;
+        return `*WEEKEND MENU AT ${shopName.toUpperCase()}*\n\n${neutral}`;
       default:
-        return `Explore food from ${shopName} on LocalEats: ${storeUrl}`;
+        return neutral;
     }
   }, [selectedPreset, activeShop, storeUrl, customFeaturedItem, storeMenuItems]);
 
@@ -197,20 +200,19 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
 
   // 4. Social Graphic Studio State
   const [socialTheme, setSocialTheme] = useState<SocialTheme>("coral");
-  const [socialTagline, setSocialTagline] = useState<string>("Best Kota & Township Meals");
+  const [socialTagline, setSocialTagline] = useState<string>("Browse the menu");
   const [featuredSocialItemId, setFeaturedSocialItemId] = useState<string | number>("");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const featuredSocialItem = useMemo(() => {
-    if (!featuredSocialItemId) return storeMenuItems[0] || null;
+    if (!featuredSocialItemId) return null;
     return storeMenuItems.find((i) => String(i.id) === String(featuredSocialItemId)) || null;
   }, [featuredSocialItemId, storeMenuItems]);
 
   // Social Media Caption
   const socialCaption = useMemo(() => {
     const shopName = activeShop?.name || "Our Shop";
-    const shopLocation = activeShop?.address || activeShop?.location || "Township";
-    return `🔥 Discover ${shopName} on LocalEats SA! Explore the menu in ${shopLocation}. Pickup only and pay at the shop when ordering opens. 📲 Explore: ${storeUrl} #LocalEats #SupportLocal #${shopName.replace(/\s+/g, "")} #TownshipFood #KotaSA`;
+    return `Discover ${shopName} on LocalEats SA. Browse the menu and check current availability. Pickup only, pay at the shop when ordering is available. Explore: ${storeUrl} #LocalEats #SupportLocal`;
   }, [activeShop, storeUrl]);
 
   // Draw Social Graphic Canvas
@@ -291,7 +293,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
     // Tagline / Category
     ctx.font = "bold 32px system-ui, sans-serif";
     ctx.fillStyle = accentColor;
-    ctx.fillText(socialTagline || "Fresh Local Food", 80, 300);
+    ctx.fillText(socialTagline || "Browse the menu", 80, 300);
 
     // Central Card (Featured item or order callout)
     ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
@@ -304,7 +306,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
     if (featuredSocialItem) {
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "bold 26px system-ui, sans-serif";
-      ctx.fillText("🔥 FEATURED TODAY", 120, 420);
+      ctx.fillText("MENU SPOTLIGHT", 120, 420);
 
       ctx.font = "900 44px system-ui, sans-serif";
       ctx.fillStyle = textColor;
@@ -312,11 +314,11 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
 
       ctx.font = "bold 34px system-ui, sans-serif";
       ctx.fillStyle = accentColor;
-      ctx.fillText(`R${featuredSocialItem.price}`, 120, 550);
+      ctx.fillText(`R${featuredSocialItem.price.toFixed(2)}`, 120, 550);
 
       ctx.font = "24px system-ui, sans-serif";
       ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
-      ctx.fillText("• Prepared fresh to order", 120, 620);
+      ctx.fillText("• Check current menu & price", 120, 620);
       ctx.fillText("• Pickup only when available", 120, 665);
       ctx.fillText("• Pay at shop on pickup", 120, 710);
     } else {
@@ -328,7 +330,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
       ctx.font = "26px system-ui, sans-serif";
       ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
       ctx.fillText("1. Scan QR or click store link", 120, 610);
-      ctx.fillText("2. Pick your favorite meal", 120, 665);
+      ctx.fillText("2. Check pickup availability", 120, 665);
       ctx.fillText("3. Pay at shop on pickup", 120, 720);
     }
 
@@ -349,7 +351,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
         ctx.fillText("SCAN WITH PHONE", 825, 720);
         ctx.font = "bold 20px system-ui, sans-serif";
         ctx.fillStyle = "#EA580C";
-        ctx.fillText("TO ORDER NOW", 825, 755);
+        ctx.fillText("TO BROWSE MENU", 825, 755);
         ctx.textAlign = "left";
       };
       qrImg.src = qrDataUrl;
@@ -362,10 +364,11 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
 
     ctx.font = "bold 24px system-ui, sans-serif";
     ctx.fillStyle = "#FFFFFF";
-    const loc = activeShop?.address || activeShop?.location || activeShop?.city || "Township Store";
-    const phone = activeShop?.phone || activeShop?.whatsapp || "WhatsApp Available";
-    ctx.fillText(`📍 ${loc.slice(0, 32)}`, 120, 955);
-    ctx.fillText(`📞 ${phone}`, 680, 955);
+    const loc = [activeShop?.address, activeShop?.location, activeShop?.city].find(value => typeof value === "string" && value.trim())?.trim();
+    const phone = activeShop?.phone || activeShop?.whatsapp;
+    if (loc) ctx.fillText(`📍 ${loc.slice(0, 32)}`, 120, 955);
+    else ctx.fillText("Check menu for shop details", 120, 955);
+    if (phone?.trim()) ctx.fillText(`📞 ${phone}`, 680, 955);
   }, [socialTheme, socialTagline, featuredSocialItem, activeShop, qrDataUrl]);
 
   useEffect(() => {
@@ -1023,7 +1026,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
                       <p className="text-xs font-bold text-on-surface flex items-center gap-1.5">
                         <Flame size={14} className="text-orange-500" /> Grand Opening
                       </p>
-                      <p className="text-[11px] text-on-surface-variant mt-0.5">Announce you're taking orders</p>
+                      <p className="text-[11px] text-on-surface-variant mt-0.5">Invite customers to browse</p>
                     </button>
 
                     <button
@@ -1057,7 +1060,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
                       <p className="text-xs font-bold text-on-surface flex items-center gap-1.5">
                         <Gift size={14} className="text-primary" /> Menu Spotlight
                       </p>
-                      <p className="text-[11px] text-on-surface-variant mt-0.5">Feature a specific Kota / meal</p>
+                      <p className="text-[11px] text-on-surface-variant mt-0.5">Feature a selected menu item</p>
                     </button>
 
                     <button
@@ -1117,15 +1120,17 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
                     <div>
                       <label className="block text-xs font-bold text-on-surface mb-1.5">Select Featured Menu Item</label>
                       <select
-                        value={customFeaturedItem}
+                        aria-label="Select Featured Menu Item"
+                        value={storeMenuItems.some(item => String(item.id) === customFeaturedItem) ? customFeaturedItem : ""}
                         onChange={(e) => {
                           setCustomFeaturedItem(e.target.value);
                           setUserEditedMessage(null);
                         }}
                         className="w-full bg-surface-container-high border-none rounded-xl px-3.5 py-2.5 text-xs font-bold text-on-surface focus:ring-2 focus:ring-primary outline-none"
                       >
+                        <option value="">No item selected</option>
                         {storeMenuItems.map((item) => (
-                          <option key={item.id} value={item.name}>
+                          <option key={item.id} value={item.id}>
                             {item.name} — R{item.price}
                           </option>
                         ))}
@@ -1162,7 +1167,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
                       className="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
                     >
                       <MessageSquare size={16} />
-                      <span>Send on WhatsApp</span>
+                      <span>Open WhatsApp draft</span>
                     </button>
 
                     <button
@@ -1285,7 +1290,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
                       value={socialTagline}
                       onChange={(e) => setSocialTagline(e.target.value)}
                       className="w-full bg-surface-container-high border-none rounded-xl px-3.5 py-2.5 text-xs font-bold text-on-surface focus:ring-2 focus:ring-primary outline-none"
-                      placeholder="e.g. Best Kota in Town, Fresh Daily"
+                      placeholder="e.g. Browse our menu"
                     />
                   </div>
 
@@ -1294,7 +1299,7 @@ const LegacyMarketing: React.FC<MarketingProps> = ({
                     <div>
                       <label className="block text-xs font-bold text-on-surface mb-1.5">Featured Item on Card</label>
                       <select
-                        value={featuredSocialItemId}
+                        value={featuredSocialItem ? featuredSocialItemId : ""}
                         onChange={(e) => setFeaturedSocialItemId(e.target.value)}
                         className="w-full bg-surface-container-high border-none rounded-xl px-3.5 py-2.5 text-xs font-bold text-on-surface focus:ring-2 focus:ring-primary outline-none"
                       >

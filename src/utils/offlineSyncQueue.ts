@@ -85,6 +85,21 @@ export async function getQueuedMutations(): Promise<OfflineMutation[]> {
   }
 }
 
+/** Read only the number of legacy records; do not deserialize their payloads. */
+export async function getQueuedMutationCount(): Promise<number> {
+  const db = await initOfflineSyncDb();
+  try {
+    return await new Promise<number>((resolve,reject)=>{
+      const tx=db.transaction(STORE_NAME,"readonly");
+      const req=tx.objectStore(STORE_NAME).count();
+      tx.oncomplete=()=>resolve(req.result);
+      tx.onabort=()=>reject(tx.error ?? new Error("Legacy review unavailable"));
+      tx.onerror=()=>reject(tx.error ?? new Error("Legacy review unavailable"));
+      req.onerror=()=>reject(req.error);
+    });
+  } finally { db.close(); }
+}
+
 export async function removeQueuedMutation(id: string): Promise<void> {
   try {
     const db = await initOfflineSyncDb();

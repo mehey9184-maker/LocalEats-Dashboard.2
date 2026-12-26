@@ -1,19 +1,7 @@
 import { toast } from "sonner";
-import { captureErrorToSentry } from "./sentry";
-import { supabase } from "../lib/supabase";
+import { safeDiagnosticEntry, type DiagnosticEntry, type DiagnosticOptions } from "./diagnosticPrivacy";
 
-export interface LoggedNetworkError {
-  id: string;
-  timestamp: string;
-  context: string;
-  message: string;
-  code?: string;
-  closeCode?: number;
-  closeReason?: string;
-  details?: string;
-  latencyMs?: number;
-  type?: "websocket" | "api_gateway" | "database" | "offline_sync" | "general";
-}
+export type LoggedNetworkError = DiagnosticEntry;
 
 export function getWebSocketCloseCodeInfo(code: number): { name: string; description: string; isFatal: boolean } {
   switch (code) {
@@ -61,152 +49,31 @@ export function getWebSocketCloseCodeInfo(code: number): { name: string; descrip
 const MAX_LOG_ENTRIES = 20;
 const STORAGE_KEY = "localeats_diagnostic_errors_log";
 
-// Global in-memory log of network errors
-let errorLogMemory: LoggedNetworkError[] = (() => {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  } catch {
-    return [];
-  }
-})();
+// Only category-level diagnostics are retained, in memory for the current tab.
+let errorLogMemory: LoggedNetworkError[] = [];
+// Never re-display legacy persisted messages or payloads; remove only that key.
+try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage denied */ }
 
-export const getLoggedNetworkErrors = (): LoggedNetworkError[] => {
-  return [...errorLogMemory];
-};
+export const getLoggedNetworkErrors = (): LoggedNetworkError[] =>
+  errorLogMemory.map(entry=>({...entry}));
 
 export const clearLoggedNetworkErrors = () => {
   errorLogMemory = [];
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // ignore
-  }
-};
-
-/**
- * Sends caught error asynchronously to Supabase app_errors and app_error_logs tables for remote debugging.
- */
-export const sendErrorToSupabaseLogs = async (entry: LoggedNetworkError) => {
-  try {
-    if (!supabase || typeof supabase.from !== "function") return;
-    if (typeof navigator !== "undefined" && !navigator.onLine) return;
-    if (
-      entry.message?.includes("Failed to fetch") ||
-      entry.message?.includes("NetworkError") ||
-      entry.message?.includes("network") ||
-      entry.context?.includes("uncaught") ||
-      entry.context?.includes("unhandled")
-    ) {
-      return;
-    }
-
-    let userId: string | null = null;
-    try {
-      const { data } = await supabase.auth.getUser();
-      userId = data?.user?.id || null;
-    } catch {
-      // ignore
-    }
-
-    const payload = {
-      user_id: userId,
-      context: entry.context,
-      message: entry.message,
-      exception: entry.message,
-      code: entry.code || null,
-      details: entry.details || null,
-      user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
-      page_url: typeof window !== "undefined" ? window.location.href : null,
-      created_at: new Date().toISOString(),
-      timestamp: entry.timestamp,
-    };
-
-    // Try app_errors primary table first
-    await supabase.from("app_errors").insert([payload]).catch(() => {});
-    // Also try app_error_logs table as fallback
-    await supabase.from("app_error_logs").insert([payload]).catch(() => {});
-
-    // Forward exception to Sentry
-    captureErrorToSentry(entry.message, entry.context);
-  } catch {
-    // Safe non-blocking execution
-  }
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage denied */ }
 };
 
 export const logNetworkError = (
   context: string,
   error: unknown,
-  options?: {
-    code?: string;
-    closeCode?: number;
-    closeReason?: string;
-    details?: string;
-    latencyMs?: number;
-    type?: "websocket" | "api_gateway" | "database" | "offline_sync" | "general";
-  }
+  options?: DiagnosticOptions
 ): LoggedNetworkError => {
-  const errObj = error as Record<string, unknown> | null;
-  const code = options?.code || (errObj?.code ? String(errObj.code) : undefined);
-  let message = "An unexpected notice occurred";
-  if (errObj?.message) {
-    message = String(errObj.message);
-  } else if (error instanceof Error) {
-    message = error.message;
-  } else if (typeof error === "string" && error.trim() !== "") {
-    message = error;
-  } else if (error && typeof error === "object") {
-    const json = JSON.stringify(error);
-    message = json !== "{}" ? json : "Network or database connection notice";
-  } else if (error) {
-    message = String(error);
-  }
-  const details = options?.details || (errObj?.details ? String(errObj.details) : (errObj?.hint ? String(errObj.hint) : undefined));
-
-  // Determine error classification type if omitted
-  let errorType: "websocket" | "api_gateway" | "database" | "offline_sync" | "general" = options?.type || "general";
-  if (!options?.type) {
-    if (context.includes("websocket") || context.includes("realtime") || options?.closeCode) {
-      errorType = "websocket";
-    } else if (context.includes("offline") || context.includes("sync")) {
-      errorType = "offline_sync";
-    } else if (context.includes("api") || context.includes("gateway") || context.includes("ping")) {
-      errorType = "api_gateway";
-    } else if (code || context.includes("supabase") || context.includes("db")) {
-      errorType = "database";
-    }
-  }
-
-  const entry: LoggedNetworkError = {
-    id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    timestamp: new Date().toISOString(),
-    context,
-    message,
-    code,
-    closeCode: options?.closeCode,
-    closeReason: options?.closeReason,
-    details,
-    latencyMs: options?.latencyMs,
-    type: errorType,
-  };
-
+  const entry=safeDiagnosticEntry(context,error,options);
   errorLogMemory = [entry, ...errorLogMemory].slice(0, MAX_LOG_ENTRIES);
-
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(errorLogMemory));
-  } catch {
-    // ignore
-  }
-
-  // Dispatch window event so Diagnostic UI components update instantly
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("diagnostic_log_updated"));
   }
-
-  // Trigger structured remote logging to Supabase table
-  sendErrorToSupabaseLogs(entry);
-
-  return entry;
+  // No automatic Sentry, Supabase, storage, or other telemetry transfer.
+  return {...entry};
 };
 
 /**
@@ -291,7 +158,7 @@ export const mapSupabaseError = (error: unknown, fallbackMessage?: string): { me
 
   return {
     code,
-    message: fallbackMessage || rawMsg || "A temporary database connection error occurred.",
+    message: fallbackMessage || "A temporary database connection error occurred. Please retry.",
   };
 };
 
@@ -396,7 +263,7 @@ export const formatAuthError = (err: unknown, isSignUp: boolean = false): string
     return "Too many attempts. Action: Please wait 60 seconds before trying again.";
   }
 
-  return msg;
+  return isSignUp ? "Unable to create account. Check your details and try again." : "Sign-in was not completed. Please check your details and try again.";
 };
 
 export const isNetworkOrTimeout = (errObj: unknown): boolean => {

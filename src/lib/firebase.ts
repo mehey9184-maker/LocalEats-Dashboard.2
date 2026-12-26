@@ -1,3 +1,4 @@
+import {optionalStorageSet,optionalStorageRemove} from "../utils/optionalStorage";
 import {projectMerchantSessionMetadata} from "./merchantSessionMetadata";
 import {legacyOrderWriteError} from "./legacyOrderWrite";
 import { initializeApp, getApps, getApp } from "firebase/app";
@@ -49,43 +50,12 @@ export enum OperationType {
   WRITE = 'write',
 }
 
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
-}
-
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const currentAuthUser = auth?.currentUser;
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: currentAuthUser?.uid || null,
-      email: currentAuthUser?.email || null,
-      emailVerified: currentAuthUser?.emailVerified || null,
-      isAnonymous: currentAuthUser?.isAnonymous || null,
-      tenantId: currentAuthUser?.tenantId || null,
-      providerInfo: currentAuthUser?.providerData?.map(provider => ({
-        providerId: provider.providerId,
-        email: provider.email,
-      })) || []
-    },
-    operationType,
-    path
-  };
-  console.error('[Firestore Error]', JSON.stringify(errInfo));
-  return errInfo;
+  // Only an operation class is useful here; do not construct a record containing
+  // the authenticated user's identity, provider data, resource path, or exception.
+  void error;
+  void path;
+  console.error("[Firestore Error]", operationType);
 }
 
 // Web app's Firebase configuration
@@ -155,13 +125,13 @@ export async function uploadImageToFirebaseStorage(
   const name = fileName || `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${ext}`;
   const fileRef = storageRef(storage, `${folder}/${name}`);
 
-  console.log(`[Firebase Storage] Uploading to path: ${folder}/${name}...`);
+  console.log("[Firebase Storage] Upload started");
   const snapshot = await uploadBytes(fileRef, file, {
     contentType: file.type || "image/jpeg",
   });
   
   const downloadUrl = await getDownloadURL(snapshot.ref);
-  console.log(`[Firebase Storage] Upload success! Download URL:`, downloadUrl);
+  console.log("[Firebase Storage] Upload completed");
   return downloadUrl;
 }
 
@@ -204,7 +174,7 @@ export async function formatFirebaseUserSession(fbUser: FirebaseUser): Promise<U
 export async function firebaseSignIn(email: string, password: string): Promise<User> {
   const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
   const sessionUser = await formatFirebaseUserSession(credential.user);
-  localStorage.setItem("localeats_user_session", JSON.stringify(sessionUser));
+  optionalStorageSet("localeats_user_session", JSON.stringify(sessionUser));
   return sessionUser;
 }
 
@@ -213,7 +183,7 @@ export async function firebaseSignInWithGoogle(): Promise<User> {
   provider.setCustomParameters({ prompt: 'select_account' });
   const credential = await signInWithPopup(auth, provider);
   const sessionUser = await formatFirebaseUserSession(credential.user);
-  localStorage.setItem("localeats_user_session", JSON.stringify(sessionUser));
+  optionalStorageSet("localeats_user_session", JSON.stringify(sessionUser));
   return sessionUser;
 }
 
@@ -244,7 +214,7 @@ export async function firebaseSignUp(
   });
 
   const sessionUser = await formatFirebaseUserSession(credential.user);
-  localStorage.setItem("localeats_user_session", JSON.stringify(sessionUser));
+  optionalStorageSet("localeats_user_session", JSON.stringify(sessionUser));
   return sessionUser;
 }
 
@@ -252,7 +222,7 @@ export async function firebaseSignOutUser(): Promise<void> {
   try {
     await firebaseSignOut(auth);
   } finally {
-    localStorage.removeItem("localeats_user_session");
+    optionalStorageRemove("localeats_user_session");
   }
 }
 
@@ -974,8 +944,6 @@ export async function onForegroundMessage(callback: (payload: { notification?: {
  * Send a push notification alert for orders / rider status
  */
 export async function sendPushNotification({
-  userId,
-  token,
   title,
   body,
   data,
@@ -989,7 +957,7 @@ export async function sendPushNotification({
   serverKey?: string;
 }): Promise<{ ok: boolean; status?: number; error?: string }> {
   try {
-    console.log(`[FCM] Dispatching push notification: "${title}" -> ${token || userId || "broadcast"}`);
+    console.log("[FCM] Dispatch requested");
     if ("Notification" in window && Notification.permission === "granted") {
       new Notification(title, {
         body,

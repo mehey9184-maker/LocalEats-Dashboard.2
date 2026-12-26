@@ -4,7 +4,7 @@ import {build} from 'esbuild';
 import {createRequire} from 'node:module';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {pickupHomeOrders,pickupReadyCount,pickupCsvCell,pickupReportCsv,pickupDayKey} from '../src/services/merchantHomePickup.ts';
+import {pickupHomeOrders,pickupReadyCount,pickupCsvCell,pickupReportCsv,pickupDayKey,pickupWeekStartKey,pickupWeekInbox,confirmedShopRefresh,confirmedAvailabilityMessage} from '../src/services/merchantHomePickup.ts';
 const require=createRequire(import.meta.url);
 async function component(){
  const result=await build({entryPoints:['src/components/DashboardOverview.tsx'],bundle:true,write:false,platform:'node',format:'cjs',packages:'external',define:{'import.meta.env':JSON.stringify({VITE_PICKUP_ORDERING_ENABLED:'false'})},plugins:[{name:'isolated-home',setup(b){
@@ -66,4 +66,18 @@ test('pickup days follow the South African shop date across UTC midnight boundar
  assert.equal(pickupDayKey('2026-11-05T22:30:00Z'),'2026-11-06');
  assert.equal(pickupDayKey('2026-11-05T21:30:00Z'),'2026-11-05');
  assert.equal(pickupDayKey('invalid'),null);
+});
+
+test('weekly inbox uses SAST Monday midnight, excludes future rows and carries CSV scope',()=>{
+ const now=Date.parse('2026-12-27T22:30:00Z');assert.equal(pickupWeekStartKey(now),'2026-12-28');
+ const rows=[{id:'before',created_at:'2026-12-27T21:59:59Z'},{id:'after',created_at:'2026-12-27T22:00:00Z'},{id:'future',created_at:'2026-12-28T00:00:00Z'}];
+ assert.deepEqual(pickupWeekInbox(rows,now).map(row=>row.id),['after']);
+ assert.match(pickupReportCsv([rows[1]],'Current pickup inbox subset'),/Report scope.*\r\n.*Current pickup inbox subset/);
+});
+test('verified refresh requires the actual approved matching return, and availability is not ordering activation',()=>{
+ const shop={id:'shop',owner_id:'owner',approval_status:'approved'};
+ assert.equal(confirmedShopRefresh(shop,'owner','shop'),true);
+ for(const candidate of [undefined,null,{...shop,owner_id:'other'},{...shop,id:'other'},{...shop,approval_status:'pending'}])assert.equal(confirmedShopRefresh(candidate,'owner','shop'),false);
+ assert.match(confirmedAvailabilityMessage(true,false),/ordering remains disabled/);
+ assert.doesNotMatch(confirmedAvailabilityMessage(true,true),/live|receiving orders/i);
 });

@@ -56,13 +56,14 @@ function makeSandbox(){
   const repository={
     findOrderByIdempotencyKey:async key=>ordersByKey.get(key)||null,
     findShop:async id=>byShop.get(id)||null,
+    findPickupPaymentMethods:async id=>byShop.has(id)?["cash","card_machine"]:null,
     findMenuItems:async (id,ids)=>ids.includes("item-"+id)?[
       {id:"item-"+id,shop_id:id,name:"Synthetic R25 Kota",price:25,is_available:true}
     ]:[],
     insertOrder:async()=>{throw Error("Unsafe nonatomic insert was attempted");}
   };
   const rpc={async rpc(name,args){
-    if(name==="pickup_create_order"){
+    if(name==="pickup_create_order_reserved"){
       stats.createAttempts++;
       const r=args.p_record,uid=args.p_uid;
       const old=ordersByKey.get(r.idempotency_key);

@@ -1,9 +1,10 @@
-import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, {useLayoutEffect,useRef} from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Inbox, AlertTriangle, ArrowRight } from "lucide-react";
 import type { MerchantNoticeTopic } from "../hooks/usePageNotificationAttention";
 import { Order, MenuItem } from "../types";
 import { clsx, type ClassValue } from "clsx";
+import {noticeSummaryState, type MerchantReadState} from "../services/merchantOrderPresentation";
 import { twMerge } from "tailwind-merge";
 
 function cn(...inputs: ClassValue[]) {
@@ -15,6 +16,9 @@ export interface NotificationCenterSidePanelProps {
   onClose: () => void;
   orders: Order[];
   menuItems: MenuItem[];
+  orderState: MerchantReadState;
+  menuState: MerchantReadState;
+  onRetry: () => void;
   onPreviewTestNotice?: (topic: MerchantNoticeTopic) => void;
 }
 
@@ -23,8 +27,24 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
   onClose,
   orders,
   menuItems,
+  orderState,menuState,onRetry,
   onPreviewTestNotice,
 }) => {
+  const dialogRef=useRef<HTMLDialogElement>(null);
+  const closeRef=useRef<HTMLButtonElement>(null);
+  const reduceMotion=useReducedMotion();
+  useLayoutEffect(()=>{
+    if(!isOpen)return;
+    const dialog=dialogRef.current;
+    if(!dialog)return;
+    const opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    dialog.showModal();
+    closeRef.current?.focus();
+    return ()=>{
+      if(dialog.open)dialog.close();
+      if(opener?.isConnected)opener?.focus();
+    };
+  },[isOpen]);
   const pendingOrdersCount = Array.isArray(orders)
     ? orders.filter((o) => o && (o.status === "pending" || o.status === "accepted")).length
     : 0;
@@ -33,6 +53,7 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
     : [];
 
   const alerts = [];
+  const summary=noticeSummaryState(orderState,menuState);
 
   if (pendingOrdersCount > 0) {
     alerts.push({
@@ -40,8 +61,8 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
       type: "info",
       icon: <Inbox size={16} />,
       title: "Active Orders",
-      message: `You have ${pendingOrdersCount} active orders needing attention.`,
-      time: "Current",
+      message: `${pendingOrdersCount} active orders need attention${orderState==="fresh"?".":" in the last confirmed list."}`,
+      time: orderState==="fresh"?"Current":"Last confirmed",
     });
   }
 
@@ -51,29 +72,22 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
       type: "warning",
       icon: <AlertTriangle size={16} />,
       title: "Low Inventory",
-      message: `${lowStockItems.length} items are running low on stock. Please restock soon.`,
-      time: "Current",
+      message: `${lowStockItems.length} items ${menuState==="fresh"?"are running":"were last confirmed"} low on stock.`,
+      time: menuState==="fresh"?"Current":"Last confirmed",
     });
   }
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          key="notification-center-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[120] flex justify-end bg-black/20 backdrop-blur-sm"
-          onClick={onClose}
-        >
+    isOpen ? (
+        <dialog ref={dialogRef} aria-label="Notification Center"
+          className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none bg-transparent p-0 text-on-surface backdrop:bg-black/20 backdrop:backdrop-blur-sm"
+          onCancel={e=>{e.preventDefault();onClose();}}
+          onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
           <motion.div
-            initial={{ x: "100%" }}
+            initial={{ x: reduceMotion ? 0 : "100%" }}
             animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="w-full max-w-sm h-full bg-surface-container-lowest border-l border-outline-variant/20 shadow-[-8px_0_32px_-12px_rgba(0,0,0,0.1)] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
+            transition={reduceMotion ? {duration:0} : { type: "spring", damping: 25, stiffness: 200 }}
+            className="ml-auto w-full max-w-sm h-full bg-surface-container-lowest border-l border-outline-variant/20 shadow-[-8px_0_32px_-12px_rgba(0,0,0,0.1)] flex flex-col"
           >
             <div className="p-5 flex justify-between items-center border-b border-outline-variant/10">
               <div className="flex items-center gap-2">
@@ -83,8 +97,8 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
                 <h3 className="font-bold text-on-surface">Notification Center</h3>
               </div>
               <button
-                onClick={onClose}
-                className="p-2 hover:bg-surface-container-low rounded-full transition-colors text-on-surface-variant hover:text-on-surface"
+                ref={closeRef} type="button" aria-label="Close notifications" onClick={onClose}
+                className="h-11 w-11 flex items-center justify-center hover:bg-surface-container-low rounded-full transition-colors text-on-surface-variant hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <ArrowRight size={20} />
               </button>
@@ -115,7 +129,12 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
                   </div>
                 </section>
               )}
-              {alerts.length === 0 ? (
+              {summary.retry&&<div role="status" className="rounded-xl border border-amber-500/30 p-3 text-xs space-y-2">
+                <p className="font-bold">Notification summary not verified</p>
+                <p>Some order or inventory information is unavailable. Check again before assuming there are no alerts.</p>
+                <button type="button" onClick={onRetry} className="min-h-11 px-3 font-bold text-primary">Retry summary</button>
+              </div>}
+              {alerts.length === 0 && summary.current ? (
                 <div className="text-center p-8 mt-10">
                   <div className="w-16 h-16 bg-surface-container-highest rounded-full flex items-center justify-center mx-auto mb-4 text-on-surface-variant/40">
                     <Inbox size={32} />
@@ -169,8 +188,7 @@ export const NotificationCenterSidePanel: React.FC<NotificationCenterSidePanelPr
               )}
             </div>
           </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+        </dialog>
+      ) : null
   );
 };

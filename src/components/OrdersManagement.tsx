@@ -1,3 +1,4 @@
+import {confirmedPrintOrder,merchantPastDay,merchantDateMatches} from "../services/merchantOrderPresentation";
 import {OrderArrival} from "./OrderArrival";
 import {buildReceiptDocument,printReceiptDocument} from "../utils/receiptDocument";
 import {PickupOrderActions} from "./PickupOrderActions";
@@ -300,7 +301,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   onDispatchToRider,
   onConvertOrderToPickup,
   loading,
-  orderReadState="fresh",
+  orderReadState="unverified",
   onRefresh,
   kitchenMode,
   setKitchenMode,
@@ -548,7 +549,10 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   };
 
   // Advanced upgrade configurations for client readiness
-  const [printingOrder, setPrintingOrder] = useState<Order | null>(null);
+  const [selectedPrintingOrder, setPrintingOrder] = useState<Order | null>(null);
+  const confirmedPrintingOrder=selectedPrintingOrder&&confirmedPrintOrder(orderReadState,orders,currentShop?.id,selectedPrintingOrder.id);
+  const printingOrder=confirmedPrintingOrder||selectedPrintingOrder;
+  const canPrint=orderReadState==="fresh"&&currentShop?.id!=null;
   const [localPrintingFormat, setLocalPrintingFormat] = useState<"80mm" | "58mm">((localStorage.getItem("printingFormat") as "80mm" | "58mm") || "80mm");
   const printingFormat = propPrintingFormat || localPrintingFormat;
   const setPrintingFormat = (fmt: "80mm" | "58mm") => {
@@ -576,7 +580,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
         let connErr: { message?: string } | null = null;
 
         try {
-          console.log(`[App.tsx useEffect] Querying rider_connections for shop_id:`, shopId, `(type: ${typeof shopId})`, `| numericShopId:`, numericShopId);
+          console.log("[Rider Connections] Querying");
           const res = await supabase
             .from("rider_connections")
             .select("*")
@@ -585,7 +589,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
           connErr = res.error as { message?: string } | null;
 
           if ((connErr || !conns || conns.length === 0) && numericShopId !== shopId) {
-            console.log(`[App.tsx useEffect] Retrying query with numericShopId:`, numericShopId);
+            console.log("[Rider Connections] Retrying");
             const retryRes = await supabase
               .from("rider_connections")
               .select("*")
@@ -596,7 +600,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
             }
           }
 
-          console.log(`[App.tsx useEffect] rider_connections query outcome:`, { shop_id: shopId, numericShopId, count: conns?.length || 0, conns, connErr });
+          console.log("[Rider Connections] Query finished");
         } catch (e) {
           connErr = e;
         }
@@ -775,6 +779,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   };
 
   const handleIframePrint = (order: Order, formatOption: "80mm" | "58mm", includeAddress: boolean) => {
+    if(confirmedPrintOrder(orderReadState,orders,currentShop?.id,order.id)!==order)return;
     toast.info("Receipt Printing Requested");
     try {
       printReceiptDocument(buildReceiptDocument([order],formatOption,includeAddress,false,safeGetOrderItems,isOrderDelivery));
@@ -786,6 +791,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   };
 
   const handleBulkPrint = (ordersToPrint: Order[], formatOption: "80mm" | "58mm", includeAddress: boolean) => {
+    if(!ordersToPrint.length||!ordersToPrint.every(order=>confirmedPrintOrder(orderReadState,orders,currentShop?.id,order.id)===order))return;
     try {
       printReceiptDocument(buildReceiptDocument(ordersToPrint,formatOption,includeAddress,true,safeGetOrderItems,isOrderDelivery));
     } catch (error) {
@@ -795,6 +801,7 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   };
 
   const copyReceiptToClipboard = (order: Order) => {
+    if(confirmedPrintOrder(orderReadState,orders,currentShop?.id,order.id)!==order)return;
     const itemsText = safeGetOrderItems(order.items)
       .map((i) => {
         const isObj = typeof i === "object" && i !== null;
@@ -873,11 +880,7 @@ Notes: "${order.notes || "None"}"
     localStorage.setItem("le_kitchen_notes", JSON.stringify(kitchenNotes));
   }, [kitchenNotes]);
 
-  const getPastDateStr = (daysAgo: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() - daysAgo);
-    return d.toISOString().split("T")[0];
-  };
+  const getPastDateStr = merchantPastDay;
 
   const [recentlyChangedOrders, setRecentlyChangedOrders] = useState<
     Record<string, boolean>
@@ -977,24 +980,8 @@ Notes: "${order.notes || "None"}"
       const matchesFilter = filterStatus === "All" || o.status === filterStatus || (filterStatus==="preparing"&&o.status==="accepted");
       const matchesOrderType = orderTypeFilter === "All" || o.order_type === orderTypeFilter;
 
-      let matchesDate = true;
-      // Active orders in the operational kitchen queue should not be hidden by historical date filters
-      if (viewMode === "history") {
-        const dateToCheck = o.completed_at || o.created_at;
-        if (dateToCheck) {
-          const d = new Date(dateToCheck);
-          if (!isNaN(d.getTime())) {
-            if (startDate) {
-              const s = new Date(startDate + "T00:00:00");
-              if (!isNaN(s.getTime()) && d < s) matchesDate = false;
-            }
-            if (endDate) {
-              const e = new Date(endDate + "T23:59:59.999");
-              if (!isNaN(e.getTime()) && d > e) matchesDate = false;
-            }
-          }
-        }
-      }
+      // History filters use the shop's civil day, not the browser timezone.
+      const matchesDate = viewMode !== "history" || merchantDateMatches(o.completed_at || o.created_at,startDate,endDate);
 
       return (
         matchesSearch &&
@@ -1088,7 +1075,7 @@ Notes: "${order.notes || "None"}"
   const printableSelection=(layoutMode==="kanban"?prioritizedPendingOrders:paginatedOrders)
     .filter(o=>o.status==="pending"&&selectedPendingOrders.includes(o.id));
   const printSelection=()=>{
-    if(!printableSelection.length)return;
+    if(!canPrint||!printableSelection.length)return;
     handleBulkPrint(printableSelection,printingFormat,printingIncludeAddr);
     setSelectedPendingOrders([]);setPrintSelectionMode(false);
   };
@@ -2060,7 +2047,7 @@ Notes: "${order.notes || "None"}"
                       )}
                     </AnimatePresence>
 
-                    {viewMode==="active"&&isPickupOrder(order)&&<button type="button" onClick={e=>{e.stopPropagation();setPrintingOrder(order);}} className="min-h-11 px-3 inline-flex items-center gap-2 rounded-xl text-xs font-semibold bg-surface-container-low" aria-label="Print kitchen ticket"><Printer size={16}/> Print ticket</button>}
+                    {viewMode==="active"&&isPickupOrder(order)&&<button type="button" onClick={e=>{e.stopPropagation();setPrintingOrder(order);}} className="min-h-11 px-3 inline-flex items-center gap-2 rounded-xl text-xs font-semibold bg-surface-container-low" disabled={!canPrint} aria-label="Print kitchen ticket"><Printer size={16}/> Print ticket</button>}
                     {viewMode === "active" && !isPickupOrder(order) && (
                       <div
                         className="flex flex-col gap-4"
@@ -2345,7 +2332,7 @@ Notes: "${order.notes || "None"}"
                                 "bg-surface-container-high rounded-full text-on-surface-variant hover:bg-surface-container-highest transition-all",
                                 kitchenMode ? "p-5" : "p-3",
                               )}
-                              title="Print Kitchen Ticket"
+                              disabled={!canPrint} title="Print Kitchen Ticket"
                             >
                               <Printer size={kitchenMode ? 24 : 18} />
                             </button>
@@ -2786,17 +2773,17 @@ Notes: "${order.notes || "None"}"
                   <Calendar size={18} className="text-primary shrink-0" />
                   <div>
                     <h4 className="text-xs font-black uppercase tracking-wider text-on-surface">Filter by Date Range</h4>
-                    <p className="text-[10px] text-on-surface-variant font-semibold">Analyze and filter historic orders</p>
+                    <p className="text-[10px] text-on-surface-variant font-semibold">Recent verified records only · Up to 250 recent orders plus unfinished orders · South African dates</p>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
-                    { label: "All Time", start: "", end: "" },
-                    { label: "Today", start: new Date().toISOString().split("T")[0], end: new Date().toISOString().split("T")[0] },
+                    { label: "Recent result", start: "", end: "" },
+                    { label: "Today", start: merchantPastDay(0), end: merchantPastDay(0) },
                     { label: "Yesterday", start: getPastDateStr(1), end: getPastDateStr(1) },
-                    { label: "7 Days", start: getPastDateStr(7), end: new Date().toISOString().split("T")[0] },
-                    { label: "30 Days", start: getPastDateStr(30), end: new Date().toISOString().split("T")[0] },
+                    { label: "7 Days", start: getPastDateStr(6), end: merchantPastDay(0) },
+                    { label: "30 Days", start: getPastDateStr(29), end: merchantPastDay(0) },
                   ].map((preset) => {
                     const isSelected = startDate === preset.start && endDate === preset.end;
                     return (
@@ -2855,7 +2842,7 @@ Notes: "${order.notes || "None"}"
                   incoming={incoming} count={fakeOrders.length}
                   onSimulate={()=>simulateIncoming(soundAlerts)}
                   onClear={clearFakeOrders}/>}
-                {viewMode==="active"&&displayedOrders.some(o=>o.status==="pending")&&!printSelectionMode&&<button type="button" onClick={()=>setPrintSelectionMode(true)} aria-label="Print orders" className="inline-flex items-center gap-1.5 min-h-11 min-w-11 rounded-full px-3 text-xs font-semibold bg-surface-container-low border border-outline-variant/20"><Printer size={15}/> <span className="hidden sm:inline">Print orders</span></button>}
+                {viewMode==="active"&&displayedOrders.some(o=>o.status==="pending")&&!printSelectionMode&&<button type="button" disabled={!canPrint} onClick={()=>setPrintSelectionMode(true)} aria-label="Print orders" className="inline-flex items-center gap-1.5 min-h-11 min-w-11 rounded-full px-3 text-xs font-semibold bg-surface-container-low border border-outline-variant/20"><Printer size={15}/> <span className="hidden sm:inline">Print orders</span></button>}
                 <button
                   onClick={() => setShowSearch(!showSearch)}
                   aria-label={showSearch?"Close order search":"Search orders"}
@@ -2969,10 +2956,11 @@ Notes: "${order.notes || "None"}"
             )}
           </AnimatePresence>
 
+          {!canPrint && orderReadState==="failed" && orders.length>0 && <p role="status" className="text-xs text-on-surface-variant">Last confirmed orders shown. Refresh to verify before printing.</p>}
           {viewMode==="active"&&displayedOrders.some(o=>o.status==="pending")&&printSelectionMode&&<div className="flex flex-wrap gap-2 items-center">
             <>
               <p className="text-xs font-semibold text-on-surface-variant">Choose tickets to print.</p>
-              <button type="button" disabled={!printableSelection.length} onClick={printSelection} className="inline-flex items-center gap-2 min-h-11 rounded-full px-4 text-xs font-bold bg-primary text-on-primary disabled:opacity-50"><Printer size={15}/> Print selected ({printableSelection.length})</button>
+              <button type="button" disabled={!canPrint||!printableSelection.length} onClick={printSelection} className="inline-flex items-center gap-2 min-h-11 rounded-full px-4 text-xs font-bold bg-primary text-on-primary disabled:opacity-50"><Printer size={15}/> Print selected ({printableSelection.length})</button>
               <button type="button" onClick={()=>{setPrintSelectionMode(false);setSelectedPendingOrders([]);}} className="min-h-11 rounded-full px-4 text-xs font-semibold bg-surface-container-low">Cancel selection</button>
             </>
           </div>}
@@ -2987,12 +2975,12 @@ Notes: "${order.notes || "None"}"
               </div>
               <div className="space-y-2">
                 <h4 className="font-headline text-2xl font-bold">
-                  {orderReadState === "failed" ? "Order status unavailable" : hasFilters ? "No matching orders" : viewMode === "active" ? (isReadOnlyPreview ? "No verified real orders" : "All caught up!") : "No history yet"}
+                  {orderReadState === "failed" ? "Order status unavailable" : hasFilters ? "No matching orders" : viewMode === "active" ? (isReadOnlyPreview ? "No verified real orders" : "All caught up!") : "No history in recent result"}
                 </h4>
                 <p className="text-on-surface-variant max-w-xs mx-auto">
                   {orderReadState === "failed" ? "Couldn’t verify the order list. Retry before assuming the queue is empty." : hasFilters ? "Try another filter or clear your search." : viewMode === "active"
                     ? (isReadOnlyPreview ? "Use Simulate order to test the pickup workflow without creating a real order. Verified real orders will appear separately." : "Your kitchen is currently clear. New orders will appear here as they arrive.")
-                    : "Completed orders will appear here once they are fulfilled."}
+                    : "Only recent order records are available here. Older orders may not appear."}
                 </p>
               </div>
               {viewMode === "active" && !hasFilters && (
@@ -4065,6 +4053,7 @@ Notes: "${order.notes || "None"}"
                 exit={{ opacity: 0, scale: 0.95 }}
                 className="bg-surface-container-lowest max-w-2xl w-full rounded-3xl p-6 md:p-8 shadow-2xl relative border border-outline-variant/15 grid grid-cols-1 md:grid-cols-12 gap-6 items-start text-on-surface"
               >
+                {!confirmedPrintingOrder && <div role="alert" className="md:col-span-12 text-xs space-y-2"><p>Last confirmed ticket. Printing is unavailable until this order is verified again.</p><button type="button" onClick={onRefresh} className="min-h-11 text-primary font-bold">Refresh order</button></div>}
                 {/* Receipt controller pane */}
                 <div className="md:col-span-12 lg:col-span-5 space-y-5">
                   <div>
@@ -4073,7 +4062,7 @@ Notes: "${order.notes || "None"}"
                       Kitchen Ticket
                     </h3>
                     <p className="text-xs text-on-surface-variant">
-                      Configured with advanced standard widths to support standard POS thermal paper roles.
+                      Choose a supported thermal paper width.
                     </p>
                   </div>
 
@@ -4162,7 +4151,7 @@ Notes: "${order.notes || "None"}"
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        disabled={printingHardwareLoading}
+                        disabled={printingHardwareLoading||!confirmedPrintingOrder}
                         onClick={() => printingOrder && handlePrintBluetoothDirect?.(printingOrder)}
                         className="py-3 px-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                       >
@@ -4171,7 +4160,7 @@ Notes: "${order.notes || "None"}"
                       </button>
                       <button
                         type="button"
-                        disabled={printingHardwareLoading}
+                        disabled={printingHardwareLoading||!confirmedPrintingOrder}
                         onClick={() => printingOrder && handlePrintUSBDirect?.(printingOrder)}
                         className="py-3 px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                       >
@@ -4182,6 +4171,7 @@ Notes: "${order.notes || "None"}"
 
                     <button
                       type="button"
+                      disabled={!confirmedPrintingOrder}
                       onClick={() => handleIframePrint(printingOrder, printingFormat, printingIncludeAddr)}
                       className="w-full py-2.5 bg-primary text-white font-black text-xs uppercase tracking-widest rounded-xl shadow-md shadow-primary/20 hover:scale-[1.02] transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
                     >
@@ -4190,6 +4180,7 @@ Notes: "${order.notes || "None"}"
                     </button>
                     <button
                       type="button"
+                      disabled={!confirmedPrintingOrder}
                       onClick={() => copyReceiptToClipboard(printingOrder)}
                       className="w-full py-2.5 bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-bold text-xs uppercase tracking-widest rounded-xl transition-all active:scale-[0.98] flex items-center justify-center gap-2 border border-outline-variant/15 cursor-pointer"
                     >
@@ -4237,7 +4228,7 @@ Notes: "${order.notes || "None"}"
                               </div>
                               <button
                                 type="button"
-                                disabled={printingHardwareLoading}
+                                disabled={printingHardwareLoading||!confirmedPrintOrder(orderReadState,orders,currentShop?.id,job.orderId)}
                                 onClick={() => retryQueuedPrintDirect?.(job)}
                                 className="px-2 py-1 bg-[#FF5A36] text-white text-[9px] font-black uppercase tracking-wider rounded-lg hover:opacity-90 active:scale-95 disabled:opacity-50 transition-all shrink-0 cursor-pointer"
                               >

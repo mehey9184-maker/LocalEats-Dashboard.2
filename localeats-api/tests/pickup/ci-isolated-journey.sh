@@ -47,6 +47,9 @@ done
 # Confirm transactional safety under concurrent retries and conflicting
 # merchant/customer actions before exercising the full HTTP flow.
 bash localeats-api/tests/pickup/ci-isolated-races.sh
+# Preserve all legacy transaction/race assertions above, then add the modern
+# recovery ledger before exercising the current Customer/API HTTP contract.
+psql -X -v ON_ERROR_STOP=1 -f supabase/drafts/pickup_create_recovery.sql >/dev/null
 
 # Test adapters are checked out as pinned public source at the exact owner
 # preview commit, not copied into a production build.

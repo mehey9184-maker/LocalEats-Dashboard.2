@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "review/checkout-compatibility-rehearsal-20261226": false,
       "integration/customer-api-read-compat": true,
       "main": false,
       "integration/merchant-original-ui-pickup": false,

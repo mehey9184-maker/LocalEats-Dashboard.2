@@ -1,3 +1,4 @@
+import {confirmedAvailabilityMessage} from "./services/merchantHomePickup";
 import { merchantConnectionHealth } from "./services/merchantConnectionHealth";
 import { AppVersion } from "./components/AppVersion";
 import {syncNotificationDataSaver} from "./services/notificationDataSaver";
@@ -13,6 +14,7 @@ import React, {
   useRef,
   useMemo,
   useCallback,
+  useSyncExternalStore,
 } from "react";
 import L from "leaflet";
 import type { LucideIcon } from "lucide-react";
@@ -80,8 +82,10 @@ import { useKitchenAlerter } from "./hooks/useKitchenAlerter";
 import { useOrderWorkflow } from "./hooks/useOrderWorkflow";
 import { useShopLocation } from "./hooks/useShopLocation";
 import { useAppNavigation } from "./hooks/useAppNavigation";
-import { isRootAppWorker, observeRootUpdate, newerMerchantBuild, readMerchantWorkerBuild } from "./utils/appUpdate";
+import { isRootAppWorker, observeRootUpdate, newerMerchantBuild, readMerchantWorkerBuild, applyMerchantUpdate, type MerchantUpdateProgress as UpdateProgress } from "./utils/appUpdate";
 declare const __MERCHANT_APP_BUILD_ID__: string;
+import {merchantCriticalWorkActive,subscribeMerchantCriticalWork,merchantPickupRecoveryPending,merchantUpdateBlockReason,tryBeginMerchantUpdate} from "./utils/merchantUpdateGuard";
+import {MerchantUpdateProgress} from "./components/MerchantUpdateProgress";
 import { usePageNotificationAttention } from "./hooks/usePageNotificationAttention";
 import { isMerchantPreviewSimulatorEnabled } from "./services/merchantPreviewSimulator";
 import { useAppInitializer } from "./hooks/useAppInitializer";
@@ -120,12 +124,12 @@ import { ConnectivityMonitor } from "./components/ConnectivityMonitor";
 import { LocationSyncIndicator } from "./components/LocationSyncIndicator";
 import { ConfirmModal } from "./components/ui/ConfirmModal";
 import { FirebaseInitializingOverlay } from "./components/ui/FirebaseInitializingOverlay";
-import { SavingOverlay } from "./components/ui/SavingOverlay";
 import { Skeleton, DashboardSkeleton } from "./components/ui/Skeleton";
 import { SignIn } from "./components/SignIn";
 import { SignUp } from "./components/SignUp";
 import { VerificationPending } from "./components/VerificationPending";
-import { EditProfile, ProfileData } from "./components/EditProfile";
+import { EditProfile } from "./components/EditProfile";
+import {optionalStorageGet,optionalStorageSet,optionalStorageRemove} from "./utils/optionalStorage";
 import { MerchantAvailabilityNotice, MerchantHeaderAvailability } from "./components/MerchantAvailabilityNotice";
 import {MerchantMobileNavigation} from "./components/MerchantMobileNavigation";
 import { NotificationCenterSidePanel } from "./components/NotificationCenterSidePanel";
@@ -153,7 +157,9 @@ import {
   clearVerifiedShopOwnership,
 } from "./utils/shopOwnership";
 import { MerchantApi, MerchantApiError } from "./services/MerchantApi";
+import { confirmedPrintOrder } from "./services/merchantOrderPresentation";
 import { createMerchantOrderReadCoordinator } from "./services/merchantOrderRecovery";
+import {MerchantOrderReadWarning} from "./components/MerchantOrderReadWarning";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -167,7 +173,7 @@ const clearMerchantShopOperationalCache = () => {
     "localeats_vendor_shop_id",
     "localeats_last_selected_shop_id",
     "le_menu",
-  ].forEach((key) => localStorage.removeItem(key));
+  ].forEach((key) => optionalStorageRemove(key));
 };
 
 type MerchantShopGateState =
@@ -219,8 +225,6 @@ function App() {
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [signupEmail] = useState<string>("");
   const [isEditingProfile, setIsEditingProfile] = useState<boolean>(false);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [isSaveSuccess, setIsSaveSuccess] = useState<boolean>(false);
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean;
     title: string;
@@ -245,9 +249,9 @@ function App() {
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showLegal, setShowLegal] = useState(false);
-  const [dataSaverMode] = useState<boolean>(() => localStorage.getItem("localeats_data_saver") === "true");
+  const [dataSaverMode] = useState<boolean>(() => optionalStorageGet("localeats_data_saver") === "true");
   useEffect(()=>syncNotificationDataSaver(dataSaverMode),[dataSaverMode]);
-  const [darkMode, setDarkMode] = useState<boolean>(() => localStorage.getItem("darkMode") === "true");
+  const [darkMode, setDarkMode] = useState<boolean>(() => optionalStorageGet("darkMode") === "true");
   const [showOfflineInfoModal, setShowOfflineInfoModal] = useState<boolean>(false);
   const [testingConnection, setTestingConnection] = useState<boolean>(false);
 
@@ -286,14 +290,14 @@ function App() {
 
 
   const [showAutoAcceptModal, setShowAutoAcceptModal] = useState<boolean>(false);
-  const [soundAlerts, setSoundAlerts] = useState<boolean>(() => localStorage.getItem("soundAlerts") !== "false");
-  const [soundStyle, setSoundStyle] = useState<string>(() => merchantAlertStyle(localStorage.getItem("soundStyle")));
-  const [soundVolume, setSoundVolume] = useState<number>(() => Number(localStorage.getItem("soundVolume") || "70"));
+  const [soundAlerts, setSoundAlerts] = useState<boolean>(() => optionalStorageGet("soundAlerts") !== "false");
+  const [soundStyle, setSoundStyle] = useState<string>(() => merchantAlertStyle(optionalStorageGet("soundStyle")));
+  const [soundVolume, setSoundVolume] = useState<number>(() => Number(optionalStorageGet("soundVolume") || "70"));
   // Client-side automatic acceptance remains safety-locked. It must not accept
   // old orders after reconnection or based solely on a browser-stored toggle.
   const [autoAcceptOrders, setAutoAcceptOrders] = useState<boolean>(false);
-  const [autoPrint, setAutoPrint] = useState<boolean>(() => localStorage.getItem("autoPrint") === "true");
-  const [printingFormat, setPrintingFormat] = useState<"80mm" | "58mm">(() => (localStorage.getItem("printingFormat") as "80mm" | "58mm") || "80mm");
+  const [autoPrint, setAutoPrint] = useState<boolean>(() => optionalStorageGet("autoPrint") === "true");
+  const [printingFormat, setPrintingFormat] = useState<"80mm" | "58mm">(() => (optionalStorageGet("printingFormat") as "80mm" | "58mm") || "80mm");
   const [deliverySettings, setDeliverySettings] = useState({ 
     type: "fixed", 
     baseFee: 15, 
@@ -302,15 +306,19 @@ function App() {
     maxDistanceKm: 10,
     radiusEnabled: true,
   });
-  const [kitchenMode, setKitchenMode] = useState<boolean>(() => localStorage.getItem("localeats_kitchen_mode") === "true");
+  const [kitchenMode, setKitchenMode] = useState<boolean>(() => optionalStorageGet("localeats_kitchen_mode") === "true");
 
   useEffect(() => {
-    localStorage.setItem("localeats_kitchen_mode", kitchenMode ? "true" : "false");
+    optionalStorageSet("localeats_kitchen_mode", kitchenMode ? "true" : "false");
   }, [kitchenMode]);
 
 
   // Root app updates (Firebase registration is independent)
   const [updateBuild, setUpdateBuild] = useState<string|null>(null);
+  const criticalWork=useSyncExternalStore(subscribeMerchantCriticalWork,merchantCriticalWorkActive,()=>false);
+  const [updateBusy,setUpdateBusy]=useState(false);
+  const [updateProgress,setUpdateProgress]=useState<UpdateProgress|null>(null);
+  const [updatePhase,setUpdatePhase]=useState<"checking"|"reopening">("checking");
   const dismissedBuild=useRef<string|null>(null);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const topNavScrollRef = useRef<HTMLDivElement>(null);
@@ -323,9 +331,23 @@ function App() {
     if (!("serviceWorker" in navigator)) return;
     const container = navigator.serviceWorker;
     let active=true,sequence=0;
+    let watched:ServiceWorkerRegistration|undefined,installing:ServiceWorker|null=null;
+    const changed=()=>{void inspect();};
+    const watch=(registration:ServiceWorkerRegistration|undefined)=>{
+      if(watched!==registration){watched?.removeEventListener("updatefound",changed);watched=registration;watched?.addEventListener("updatefound",changed);}
+      const next=registration?.installing??null;
+      if(next!==installing){installing?.removeEventListener("statechange",changed);installing=next;installing?.addEventListener("statechange",changed);}
+    };
     const inspect=async()=>{
       const generation=++sequence;
-      const workerBuild=await readMerchantWorkerBuild(container.controller,window.location.origin);
+      let registration:ServiceWorkerRegistration|undefined;
+      try{registration=await container.getRegistration("/");}catch{return;}
+      if(!active||generation!==sequence)return;
+      watch(registration);
+      const candidate=registration?.waiting;
+      const workerBuild=await (isRootAppWorker(candidate,window.location.origin)
+        ?readMerchantWorkerBuild(candidate,window.location.origin,"merchant-app-stage")
+        :readMerchantWorkerBuild(container.controller,window.location.origin));
       if(!active||generation!==sequence)return;
       let dismissed=dismissedBuild.current;
       try{dismissed=localStorage.getItem("localeats-merchant-dismissed-build")??dismissed;}catch{/* Optional. */}
@@ -345,12 +367,13 @@ function App() {
       } catch { /* Offline or a transient worker update is safe to retry later. */ }
     };
     void inspect();void check();
+    void container.ready.then(()=>{if(active)void inspect();}).catch(()=>{});
     window.addEventListener("load", check);
     window.addEventListener("online", check);
     document.addEventListener("visibilitychange", check);
     const timer = dataSaverMode ? undefined : window.setInterval(check, 5 * 60_000);
     return () => {
-      active=false;sequence++;stop();
+      active=false;sequence++;stop();watched?.removeEventListener("updatefound",changed);installing?.removeEventListener("statechange",changed);
       window.removeEventListener("load", check);
       window.removeEventListener("online", check);
       document.removeEventListener("visibilitychange", check);
@@ -425,9 +448,8 @@ function App() {
     const sameVerifiedAccount=background && verifiedMerchantUid.current===firebaseUid && firebaseAuth.currentUser?.uid===firebaseUid;
     if(!sameVerifiedAccount){invalidatePrintSession();setOrders([]);setMerchantShopGate({ status: "checking" });}
     const current=()=>request===merchantShopRequest.current && firebaseAuth.currentUser?.uid===firebaseUid;
-    let deadline:ReturnType<typeof setTimeout>|undefined;
     try {
-      const verifiedShop = await Promise.race([MerchantApi.getMerchantShop(),new Promise<never>((_resolve,reject)=>{deadline=setTimeout(()=>reject(Error("Shop verification timed out. Retry verification.")),15000);})]);
+      const verifiedShop = await MerchantApi.getMerchantShop();
       if(!current())return null;
       if (!verifiedShop || verifiedShop.id === null || verifiedShop.id === undefined) {
         invalidatePrintSession();
@@ -456,7 +478,7 @@ function App() {
       setOrders([]);
       setMerchantShopGate({ status: "error", message: getMerchantShopErrorMessage(error) });
       return null;
-    }finally{clearTimeout(deadline);}
+    }
   }, [acceptAuthoritativeMerchantShop, invalidatePrintSession]);
 
   const handleCreatedMerchantShop = useCallback(async (shop: Shop) => {
@@ -483,9 +505,9 @@ function App() {
         status: "error",
         message: "Your merchant session could not be verified. Please sign out and sign in again.",
       });
-      return;
+      return null;
     }
-    await resolveMerchantShop(firebaseUid,true);
+    return resolveMerchantShop(firebaseUid,true);
   }, [resolveMerchantShop]);
 
   // Centralized Shop Location & Sync State Engine
@@ -563,6 +585,34 @@ function App() {
     if(!purgeLegacyBillingDraft())setLegacyBillingCleanupFailed(true);
   },[]);
 
+  // Overview is an explicit safe boundary; editable Menu/Storefront/Marketing,
+  // Orders, kitchen mode and open dialogs cannot be interrupted by an update.
+  const updateSafety={activeTab,critical:criticalWork||isSavingShopLocation||printingHardwareLoading,
+    editing:isEditingProfile||isLocatingShopGPS||confirmDialog.isOpen||showHelp||showLegal||showOfflineInfoModal||showAutoAcceptModal||isMobileMoreOpen||isDiagnosticOpen||isNotificationCenterOpen||onboardingOpen,
+    recovering:merchantPickupRecoveryPending(user?.id),kitchenMode,offline:isOffline};
+  const updateSafetyRef=useRef(updateSafety);updateSafetyRef.current=updateSafety;
+  const updateReason=merchantUpdateBlockReason(updateSafety);
+  const handleMerchantUpdate=async()=>{
+    if(!updateBuild||!("serviceWorker" in navigator))return;
+    const uid=user?.id;
+    const safe=()=>!!uid&&firebaseAuth.currentUser?.uid===uid&&!merchantUpdateBlockReason({...updateSafetyRef.current,
+      critical:updateSafetyRef.current.critical||merchantCriticalWorkActive(),
+      recovering:merchantPickupRecoveryPending(firebaseAuth.currentUser?.uid)});
+    if(!safe()){toast.info(merchantUpdateBlockReason(updateSafetyRef.current)||"Finish current work before updating.");return;}
+    const releaseLock=tryBeginMerchantUpdate();if(!releaseLock){toast.info("Finish current work before updating.");return;}
+    setUpdateBusy(true);setUpdateProgress(null);setUpdatePhase("checking");
+    try{
+      await applyMerchantUpdate(navigator.serviceWorker,window.location.origin,updateBuild,safe,setUpdateProgress,setUpdatePhase);
+      if(!safe())throw Error("Work is active. The current page was kept.");
+      window.location.reload();
+      // A browser can cancel a navigation; never lock this old tab indefinitely.
+      setTimeout(()=>{releaseLock();setUpdateBusy(false);},4000);
+    }catch(error){
+      toast.error(error instanceof Error?error.message:"Update could not be verified. Try again later.");
+      releaseLock();setUpdateBusy(false);
+    }
+  };
+
   const dismissMerchantUpdate=()=>{
     if(updateBuild){dismissedBuild.current=updateBuild;try{localStorage.setItem("localeats-merchant-dismissed-build",updateBuild);}catch{/* Optional. */}}
     setUpdateBuild(null);
@@ -574,120 +624,22 @@ function App() {
     }
   }, [user]);
 
-  // --- Persistent Auth Session Sync ---
-  useEffect(() => {
-    const syncUserSession = (u: User) => {
-      setUser(u);
-      try {
-        localStorage.setItem("localeats_user_session", JSON.stringify(u));
-      } catch {
-        // ignore
-      }
-    };
-
-    const checkSession = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
-          syncUserSession(session.user);
-        }
-      } catch (err) {
-        console.warn("[AuthSync] Initial session check warning:", err);
-      }
-    };
-
-    void checkSession();
-
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        syncUserSession(session.user);
-      }
-    });
-
-    return () => {
-      authListener?.subscription?.unsubscribe();
-    };
-  }, []);
-
   useEffect(() => {
     if (currentShop) {
       setStoreStatus(currentShop.is_active ? "open" : "closed");
     }
   }, [currentShop]);
 
-  // --- Shop Live Heartbeat & Inactivity Tracker ---
-  useEffect(() => {
-    // Preview may reuse Production Supabase credentials. Opening a read-only
-    // Preview must not update shops.updated_at in the live database.
-    if (import.meta.env.VITE_MERCHANT_PREVIEW_READ_ONLY === "true") return;
-    if (merchantShopGate.status !== "ready" || !user || !currentShop) return;
-
-    const syncHeartbeat = async () => {
-      try {
-        const timeNow = new Date().toISOString();
-        const lastUpdated = currentShop.updated_at ? new Date(currentShop.updated_at).getTime() : 0;
-        const oneHourMs = 60 * 60 * 1000;
-        const fourDaysMs = 4 * 24 * 60 * 60 * 1000;
-
-        // Custom welcoming alerts if they were offline or inactive for more than 4 days
-        if (currentShop.updated_at && (Date.now() - lastUpdated > fourDaysMs)) {
-          toast.warning("⚠️ Welcome Back! Dashboard Inactive for 4+ Days", {
-            description: "We've synchronized your cloud connection status and verified that your online storefront is active and ready for orders!",
-            duration: 12000,
-          });
-        }
-
-        // Defensive check: only update if current local state is outdated by at least 1 hour, to prevent excessive DB writes
-        if (Date.now() - lastUpdated < oneHourMs) {
-          return;
-        }
-
-        // Quietly update the database
-        const { error } = await supabase
-          .from("shops")
-          .update({ updated_at: timeNow })
-          .eq("id", currentShop.id);
-
-        if (error) {
-          if (compatErrorCode(error) === '42703' || compatErrorMessage(error)?.includes('column "updated_at" of relation "shops" does not exist')) {
-            console.warn("Telemetry warning: updated_at column is not yet provisioned in your shops table.", compatErrorMessage(error));
-          } else {
-            console.warn("Telemetry warning: Failed to push storefront heartbeat.", compatErrorMessage(error));
-          }
-        } else {
-          // Update local state smoothly
-          setShops((prev) =>
-            prev.map((s) => (s.id === currentShop.id ? { ...s, updated_at: timeNow } : s))
-          );
-        }
-      } catch (err) {
-        console.warn("Defensive catch: Failed to push storefront heartbeat. internet or Supabase schema:", err);
-      }
-    };
-
-    // Trigger heartbeat check
-    void syncHeartbeat();
-
-    // every 10 minutes to maintain active signal in active session
-    const interval = setInterval(() => {
-      void syncHeartbeat();
-    }, 10 * 60 * 1000);
-
-    return () => clearInterval(interval);
-  }, [user, currentShop, merchantShopGate.status]);
-
-
-
   useEffect(() => {
     try {
-      const cachedOrders = localStorage.getItem("le_orders");
+      const cachedOrders = optionalStorageGet("le_orders");
       if (cachedOrders) {
         JSON.parse(cachedOrders);
         // Cached orders cannot establish API pickup authority; load them only from authenticated reads.
       }
     } catch (e) {
       console.error("Error parsing cached orders. Resetting item.", e);
-      localStorage.removeItem("le_orders");
+      optionalStorageRemove("le_orders");
     }
 
   }, []);
@@ -699,39 +651,26 @@ function App() {
   useEffect(() => {
     if (darkMode) {
       document.documentElement.classList.add("dark");
-      localStorage.setItem("darkMode", "true");
+      optionalStorageSet("darkMode", "true");
     } else {
       document.documentElement.classList.remove("dark");
-      localStorage.setItem("darkMode", "false");
+      optionalStorageSet("darkMode", "false");
     }
   }, [darkMode]);
 
   useEffect(() => {
-    localStorage.setItem("soundAlerts", soundAlerts.toString());
+    optionalStorageSet("soundAlerts", soundAlerts.toString());
   }, [soundAlerts]);
 
   useEffect(() => {
-    localStorage.setItem("soundStyle", soundStyle);
+    optionalStorageSet("soundStyle", soundStyle);
   }, [soundStyle]);
 
   useEffect(() => {
-    localStorage.setItem("soundVolume", soundVolume.toString());
+    optionalStorageSet("soundVolume", soundVolume.toString());
   }, [soundVolume]);
 
   useEffect(() => {
-    // Read cached UX preferences (like dark mode) without restoring the user session
-    try {
-      const cached = localStorage.getItem("localeats_user_session");
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed?.user_metadata?.dark_mode !== undefined) {
-          setDarkMode(parsed.user_metadata.dark_mode);
-        }
-      }
-    } catch {
-      // ignore
-    }
-
     const handleForceLogout = async () => {
       invalidatePrintSession();
       const signingOut=firebaseAuth.currentUser;
@@ -746,7 +685,7 @@ function App() {
       setOrders([]);
       setMerchantShopGate({ status: "checking" });
       setUser(null);
-      localStorage.removeItem("localeats_user_session");
+      optionalStorageRemove("localeats_user_session");
       firebaseSignOutUser().catch(() => {});
     };
     window.addEventListener("force_logout", handleForceLogout);
@@ -755,7 +694,7 @@ function App() {
     console.log("[Auth Init] Registering Firebase onAuthStateChanged listener...");
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
       if((fbUser?.uid ?? null)!==(firebaseAuth.currentUser?.uid ?? null))return;
-      console.log(`[Auth Listener] Firebase Auth event triggered, user: ${fbUser?.uid || 'none'}`);
+      console.log("[Auth Listener] Firebase Auth event triggered");
       if (fbUser) {
         try {
           const sessionUser = await formatFirebaseUserSession(fbUser);
@@ -765,7 +704,7 @@ function App() {
           if(firebaseAuth.currentUser?.uid!==fbUser.uid)return;
 
           setUser(sessionUser);
-          localStorage.setItem("localeats_user_session", JSON.stringify(sessionUser));
+          optionalStorageSet("localeats_user_session", JSON.stringify(sessionUser));
           if (sessionUser.user_metadata?.dark_mode !== undefined) {
             setDarkMode(Boolean(sessionUser.user_metadata.dark_mode));
           }
@@ -795,7 +734,8 @@ function App() {
         setOrders([]);
         setMerchantShopGate({ status: "checking" });
         setUser(null);
-        localStorage.removeItem("localeats_user_session");
+        setIsEditingProfile(false);
+        optionalStorageRemove("localeats_user_session");
       }
       setIsSessionChecking(false);
       setIsAuthReady(true);
@@ -816,9 +756,13 @@ function App() {
   // Availability is evaluated by Postgres; a dashboard must never auto-write a schedule.
   useEffect(() => {
     const confirmed=(event:Event)=>{const shop=(event as CustomEvent<Shop>).detail;setShops(prev=>prev.map(s=>String(s.id)===String(shop.id)?{...s,...shop}:s));};
+    const reconciled=(event:Event)=>{const shop=(event as CustomEvent<Shop>).detail;if(firebaseAuth.currentUser?.uid===shop.owner_id)confirmed(event);};
+    const recover=()=>void refreshAuthoritativeMerchantShop();
     window.addEventListener("localeats:availability-confirmed",confirmed);
-    return ()=>window.removeEventListener("localeats:availability-confirmed",confirmed);
-  },[]);
+    window.addEventListener("localeats:availability-reconciled",reconciled);
+    window.addEventListener("localeats:availability-uncertain",recover);
+    return ()=>{window.removeEventListener("localeats:availability-confirmed",confirmed);window.removeEventListener("localeats:availability-reconciled",reconciled);window.removeEventListener("localeats:availability-uncertain",recover);};
+  },[refreshAuthoritativeMerchantShop]);
 
 
   // VAPID Push configuration moved to custom hook usePushNotifications
@@ -1238,11 +1182,12 @@ function App() {
       return;
     }
 
-    const result = await orderReadCoordinator.current.refresh(orderReadScope, async()=>{
-      const data = await MerchantApi.getOrders();
+    const result = await orderReadCoordinator.current.refresh(orderReadScope, async(signal,current)=>{
+      const data = await MerchantApi.getOrders(signal,current);
       return data;
     });
     if (result.kind === "stale") return;
+    if (!orderReadCoordinator.current.isCurrent(orderReadScope,result)) return;
     if (result.kind === "failed") {
       // Keep the last verified rows visible, but clearly label them stale.
       // Polling must not flood the merchant with a new toast every 15 seconds.
@@ -1273,8 +1218,8 @@ function App() {
   const menuReadShopId=currentShop?.id == null ? null : String(currentShop.id);
   const menuReadRevision=verifiedMenuRevision(currentShop?.menu_revision);
   const menuReadScope=user && merchantShopGate.status==="ready" && menuReadShopId ? `${user.id}:${menuReadShopId}` : null;
-  const menuReadNeeded=["dashboard","menu","marketing","insights"].includes(activeTab);
-  const orderReadNeeded=pickupOrderingEnabled()||["dashboard","orders","marketing","coupons","insights","payments"].includes(activeTab);
+  const menuReadNeeded=isNotificationCenterOpen||["dashboard","menu","marketing","insights"].includes(activeTab);
+  const orderReadNeeded=pickupOrderingEnabled()||isNotificationCenterOpen||["dashboard","orders","marketing","coupons","insights","payments"].includes(activeTab);
   const [menuReadStatus,setMenuReadStatus]=useState<{scope:string|null;state:"loading"|"ready"|"failed"}>({scope:null,state:"loading"});
   const menuReadRequest = useRef(0);
   useEffect(()=>{const refresh=()=>{void fetchOrders();};window.addEventListener("merchant-pickup-order-confirmed",refresh);return()=>window.removeEventListener("merchant-pickup-order-confirmed",refresh);},[fetchOrders]);
@@ -1322,7 +1267,7 @@ function App() {
     const request = ++menuReadRequest.current;
     if (!menuReadScope || !menuReadShopId) { setMenuItems([]);setMenuReadStatus({scope:null,state:"loading"});return; }
     // Keep same-shop verified menu facts visible during a background refresh.
-    setMenuReadStatus(previous=>previous.scope===menuReadScope && previous.state==="ready" ? previous : {scope:menuReadScope,state:"loading"});
+    setMenuReadStatus(previous=>!force && previous.scope===menuReadScope && previous.state==="ready" ? previous : {scope:menuReadScope,state:"loading"});
     let deadline:ReturnType<typeof setTimeout>|undefined;
     try { const rows = await Promise.race([MerchantApi.getMenuItems(menuReadShopId,force),new Promise<never>((_resolve,reject)=>{deadline=setTimeout(()=>reject(Error("Menu read timed out")),15000);})]); if (request === menuReadRequest.current) {setMenuItems(rows);setMenuReadStatus({scope:menuReadScope,state:"ready"});} }
     catch { if (request === menuReadRequest.current) {setMenuItems([]);setMenuReadStatus({scope:menuReadScope,state:"failed"});} }
@@ -1340,12 +1285,15 @@ function App() {
     const interval=window.setInterval(refresh,120_000);
     window.addEventListener("focus",refresh);
     document.addEventListener("visibilitychange",refresh);
+    const recover=()=>void fetchAllMenuItems(true);
     window.addEventListener("merchant-menu-confirmed",refresh);
+    window.addEventListener("merchant-menu-uncertain",recover);
     return ()=>{
       menuReadRequest.current++;window.clearInterval(interval);
       window.removeEventListener("focus",refresh);
       document.removeEventListener("visibilitychange",refresh);
       window.removeEventListener("merchant-menu-confirmed",refresh);
+      window.removeEventListener("merchant-menu-uncertain",recover);
     };
   },[menuReadScope,menuReadNeeded,menuReadRevision,fetchAllMenuItems]);
 
@@ -1524,13 +1472,19 @@ function App() {
   }, [fetchOrders, fetchShops, fetchAllMenuItems, merchantShopGate.status, currentShop,menuReadNeeded,orderReadNeeded]);
 
   // --- ESC/POS Printing Actions ---
+  const printOrderState = useRef({state:orderReadStatus.state,orders,shopId:orderReadShopId});
+  const currentPrintReadState = !orderReadScope ? "unverified" : isOffline ? "failed" : orderReadStatus.state;
+  useLayoutEffect(()=>{printOrderState.current={state:currentPrintReadState,orders,shopId:orderReadShopId};},[currentPrintReadState,orders,orderReadShopId]);
+  const findVerifiedPrintRow=(id:string)=>{const snapshot=printOrderState.current;return confirmedPrintOrder(snapshot.state,snapshot.orders,snapshot.shopId,id);};
+
   const handlePrintDirect = async (order: Order, method: "bluetooth" | "usb") => {
     const session = printSessionRef.current;
     if (!session?.isCurrent() || String(order.shop_id) !== session.scope.shopId ||
-        !orders.some(row => row.id === order.id && String(row.shop_id) === session.scope.shopId)) {
+        findVerifiedPrintRow(order.id)!==order) {
       toast.error("This receipt is not available for the current verified shop.");
       return;
     }
+    const canContinue=()=>session.isCurrent()&&findVerifiedPrintRow(order.id)===order;
     const transport = method === "bluetooth" ? "Bluetooth" : "USB";
     toast.info("Running pre-flight printer diagnostic...");
     setPrintingHardwareLoading(true);
@@ -1538,14 +1492,15 @@ function App() {
     try {
       bytes = generateReceiptBytes(order, currentShop?.name || "LocalEats Merchant", printingFormat === "58mm" ? 58 : 80);
       const diag = await checkPrinterConnectivity(method);
-      if (!session.isCurrent()) return;
+      if (!canContinue()) {if(session.isCurrent())toast.error("Order changed or could not be verified. Refresh before printing.");return;}
       if (!diag.supported) {
         toast.error(`Diagnostic: ${diag.statusText}`);
         return;
       }
-      if (method === "bluetooth") await printViaBluetooth(bytes, session.isCurrent);
-      else await printViaUSB(bytes, session.isCurrent);
-      if (session.isCurrent()) toast.success(`Receipt printed successfully via Web ${transport}!`);
+      if (method === "bluetooth") await printViaBluetooth(bytes, canContinue);
+      else await printViaUSB(bytes, canContinue);
+      if (canContinue()) toast.success(`Receipt printed successfully via Web ${transport}!`);
+      else if(session.isCurrent())toast.error("Print outcome uncertain. Check the physical ticket before retrying.");
     } catch (err: unknown) {
       if (!session.isCurrent()) return;
       const errorMsg = err instanceof Error ? err.message : String(err);
@@ -1574,23 +1529,25 @@ function App() {
 
   const retryQueuedPrintDirect = async (selectedJob: QueuedPrintJob) => {
     const session = printSessionRef.current;
-    if (!session?.isCurrent() || !ownsPrintJob(selectedJob, session.scope)) return;
+    if (!session?.isCurrent() || !ownsPrintJob(selectedJob, session.scope) || !findVerifiedPrintRow(selectedJob.orderId)) return;
     toast.info("Receipt Printing Requested");
     setPrintingHardwareLoading(true);
     try {
-      // Never trust stale bytes held by a component. Re-read the exact scoped
-      // stored job immediately before trying the hardware.
+      // Re-read exact scoped job, then regenerate from the currently verified row.
       const job = await getFailedPrint(selectedJob.id, session);
       if (!session.isCurrent() || !job) return;
-      const bytes = new Uint8Array(job.binaryData);
+      const row=findVerifiedPrintRow(job.orderId);
+      if(!row||String(row.shop_id)!==session.scope.shopId)return;
+      const canContinue=()=>session.isCurrent()&&findVerifiedPrintRow(job.orderId)===row;
+      const bytes=generateReceiptBytes(row,currentShop?.name||"LocalEats Merchant",printingFormat==="58mm"?58:80);
       if ((navigator as Navigator & { bluetooth?: unknown }).bluetooth) {
         toast.info("Attempting print retry over Bluetooth...");
-        await printViaBluetooth(bytes, session.isCurrent);
+        await printViaBluetooth(bytes, canContinue);
       } else {
         toast.info("Attempting print retry over USB...");
-        await printViaUSB(bytes, session.isCurrent);
+        await printViaUSB(bytes, canContinue);
       }
-      if (!session.isCurrent()) return;
+      if (!canContinue()) {if(session.isCurrent())toast.error("Print outcome uncertain. Check the physical ticket before retrying.");return;}
       await deleteFailedPrint(job.id, session);
       if (!session.isCurrent()) return;
       toast.success("Retry Print Succeeded! Removing job from queue.");
@@ -1684,67 +1641,25 @@ function App() {
     );
   }
 
-  const handleSaveProfile = async (data: ProfileData) => {
-    setIsSaving(true);
-    setIsSaveSuccess(false);
-    try {
-      const { data: updateRes, error } = await supabase.auth.updateUser({
-        data: {
-          full_name: data.fullName,
-          phone: data.phone,
-          marketing_preferences: data.marketing,
-          dark_mode: data.darkMode,
-          avatar_url: data.avatarUrl,
-        },
-      });
-
-      if (error) throw error;
-      if (updateRes?.user) {
-        setUser(updateRes.user);
-      }
-
-      if (data.darkMode !== undefined) {
-        setDarkMode(data.darkMode);
-      }
-
-      // Show success state
-      setIsSaving(false);
-      setIsSaveSuccess(true);
-
-      // Close after delay
-      setTimeout(() => {
-        setIsSaveSuccess(false);
-        setIsEditingProfile(false);
-      }, 1200);
-    } catch (err: unknown) {
-      console.error("Save profile error:", err);
-      setIsSaving(false);
-      setIsSaveSuccess(false);
-      toast.error(
-        err instanceof Error ? err.message : "Failed to update profile settings.",
-      );
-    }
-  };
-
   if (isSessionChecking && !user) {
-    console.log("[Render] loading-screen (session checking)", { isSessionChecking, isAuthReady, loading, userId: user?.id });
+    console.log("[Render] loading-screen (session checking)");
     return (
       <FirebaseInitializingOverlay 
-        message="Validating secure merchant session..." 
-        subtext="Connecting to Firebase Cloud Infrastructure & Realtime Relay" 
+        message="Checking your sign-in..."
+        subtext="Please wait while we confirm your account."
       />
     );
   }
 
   if (isVerifying) {
-    console.log("[Render] verification-pending", { isSessionChecking, isAuthReady, loading, userId: user?.id });
+    console.log("[Render] verification-pending");
     return (
       <VerificationPending
         email={signupEmail}
         onBack={() => setIsVerifying(false)}
         onVerified={() => {
           setIsVerifying(false);
-          setIsEditingProfile(true);
+          setIsEditingProfile(false);
         }}
         onSupport={() => {
           window.location.href = "mailto:support@localeats.com";
@@ -1775,7 +1690,7 @@ function App() {
     return (
       <PendingShopApproval
         shop={merchantShopGate.shop}
-        onRefresh={refreshAuthoritativeMerchantShop}
+        onRefresh={async()=>{await refreshAuthoritativeMerchantShop();}}
         onSignOut={handleSignOut}
       />
     );
@@ -1805,39 +1720,34 @@ function App() {
     );
   }
 
-  if (isEditingProfile) {
-    console.log("[Render] editing-profile", { isSessionChecking, isAuthReady, loading, userId: user?.id });
+  if (isEditingProfile && user && firebaseAuth.currentUser?.uid===user.id && verifiedMerchantUid.current===user.id) {
+    console.log("[Render] editing-profile");
     return (
       <>
         <EditProfile
           onBack={() => setIsEditingProfile(false)}
-          onSave={handleSaveProfile}
-          userId={user?.id || ""}
-          isSaving={isSaving}
-          isSuccess={isSaveSuccess}
+          key={user.id}
           initialData={{
             fullName: user?.user_metadata?.full_name || "",
             email: user?.email || signupEmail,
             phone: user?.user_metadata?.phone || "",
             avatarUrl: user?.user_metadata?.avatar_url || "",
-            marketing: user?.user_metadata?.marketing_preferences !== false,
+            marketing: user?.user_metadata?.marketing_preferences === true ? true : user?.user_metadata?.marketing_preferences === false ? false : undefined,
             darkMode: user?.user_metadata?.dark_mode ?? darkMode,
           }}
         />
-        <SavingOverlay isSaving={isSaving} isSuccess={isSaveSuccess} />
       </>
     );
   }
 
   if (!user) {
-    console.log("[Render] sign-in/sign-up", { authView, isSessionChecking, isAuthReady, loading, userId: user?.id });
+    console.log("[Render] sign-in/sign-up");
     return authView === "signin" ? (
       <SignIn
         onSignUpClick={() => setAuthView("signup")}
         onSuccess={(signedUser) => {
-          if (signedUser) {
-            setUser(signedUser);
-            localStorage.setItem("localeats_user_session", JSON.stringify(signedUser));
+          if (signedUser && firebaseAuth.currentUser?.uid===signedUser.id) {
+            optionalStorageSet("localeats_user_session", JSON.stringify(signedUser));
           }
         }}
       />
@@ -1845,17 +1755,16 @@ function App() {
       <SignUp
         onSignInClick={() => setAuthView("signin")}
         onSuccess={(signedUser) => {
-          if (signedUser) {
-            setUser(signedUser);
-            localStorage.setItem("localeats_user_session", JSON.stringify(signedUser));
-            setIsEditingProfile(true);
+          if (signedUser && firebaseAuth.currentUser?.uid===signedUser.id) {
+            optionalStorageSet("localeats_user_session", JSON.stringify(signedUser));
+            setIsEditingProfile(false);
           }
         }}
       />
     );
   }
 
-  console.log("[Render] authenticated-dashboard", { isSessionChecking, isAuthReady, loading, userId: user?.id, shopId: currentShop?.id });
+  console.log("[Render] authenticated-dashboard");
 
   const pendingOrdersCount = orders.filter(
     (o) => o.status === "pending",
@@ -2014,18 +1923,20 @@ function App() {
           closeButton
           expand={true}
         />
-        <SavingOverlay isSaving={isSaving} isSuccess={isSaveSuccess} />
         <InstallAppInvite
           eligible={canOfferPwaInstall}
           allowAutoShow={activeTab === "dashboard" && isAudioEnabled && !onboardingOpen &&
-            !isNotificationCenterOpen && !isSaving && !kitchenMode}
+            !isNotificationCenterOpen && !criticalWork && !isSavingShopLocation && !kitchenMode}
           appName="LocalEats Merchant"
           storageKey="localeats_merchant_install_defer_v2"
           variant="merchant"
         />
 
         <NotificationCenterSidePanel isOpen={isNotificationCenterOpen} onClose={() => setIsNotificationCenterOpen(false)}
-          orders={orders} menuItems={menuItems}
+          orders={orderReadScope?orders:[]} menuItems={menuReadScope&&menuReadStatus.scope===menuReadScope?menuItems:[]}
+          orderState={isOffline?"failed":orderReadScope?orderReadStatus.state:"unverified"}
+          menuState={isOffline?"failed":menuReadScope&&menuReadStatus.scope===menuReadScope?(menuReadStatus.state==="ready"?"fresh":menuReadStatus.state==="failed"?"failed":"unverified"):"unverified"}
+          onRetry={()=>{void fetchOrders();void fetchAllMenuItems(true);}}
           onPreviewTestNotice={isMerchantPreviewSimulatorEnabled()
             ? (topic)=>{setIsNotificationCenterOpen(false);pulseNavNotice(topic);}
             : undefined}
@@ -2035,7 +1946,7 @@ function App() {
           isOpen={onboardingOpen}
           onComplete={() => {
             setOnboardingOpen(false);
-            localStorage.setItem("localeats_onboard_v1", "true");
+            optionalStorageSet("localeats_onboard_v1", "true");
             toast.success("🎉 Guided onboarding completed! You are fully configured.");
           }}
         />
@@ -2255,7 +2166,7 @@ function App() {
                 onOpenDiagnostics={() => setIsDiagnosticOpen(true)}
               />
               {currentShop && (
-                <MerchantHeaderAvailability available={currentShop.is_active} orderingEnabled={pickupOrderingEnabled()} holidayMode={localStorage.getItem(`localeats_holiday_mode_${currentShop.id}`) === "true"}
+                <MerchantHeaderAvailability available={currentShop.is_active} orderingEnabled={pickupOrderingEnabled()} holidayMode={optionalStorageGet(`localeats_holiday_mode_${currentShop.id}`) === "true"}
                   onToggle={async () => {
                     if (!currentShop) return;
                     const newStatus = !currentShop.is_active;
@@ -2265,10 +2176,8 @@ function App() {
                       isOpen: newStatus,
                     });
 
-                    if (success) {
-                      toast.success(
-                        `Shop is now ${newStatus ? "Open & Live" : "Closed & Offline"}`,
-                      );
+                    if (success && freshShop) {
+                      toast.success(confirmedAvailabilityMessage(freshShop.is_active===true,pickupOrderingEnabled()));
                       // Force a re-fetch of the current state immediately after success
                       try {
                         const verifiedShop = freshShop;
@@ -2377,8 +2286,8 @@ function App() {
                   shopId: currentShop.id,
                   isOpen: newStatus,
                 });
-                if (success) {
-                  toast.success(pickupOrderingEnabled() ? "Shop is now open." : "Shop is open. Pickup ordering remains disabled.");
+                if (success && freshShop) {
+                  toast.success(confirmedAvailabilityMessage(freshShop.is_active===true,pickupOrderingEnabled()));
                   // Force a re-fetch of the current state immediately after success
                   try {
                     const verifiedShop = freshShop;
@@ -2407,10 +2316,13 @@ function App() {
                   user={user}
                   onNavigate={setActiveTab}
                   onRefresh={async () => {
-                    await fetchShops();
+                    const verified=await refreshAuthoritativeMerchantShop();
+                    if(!verified||verified.approval_status!=="approved"||String(verified.id)!==String(currentShop?.id)||verified.owner_id!==firebaseAuth.currentUser?.uid)return null;
+                    const verificationGeneration=merchantShopRequest.current;
                     await Promise.all([fetchOrders(), fetchAllMenuItems(true)]);
+                    return verificationGeneration===merchantShopRequest.current&&verifiedMerchantUid.current===verified.owner_id&&firebaseAuth.currentUser?.uid===verified.owner_id?verified:null;
                   }}
-                  onEditProfile={() => setIsEditingProfile(true)}
+                  onEditProfile={() => setActiveTab("storefront")}
                   onInstallApp={canOfferPwaInstall && isPwaInstallAvailable && !isPwaInstalled ? onInstallPwa : undefined}
                   menuItems={menuItems}
                   menuReadState={menuReadStatus.scope===menuReadScope ? menuReadStatus.state : "loading"}
@@ -2429,10 +2341,7 @@ function App() {
               {activeTab === "orders" && (
                 <>
                   {orderReadStatus.state === "failed" && (
-                    <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
-                      <span>Order list could not be verified. It may be out of date; do not assume there are no new orders. {orderReadStatus.lastSuccessAt ? `Last confirmed sync: ${new Date(orderReadStatus.lastSuccessAt).toLocaleTimeString()}.` : "No confirmed order sync yet."}</span>
-                      <button type="button" className="rounded-lg border border-current px-3 py-2 font-bold" onClick={() => void fetchOrders()}>Retry order sync</button>
-                    </div>
+                    <MerchantOrderReadWarning lastSuccessAt={orderReadStatus.lastSuccessAt} onRetry={() => void fetchOrders()}/>
                   )}
                 <OrdersManagement
                   key={orderReadScope ?? "unverified"}
@@ -2442,7 +2351,7 @@ function App() {
                   onConvertOrderToPickup={convertOrderToPickup}
                   onDeleteAllOrders={deleteAllOrders}
                   loading={loading}
-                  orderReadState={orderReadStatus.state}
+                  orderReadState={currentPrintReadState}
                   onRefresh={fetchOrders}
                   kitchenMode={kitchenMode}
                   setKitchenMode={setKitchenMode}
@@ -2468,7 +2377,7 @@ function App() {
                   currentShop={currentShop}
                   setShops={setShops}
                   shops={shops}
-                  menuItems={menuItems}
+                  menuItems={menuReadScope && menuReadStatus.scope === menuReadScope && menuReadStatus.state === "ready" ? menuItems : []}
                   orders={orders}
                   user={user}
                   onNavigateTab={setActiveTab}
@@ -2509,7 +2418,7 @@ function App() {
                       && currentShop.owner_id===user.id}
                     orders={orders}
                     ordersVerified={merchantShopGate.status==="ready"
-                      && orderReadStatus.state==="fresh"
+                      && currentPrintReadState==="fresh"
                       && orderReadScope===`${user?.id}:${currentShop.id}`}
                   />
                 ) : (
@@ -2643,10 +2552,10 @@ function App() {
                       </div>
                       <div className="text-left">
                         <p className="font-bold text-on-surface">
-                          Edit Profile
+                          View account details
                         </p>
                         <p className="text-xs text-on-surface-variant">
-                          Change your name, email, and photo.
+                          View your name, email and phone. Account editing is unavailable.
                         </p>
                       </div>
                     </div>
@@ -3892,19 +3801,10 @@ function App() {
 
                 </div>
 
-                {currentShop && (
+                {currentShop && merchantShopGate.status === "ready" && (
                   <>
                     
-                    <ShopProfile
-                      shop={currentShop}
-                    onRefresh={fetchShops}
-                    user={user}
-                    setIsSaving={setIsSaving}
-                    setIsSaveSuccess={setIsSaveSuccess}
-                    isSaving={isSaving}
-                    isSuccess={isSaveSuccess}
-                    onFinished={() => setActiveTab("dashboard")}
-                  />
+                    <ShopProfile shop={merchantShopGate.shop} />
                   </>
                 )}
               </div>
@@ -4205,6 +4105,7 @@ function App() {
         )}
       </AnimatePresence>
 
+      {updateBusy&&<MerchantUpdateProgress phase={updatePhase} progress={updateProgress}/>}
       {/* Update Notifier Floating Button */}
       <AnimatePresence>
         {updateBuild && (
@@ -4228,8 +4129,11 @@ function App() {
             )}
           >
             <button
-              onClick={() => window.location.reload()}
-              className="flex items-center gap-3 text-left cursor-pointer"
+              type="button"
+              onClick={() => void handleMerchantUpdate()}
+              disabled={updateBusy||!!updateReason}
+              title={updateReason??"Check and reopen the new dashboard"}
+              className="flex items-center gap-3 text-left cursor-pointer disabled:opacity-80"
             >
               <div className="relative shrink-0">
                 <RefreshCw size={18} className="text-white" />
@@ -4243,8 +4147,9 @@ function App() {
                   Update available
                 </p>
                 <p className="text-xs font-black leading-none">
-                  Update when ready
+                  {updateReason?"Finish current work":"Update when ready"}
                 </p>
+                {updateReason&&<p className="mt-1 max-w-[180px] text-[10px] leading-tight">{updateReason}</p>}
               </div>
             </button>
 
@@ -4274,7 +4179,6 @@ function App() {
         serviceLoading={serviceLoading}
       />
 
-      <SavingOverlay isSaving={isSaving} isSuccess={isSaveSuccess} />
     </div>
   );
 }

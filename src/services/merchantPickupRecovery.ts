@@ -1,3 +1,4 @@
+import {trackMerchantCriticalWork} from "../utils/merchantUpdateGuard.ts";
 type Order=Record<string,unknown>;
 type Command={path:string;body:{command_id:string;expected_revision:number;[key:string]:unknown}};
 type Options={identity:()=>string|undefined;enabled:()=>boolean;storage:Pick<Storage,'getItem'|'setItem'|'removeItem'>;
@@ -86,5 +87,5 @@ export function createMerchantPickupRecovery(options:Options){
   })().finally(()=>running.delete(key));
   running.set(key,request);return request;
  };
- return {send:(order:Order,command:Command)=>run(order,command),retry:(order:Order)=>run(order),pendingPath};
+ return {send:(order:Order,command:Command)=>trackMerchantCriticalWork(()=>run(order,command)),retry:(order:Order)=>trackMerchantCriticalWork(()=>run(order)),pendingPath};
 }

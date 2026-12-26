@@ -47,13 +47,14 @@ function sandbox(seed=1042026) {
   const repository={
     findOrderByIdempotencyKey:async key=>orders.get(key)||null,
     findShop:async id=>shopsById.get(id)||null,
+    findPickupPaymentMethods:async id=>shopsById.has(id)?["cash","card_machine"]:null,
     findMenuItems:async(id,itemIds)=>itemIds.includes("item-"+id)?[menu(id)]:[],
     insertOrder:async()=>{throw Error("Nonatomic order insertion is forbidden in this test");}
   };
   const counters={rpcCalls:0,preCommitFailures:0,lostAcknowledgments:0,
     attempts:0,replays:0,duplicateClicks:0,otherFailures:0};
   const rpc={async rpc(name,args){
-    assert.equal(name,"pickup_create_order");
+    assert.equal(name,"pickup_create_order_reserved");
     counters.rpcCalls++;
     const record=args.p_record,hash=args.p_intent_hash,uid=args.p_uid;
     const old=orders.get(record.idempotency_key);
@@ -66,7 +67,7 @@ function sandbox(seed=1042026) {
       counters.preCommitFailures++;
       return {data:null,error:{message:"Synthetic database outage"}};
     }
-    // Atomic stand-in for pickup_create_order: record + durable inbox + outbox.
+    // Atomic stand-in for the reserved-create RPC: record + durable inbox + outbox.
     // No async boundaries, so two simultaneous attempts cannot both commit.
     const order={...record,id:uuid(1000000+orders.size),user_id:uid,
       create_intent_hash:hash,status:"pending",delivery_type:"collection",

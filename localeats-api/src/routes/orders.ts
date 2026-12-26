@@ -22,6 +22,7 @@ import {tryMerchantPickupPush} from "../orders/merchantPush.js";
 import { readCompleteMerchantInbox, MERCHANT_UNFINISHED_FILTER, MERCHANT_INBOX_RECENT_LIMIT } from "../orders/merchantInboxRead.js";
 import { deriveDeliveryProof } from "../orders/deliveryProof.js";
 import { customerHistoryBefore, CUSTOMER_HISTORY_PAGE_SIZE } from "../orders/customerHistory.js";
+import {customerActivePickupResponse,CUSTOMER_ACTIVE_PICKUP_FIELDS,CUSTOMER_ACTIVE_PICKUP_FILTER,CUSTOMER_ACTIVE_PICKUP_LIMIT} from "../orders/customerActivePickups.js";
 
 const router = Router();
 const repository = new SupabaseOrderRepository(supabaseAdmin);
@@ -80,12 +81,15 @@ router.post("/quote", authenticateFirebase, async (req: AuthenticatedRequest, re
     if (!userId) throw new OrderContractError(401, "UNAUTHORIZED", "Authentication is required.");
 
     const request = parsePickupInput(req.body,false);
-    const quote = pickupQuote(await pickupPricing(repository,userId,request));
-    const canSubmit = !req.authUser?.isAnonymous && canSubmitControlledPickup({
+    const price = await pickupPricing(repository,userId,request);
+    const quote = pickupQuote(price);
+    const paymentMethods=price.payment_methods;
+    const supported=paymentMethods.some(method=>method===request.input.payment_method);
+    const canSubmit = supported && !req.authUser?.isAnonymous && canSubmitControlledPickup({
       shop_id: request.input.shop_id,
       user_id: userId,
     });
-    res.status(200).json({ success: true, quote: { ...quote, can_submit: canSubmit } });
+    res.status(200).json({ success: true, quote: { ...quote, payment_methods: paymentMethods, can_submit: canSubmit } });
   } catch (error) {
     sendOrderError(res, error);
   }
@@ -147,6 +151,21 @@ router.get("/", authenticateFirebase, async (req: AuthenticatedRequest, res: Res
   } catch (error) {
     sendOrderError(res, error);
   }
+});
+
+// Complete active pickup read independent of the newest 50 history rows.
+router.get("/active-pickups", authenticateFirebase, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.authUser?.uid;
+    if (!userId) throw new OrderContractError(401,"UNAUTHORIZED","Authentication is required.");
+    if (req.authUser?.isAnonymous) throw new OrderContractError(403,"REGISTERED_ACCOUNT_REQUIRED","Sign in with a registered account to view pickups.");
+    const {data,error,count}=await supabaseAdmin.from("orders")
+      .select(CUSTOMER_ACTIVE_PICKUP_FIELDS,{count:"exact"})
+      .eq("user_id",userId).eq("delivery_type","collection").or(CUSTOMER_ACTIVE_PICKUP_FILTER)
+      .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(CUSTOMER_ACTIVE_PICKUP_LIMIT+1);
+    if(error)throw new OrderContractError(503,"ACTIVE_PICKUPS_INCOMPLETE","All active pickups could not be verified. Please retry.");
+    res.json(customerActivePickupResponse(userId,data,count));
+  }catch(error){sendOrderError(res,error);}
 });
 
 router.get("/history", authenticateFirebase, async (req: AuthenticatedRequest, res: Response): Promise<void> => {

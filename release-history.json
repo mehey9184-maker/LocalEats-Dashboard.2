@@ -2,6 +2,14 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.4",
+      "recordedOn": "2026-12-26",
+      "notes": [
+        "Improved startup and recovery when a connection or browser storage is unavailable.",
+        "Clearer verified shop and account information, safer location confirmation and staged app updates."
+      ]
+    },
+    {
       "version": "1.0.3",
       "recordedOn": "2026-12-24",
       "notes": [

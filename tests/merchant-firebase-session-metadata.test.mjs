@@ -35,7 +35,7 @@ test("merchant signup stores contact details without a client-assigned role", as
   const signUp = firebaseFunction("firebaseSignUp", {
     auth: {}, db: {}, createUserWithEmailAndPassword: async () => ({user: {uid: "fixture"}}),
     updateProfile: async () => {}, doc: () => ({}), setDoc: async (_ref, data) => { saved = data; },
-    formatFirebaseUserSession: async () => ({id: "fixture"}), localStorage: {setItem() {}},
+    formatFirebaseUserSession: async () => ({id: "fixture"}), optionalStorageSet:()=>false,
   });
   await signUp(" fixture@example.invalid ", "synthetic", {full_name: "Fixture", phone: "Synthetic"});
   assert.equal(saved.uid, "fixture");
@@ -56,5 +56,7 @@ test("legacy cached metadata cannot restore role or shop authority", () => {
   assert.deepEqual(projected.user_metadata, {phone: "Synthetic", dark_mode: false});
   assert.equal(projectCachedMerchantSession({role: "admin"}), null);
   const facade = readFileSync(new URL("../src/lib/supabase.ts", import.meta.url), "utf8");
-  assert.equal((facade.match(/projectCachedMerchantSession\(JSON\.parse\(cached\)\)/g) ?? []).length, 2);
+  const authBlock=facade.slice(facade.indexOf("async getSession()"),facade.indexOf("onAuthStateChange(callback"));
+  assert.doesNotMatch(authBlock,/localStorage|projectCachedMerchantSession/);
+  assert.match(authBlock,/await auth\.authStateReady\(\)/);
 });

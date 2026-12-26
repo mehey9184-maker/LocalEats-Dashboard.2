@@ -7,7 +7,7 @@ export interface StorageCleanupResult {
 }
 
 export const cleanLocalStorageCache = (): StorageCleanupResult => {
-  if (typeof window === "undefined" || !window.localStorage) {
+  if (typeof window === "undefined") {
     return { clearedKeys: [], preservedKeys: [] };
   }
 

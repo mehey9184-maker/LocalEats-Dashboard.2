@@ -48,7 +48,19 @@ const normalized = (value: unknown): unknown => JSON.parse(JSON.stringify(value)
 export const creationHash = (uid: string, request: PickupInput): string => draftHash(normalized({
   version:"pickup-v1", uid, input:request.input, location:request.location, consent:request.consent,
 }));
-export async function pickupPricing(repository: OrderRepository, uid: string, request: PickupInput): Promise<AuthoritativePrice> {
+export type PickupPaymentMethod = "cash" | "card_machine";
+export interface PickupOrderRepository extends OrderRepository {
+  findPickupPaymentMethods(shopId:string):Promise<unknown>;
+}
+export function verifiedPickupPaymentMethods(value:unknown):PickupPaymentMethod[] {
+  if(!Array.isArray(value)||value.length<1||value.length>2||new Set(value).size!==value.length||
+      value.some(method=>method!=="cash"&&method!=="card_machine"))return [];
+  return (["cash","card_machine"] as const).filter(method=>value.includes(method));
+}
+const paymentUnavailable = (configured:boolean) => new OrderContractError(409,
+  configured?"UNSUPPORTED_PAYMENT_METHOD":"PAYMENT_METHOD_CONFIGURATION_UNAVAILABLE",
+  configured?"That payment method is no longer available. Check the previous request before choosing another.":"This shop has not confirmed its pickup payment methods. Try again later.");
+export async function pickupPricing(repository: PickupOrderRepository, uid: string, request: PickupInput): Promise<AuthoritativePrice & {payment_methods:PickupPaymentMethod[]}> {
   if (!uid) return fail(401,"UNAUTHORIZED");
   const shop = await repository.findShop(request.input.shop_id);
   if (!shop) return fail(404,"SHOP_NOT_FOUND");
@@ -57,7 +69,11 @@ export async function pickupPricing(repository: OrderRepository, uid: string, re
   if (typeof lat!=="number" || !Number.isFinite(lat) || Math.abs(lat)>90 || typeof lng!=="number" || !Number.isFinite(lng) || Math.abs(lng)>180)
     return fail(409,"SHOP_LOCATION_UNAVAILABLE");
   if (calculateDistanceKm(lat,lng,request.location.lat,request.location.lng)>4) return fail(422,"OUTSIDE_PICKUP_RADIUS");
-  return calculateAuthoritativePrice(request.input, await repository.findMenuItems(request.input.shop_id,request.input.items.map(l=>l.menu_item_id)));
+  const [menu,policy]=await Promise.all([
+    repository.findMenuItems(request.input.shop_id,request.input.items.map(l=>l.menu_item_id)),
+    repository.findPickupPaymentMethods(request.input.shop_id)
+  ]);
+  return {...calculateAuthoritativePrice(request.input,menu),payment_methods:verifiedPickupPaymentMethods(policy)};
 }
 export function pickupQuote(pricing: AuthoritativePrice) {
   const snapshot = {currency:"ZAR" as const,lines:pricing.lines.map(line=>({menu_item_id:line.menu_item_id,name:line.name,
@@ -67,12 +83,13 @@ export function pickupQuote(pricing: AuthoritativePrice) {
   return {...snapshot,pricing_fingerprint:draftHash(snapshot)};
 }
 const conflicts = new Set(["IDEMPOTENCY_CONFLICT","ORDER_STATE_CHANGED","INVALID_ORDER_TRANSITION","INVALID_PAYMENT_TRANSITION",
-  "PICKUP_CONTRACT_REQUIRED","PRICE_CHANGED","SHOP_UNAVAILABLE","MENU_ITEM_UNAVAILABLE","PICKUP_INITIAL_STATE_INVALID","SHOP_LOCATION_UNAVAILABLE"]);
+  "PICKUP_CONTRACT_REQUIRED","PICKUP_RECOVERY_REQUIRED","PICKUP_RECOVERY_CONFLICT","PRICE_CHANGED","SHOP_UNAVAILABLE","MENU_ITEM_UNAVAILABLE","PICKUP_INITIAL_STATE_INVALID","SHOP_LOCATION_UNAVAILABLE"]);
 export async function pickupRpc(client: RpcClient, name: string, args: Record<string, unknown>): Promise<unknown> {
   const {data,error}=await client.rpc(name,args);
   if (error) {
     const code = typeof error.message==="string" ? error.message : "";
     if (code==="OUTSIDE_PICKUP_RADIUS" || code==="OUTSIDE_PICKUP_PILOT") return fail(422,code);
+    if (code==="UNSUPPORTED_PAYMENT_METHOD" || code==="PAYMENT_METHOD_CONFIGURATION_UNAVAILABLE") throw paymentUnavailable(code==="UNSUPPORTED_PAYMENT_METHOD");
     if (code==="FORBIDDEN") return fail(403,code);
     if (code==="ORDER_NOT_FOUND") return fail(404,code);
     if (conflicts.has(code)) return fail(409,code);
@@ -98,7 +115,7 @@ export function merchantCommandReceipt(result:{order:StoredOrder;event?:unknown}
     Number(result.order.revision)<Number(event.revision))return fail(503,"PICKUP_COMMAND_UNCONFIRMED");
   return {command_id:event.command_id,order_id:event.order_id,actor_uid:event.actor_uid,kind:event.kind,revision:event.revision};
 }
-export async function createPickup(client: RpcClient, repository: OrderRepository, uid:string, request:PickupInput) {
+export async function createPickup(client: RpcClient, repository: PickupOrderRepository, uid:string, request:PickupInput) {
   if (!uid) return fail(401,"UNAUTHORIZED");
   const hash=creationHash(uid,request);
   // Replay precedes all catalog/price/availability checks. The immutable hash survives actual method changes.
@@ -109,6 +126,7 @@ export async function createPickup(client: RpcClient, repository: OrderRepositor
     if (replay && existing) return {order:existing,replayed:true};
   } catch (e) { if (e instanceof DraftContractError) return fail(409,e.code); throw e; }
   const price=await pickupPricing(repository,uid,request), quote=pickupQuote(price);
+  if(!price.payment_methods.includes(request.input.payment_method as PickupPaymentMethod))throw paymentUnavailable(price.payment_methods.length>0);
   if (!request.consent) return fail(400,"INVALID_PRICE_CONSENT");
   try { draftAssertConsent(request.consent,{currency:"ZAR",totalMinor:quote.total_minor,pricingFingerprint:quote.pricing_fingerprint}); }
   catch (e) { if (e instanceof DraftContractError) return fail(409,e.code); throw e; }
@@ -118,7 +136,7 @@ export async function createPickup(client: RpcClient, repository: OrderRepositor
     payment_method:input.payment_method,customer_name:customer.name,phone:customer.phone,email:customer.email,
     address:customer.address,city:customer.city,notes:[...input.items.map(l=>l.notes),customer.delivery_instructions].filter(Boolean).join(" • ") || null,
     launch_location:request.location};
-  const result=persistedResult(await pickupRpc(client,"pickup_create_order",{p_uid:uid,p_intent_hash:hash,p_record:record}));
+  const result=persistedResult(await pickupRpc(client,"pickup_create_order_reserved",{p_uid:uid,p_intent_hash:hash,p_record:record}));
   if(!result.replayed)invalidateOwnerOverviewCache();
   return result;
 }

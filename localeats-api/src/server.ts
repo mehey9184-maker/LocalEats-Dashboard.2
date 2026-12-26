@@ -1,3 +1,4 @@
+import {makePickupCreateRecoveryRouter} from "./routes/pickupCreateRecovery.js";
 import {makePickupRecoveryTriggerRouter} from "./routes/pickupRecoveryTrigger.js";
 import {drainScheduledPickupPush} from "./orders/pickupPush.js";
 import {makePickupMealReviewsRouter} from "./routes/pickupMealReviews.js";
@@ -65,6 +66,7 @@ app.use(express.json({limit:"100kb",inflate:false}));
 app.use("/health", healthRoutes);
 app.use("/api/v1/merchant", merchantRoutes);
 app.use("/api/v1/orders", customerOrderRoutes);
+app.use("/api/v1/pickup-create-recovery",makePickupCreateRecoveryRouter({rpc:(name,args)=>supabaseAdmin.rpc(name,args),authenticate:authenticateFirebase}));
 app.use("/api/v1/merchant/orders", merchantOrderRoutes);
 app.use("/api/v1/rider/orders", riderOrderRoutes);
 app.use("/api/v1/rider", riderRouter);

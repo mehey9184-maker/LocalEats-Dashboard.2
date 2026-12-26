@@ -1,5 +1,5 @@
 import React, { Component, type ReactNode } from "react";
-import { AlertTriangle, RefreshCw, Trash2, Copy, Check } from "lucide-react";
+import { AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
 import { LocalEatsLogo } from "./LocalEatsLogo";
 
 interface ErrorBoundaryProps {
@@ -9,7 +9,6 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
-  copied: boolean;
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -18,7 +17,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     this.state = {
       hasError: false,
       error: null,
-      copied: false,
     };
   }
 
@@ -26,7 +24,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return {
       hasError: true,
       error,
-      copied: false,
     };
   }
 
@@ -43,20 +40,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       localStorage.removeItem("localeats_cached_shops");
       localStorage.removeItem("localeats_cached_menu_items");
       localStorage.removeItem("localeats_cached_orders");
-      localStorage.removeItem("localeats_auth_session");
-      sessionStorage.clear();
     } catch {
       // Ignore cache clearing errors
     }
     window.location.reload();
-  };
-
-  handleCopyError = (): void => {
-    if (this.state.error?.stack) {
-      navigator.clipboard.writeText(this.state.error.stack);
-      this.setState({ copied: true });
-      setTimeout(() => this.setState({ copied: false }), 2000);
-    }
   };
 
   render(): ReactNode {
@@ -76,37 +63,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               Something went wrong
             </h1>
             <p className="text-sm text-on-surface-variant mb-6 leading-relaxed">
-              The application encountered an unexpected runtime error. You can attempt to refresh the application or reset the local cache.
+              Reload the app to continue. Check Orders before repeating an action if its result was not confirmed.
             </p>
 
-            {this.state.error?.message && (
-              <div className="w-full bg-surface-container-high/60 border border-outline-variant/10 rounded-xl p-3.5 mb-6 text-left">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                    Error Diagnostic
-                  </span>
-                  <button
-                    onClick={this.handleCopyError}
-                    className="text-xs text-primary hover:text-primary-hover font-semibold flex items-center gap-1 transition-colors"
-                  >
-                    {this.state.copied ? (
-                      <>
-                        <Check size={12} />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy size={12} />
-                        <span>Copy trace</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-                <p className="text-xs font-mono text-error break-words line-clamp-3">
-                  {this.state.error.message}
-                </p>
-              </div>
-            )}
+            <details className="w-full text-left text-sm text-on-surface-variant mb-5">
+              <summary className="min-h-11 flex items-center cursor-pointer font-semibold">Support details</summary>
+              <p className="text-xs leading-relaxed">App display error. Reloading or refreshing saved views does not clear account details or pending action records. If it persists, contact LocalEats support.</p>
+            </details>
 
             <div className="w-full flex flex-col sm:flex-row gap-3">
               <button
@@ -114,14 +77,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 className="flex-1 py-3 px-4 rounded-xl bg-primary text-on-primary font-bold text-sm flex items-center justify-center gap-2 shadow hover:bg-primary-hover transition-colors"
               >
                 <RefreshCw size={16} />
-                <span>Reload App</span>
+                <span>Reload app</span>
               </button>
               <button
                 onClick={this.handleClearCacheAndReload}
                 className="flex-1 py-3 px-4 rounded-xl bg-surface-container-high text-on-surface font-bold text-sm flex items-center justify-center gap-2 border border-outline-variant/20 hover:bg-surface-container-highest transition-colors"
               >
                 <Trash2 size={16} />
-                <span>Clear Cache</span>
+                <span>Refresh saved views</span>
               </button>
             </div>
           </div>

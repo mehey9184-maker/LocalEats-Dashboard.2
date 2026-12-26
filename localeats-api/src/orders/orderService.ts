@@ -317,6 +317,14 @@ export class SupabaseOrderRepository implements OrderRepository {
     return data ? effectiveShop(data as Record<string, unknown>) as unknown as ShopForOrder : null;
   }
 
+  // One bounded service-only read at checkout; never infer policy from a stale
+  // public catalog or change the existing availability view contract.
+  async findPickupPaymentMethods(shopId:string):Promise<unknown> {
+    const {data,error}=await this.client.from("shops").select("pickup_payment_methods").eq("id",shopId).maybeSingle();
+    if(error)throwDatabaseError("pickup payment policy", error);
+    return data?.pickup_payment_methods ?? null;
+  }
+
   async findMenuItems(shopId: string, itemIds: string[]): Promise<MenuItemForOrder[]> {
     const { data, error } = await this.client
       .from("menu_items")

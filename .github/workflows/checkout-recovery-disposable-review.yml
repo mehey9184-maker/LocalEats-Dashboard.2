@@ -1,0 +1,51 @@
+name: Checkout recovery — isolated compatibility review
+on:
+  pull_request:
+    branches:
+      - main
+      - review/merchant-privacy-hardening-20261226
+    paths:
+      - 'localeats-api/src/orders/pickupCreateRecovery.ts'
+      - 'localeats-api/src/routes/pickupCreateRecovery.ts'
+      - 'localeats-api/src/orders/customerActivePickups.ts'
+      - 'localeats-api/tests/pickup/checkout-compat-disposable.mjs'
+      - 'supabase/drafts/pickup_create_recovery.sql'
+      - '.github/workflows/checkout-recovery-disposable-review.yml'
+permissions:
+  contents: read
+jobs:
+  checkout-recovery-disposable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: mehey9184-maker/LocalEats-app
+          ref: 5117a64f588c54bcdc08cecb1652c12b2b76bded # exact reviewed Customer payment policy candidate
+          path: customer-checkout-contract
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: localeats-api/package-lock.json
+      - name: Compile and run all API unit tests, no deployed credentials
+        run: |
+          npm ci --prefix localeats-api --no-audit --no-fund
+          npm test --prefix localeats-api
+      - name: Install exact disposable PostgreSQL version outside application dependency tree
+        run: |
+          mkdir -p "$RUNNER_TEMP/localeats-pg"
+          npm install --prefix "$RUNNER_TEMP/localeats-pg" --no-audit --no-fund embedded-postgres@17.12.0-beta.19
+      - name: Verify isolated recovery ledger and actual two-client compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          module="$RUNNER_TEMP/localeats-pg/node_modules/embedded-postgres/dist/index.js"
+          test -f "$module"
+          test -f "$GITHUB_WORKSPACE/customer-checkout-contract/src/pickup/client.ts"
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" PICKUP_TEST_ISOLATED=1 EMBEDDED_PG_MODULE="$module" node localeats-api/tests/pickup/create-recovery-disposable.mjs
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" PICKUP_TEST_ISOLATED=1 EMBEDDED_PG_MODULE="$module" CUSTOMER_PICKUP_CLIENT="$GITHUB_WORKSPACE/customer-checkout-contract/src/pickup/client.ts" node --experimental-strip-types localeats-api/tests/pickup/checkout-compat-disposable.mjs

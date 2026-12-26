@@ -13,17 +13,21 @@ import { readFileSync } from 'node:fs';
 // Owner requested fewer decorative boxes on 2026-12-24: update only the Menu title
 // row and Marketing static discount helper class fingerprints; count stays fixed.
 // Protects source className sequences, not a substitute for pixel-level device acceptance.
+// Medium owner-directed repairs: truthful order coverage, menu recovery text and bounded pills, stale-print status. Keep all unaffected fingerprints exact.
 const freeze={
- 'src/App.tsx': [530,'dc4eef67'],
- 'src/components/ShopProfile.tsx': [115,'d6fd82f4'],
+ // Approved High reliability repair: two warning styles extracted verbatim, staged updater adds guarded status.
+ 'src/App.tsx': [529,'529c2e6b'],
+ 'src/components/MerchantOrderReadWarning.tsx': [2,'594beb14'],
+ 'src/components/MerchantUpdateProgress.tsx': [6,'eb8af33e'],
+ 'src/components/ShopProfile.tsx': [101,'c3a5016e'],
  'src/components/OnboardingTour.tsx': [23,'1049ddad'],
- 'src/components/MenuManagement.tsx': [120,'ef6ccf20'],
+ 'src/components/MenuManagement.tsx': [121,'d53d9744'],
  'src/components/Marketing.tsx': [246,'13f2c59f'],
  'src/components/OrdersFocusedWorkspace.tsx': [66,'a53abf45'],
  'src/components/OrdersStyleBoard.tsx': [38,'2f1af71f'],
  'src/components/MerchantMobileNavigation.tsx': [16,'7d07c90f'],
- 'src/components/OrdersManagement.tsx': [653,'66f4162d'],
- 'src/components/DashboardOverview.tsx': [257,'ae0ec612'],
+ 'src/components/OrdersManagement.tsx': [656,'c7f2b896'],
+ 'src/components/DashboardOverview.tsx': [258,'d3576526'],
  'src/components/OrderArrival.tsx': [4,'36a23be7'],
 };
 function fingerprint(source,path){

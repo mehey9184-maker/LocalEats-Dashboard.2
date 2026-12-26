@@ -21,6 +21,8 @@ import {
 import { Shop } from "../types";
 import { shopCategoryOptions as categoryOptions } from "../utils/shopCategories";
 import { LeafletMap } from "./LeafletMap";
+import {inspectShopGps,shopPoint,type ShopPoint} from "../utils/shopLocationQuality";
+import {createShopSetupAttempt} from "../utils/shopSetupAttempt";
 
 interface CreateShopOnboardingProps {
   onCreated: (shop: Shop) => void | Promise<void>;
@@ -38,7 +40,8 @@ const hourPresets = [
   { id: "10-22", label: "10:00 – 22:00", opening: "10:00", closing: "22:00" },
 ] as const;
 
-const defaultMapCenter = { lat: -33.9249, lng: 18.4241 };
+// Starting viewport only; never a selected or persisted shop coordinate.
+const defaultMapCenter = { lat: -29, lng: 25 };
 
 const initialForm = {
   name: "",
@@ -92,7 +95,7 @@ type ReverseGeocodeResponse = {
 
 // Public Nominatim is a low-volume onboarding aid for the current launch. Keep
 // this helper isolated so a managed provider can replace it without UI changes.
-const reverseGeocodeAddress = async (latitude: number, longitude: number): Promise<string | null> => {
+const reverseGeocodeAddress = async (latitude: number, longitude: number, signal: AbortSignal): Promise<string | null> => {
   const url = new URL("https://nominatim.openstreetmap.org/reverse");
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("lat", String(latitude));
@@ -100,7 +103,7 @@ const reverseGeocodeAddress = async (latitude: number, longitude: number): Promi
   url.searchParams.set("addressdetails", "1");
 
   const response = await fetch(url.toString(), {
-    headers: { Accept: "application/json" },
+    headers: { Accept: "application/json" }, signal,
   });
   if (!response.ok) throw new Error("Address lookup failed");
 
@@ -138,14 +141,22 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState("");
   const [showMap, setShowMap] = useState(false);
+  const [candidatePin,setCandidatePin]=useState<ShopPoint|null>(null);
+  const [viewportPoint,setViewportPoint]=useState<ShopPoint|null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const setupAttempt = useRef(createShopSetupAttempt()).current;
+  const setupSession = useRef(MerchantApi.captureShopSetupSession()).current;
   const [isLocating, setIsLocating] = useState(false);
   const [isResolvingAddress, setIsResolvingAddress] = useState(false);
   const [locationNotice, setLocationNotice] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [errorMessage, setErrorMessage] = useState("");
   const addressEditVersionRef = useRef(0);
+  const addressWasEditedRef=useRef(false);
   const locationRequestRef = useRef(0);
+  const gpsRequestRef=useRef(0);
+  const geocodeAbortRef=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{gpsRequestRef.current++;locationRequestRef.current++;geocodeAbortRef.current?.abort();},[]);
 
   const category = selectedCategory === "Other" ? customCategory.trim() : selectedCategory;
   const normalizedPhone = useMemo(() => normalizeSouthAfricanPhone(form.phone), [form.phone]);
@@ -159,7 +170,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
     && Number.isFinite(longitude)
     && longitude >= -180
     && longitude <= 180;
-  const mapCenter = hasConfirmedLocation ? { lat: latitude, lng: longitude } : defaultMapCenter;
+  const mapCenter = candidatePin??(hasConfirmedLocation?{lat:latitude,lng:longitude}:viewportPoint??defaultMapCenter);
 
   useEffect(() => {
     if (!logoFile) {
@@ -210,7 +221,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
   };
 
   const continueFromLocation = () => {
-    if (isResolvingAddress) return;
+    if (isResolvingAddress || isLocating) return;
     const errors = getLocationErrors();
     setFieldErrors(errors);
     if (Object.keys(errors).length === 0) {
@@ -221,82 +232,131 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
   };
 
   const goBack = () => {
+    ++gpsRequestRef.current;
+    cancelAddressLookup();
+    setIsLocating(false);
     setFieldErrors({});
     setErrorMessage("");
     setStep((current) => (current === 3 ? 2 : 1));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const confirmCoordinates = (nextLatitude: number, nextLongitude: number) => {
-    setForm((current) => ({
-      ...current,
-      latitude: nextLatitude.toFixed(6),
-      longitude: nextLongitude.toFixed(6),
-    }));
-    clearFieldError("coordinates");
-    setErrorMessage("");
+  const cancelAddressLookup = () => {
+    ++locationRequestRef.current;
+    geocodeAbortRef.current?.abort();
+    geocodeAbortRef.current=null;
+    setIsResolvingAddress(false);
   };
 
-  const confirmLocationAndAddress = async (nextLatitude: number, nextLongitude: number) => {
-    const requestId = ++locationRequestRef.current;
-    const addressEditVersion = addressEditVersionRef.current;
-    confirmCoordinates(nextLatitude, nextLongitude);
-    clearFieldError("location");
+  const clearConfirmedPin = () => {
+    cancelAddressLookup();
+    setForm(current=>({...current,latitude:"",longitude:"",location:addressWasEditedRef.current?current.location:""}));
+  };
+
+  const selectMapPin = (nextLatitude:number,nextLongitude:number) => {
+    const point=shopPoint(nextLatitude,nextLongitude);
+    if(!point)return;
+    ++gpsRequestRef.current;
+    setIsLocating(false);
+    clearConfirmedPin();
+    setCandidatePin(point);
+    setViewportPoint(point);
+    clearFieldError("coordinates");
+    setLocationNotice("Check the pin is on your shop's entrance, then confirm.");
+  };
+
+  const confirmLocationAndAddress = async () => {
+    const point=candidatePin;
+    if(!point||!shopPoint(point.lat,point.lng))return;
+    cancelAddressLookup();
+    const requestId=++locationRequestRef.current;
+    const addressEditVersion=addressEditVersionRef.current;
+    setForm(current=>({...current,latitude:point.lat.toFixed(6),longitude:point.lng.toFixed(6)}));
+    setCandidatePin(null);
+    clearFieldError("coordinates");
+    setErrorMessage("");
+    if(addressWasEditedRef.current){
+      setLocationNotice("Pin confirmed. Check your entered address matches the shop entrance.");
+      return;
+    }
     setLocationNotice("");
     setIsResolvingAddress(true);
-
-    try {
-      const address = await reverseGeocodeAddress(nextLatitude, nextLongitude);
-      if (requestId !== locationRequestRef.current) return;
-
-      if (address && addressEditVersion === addressEditVersionRef.current) {
-        setForm((current) => ({ ...current, location: address }));
+    const controller=new AbortController();
+    geocodeAbortRef.current=controller;
+    const timeout=setTimeout(()=>{
+      controller.abort();
+      if(requestId===locationRequestRef.current){
+        ++locationRequestRef.current;
+        geocodeAbortRef.current=null;
+        setIsResolvingAddress(false);
+        setLocationNotice("Pin confirmed. Add the shop address so customers can recognize it.");
+      }
+    },6000);
+    try{
+      const address=await reverseGeocodeAddress(point.lat,point.lng,controller.signal);
+      if (requestId !== locationRequestRef.current || controller.signal.aborted) return;
+      if(address && !addressWasEditedRef.current && addressEditVersion===addressEditVersionRef.current){
+        setForm(current=>({...current,location:address}));
         clearFieldError("location");
-      } else if (!address) {
-        setLocationNotice("Location found. Add the shop address so customers can recognize it.");
+        setLocationNotice("Check the suggested address matches your shop.");
+      }else{
+        setLocationNotice("Pin confirmed. Add the shop address so customers can recognize it.");
       }
-    } catch {
-      if (requestId === locationRequestRef.current) {
-        setLocationNotice("Location found. Add the shop address so customers can recognize it.");
-      }
-    } finally {
-      if (requestId === locationRequestRef.current) {
+    }catch{
+      if(requestId===locationRequestRef.current)setLocationNotice("Pin confirmed. Add the shop address so customers can recognize it.");
+    }finally{
+      clearTimeout(timeout);
+      if(requestId===locationRequestRef.current){
+        geocodeAbortRef.current=null;
         setIsResolvingAddress(false);
       }
     }
   };
 
   const useCurrentLocation = () => {
+    const gpsRequest=++gpsRequestRef.current;
+    clearConfirmedPin();
+    setCandidatePin(null);
+    setViewportPoint(null);
     clearFieldError("coordinates");
     setErrorMessage("");
-    if (!navigator.geolocation) {
-      setFieldErrors((current) => ({
-        ...current,
-        coordinates: "We couldn't get your location automatically. Choose your shop location on the map.",
-      }));
+    setLocationNotice("");
+    const manual=(message:string)=>{
+      if(gpsRequest!==gpsRequestRef.current)return;
+      setFieldErrors(current=>({...current,coordinates:message}));
       setShowMap(true);
+      setIsLocating(false);
+    };
+    if(!navigator.geolocation){
+      manual("Location is unavailable. Choose your shop entrance on the map.");
       return;
     }
-
     setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          await confirmLocationAndAddress(coords.latitude, coords.longitude);
-        } finally {
-          setIsLocating(false);
+    try{
+      navigator.geolocation.getCurrentPosition(position=>{
+        if(gpsRequest!==gpsRequestRef.current)return;
+        const reading=inspectShopGps(position);
+        if(reading.kind==="unavailable"){
+          manual("Your device location could not be verified. Choose your shop entrance on the map.");
+          return;
         }
-      },
-      () => {
-        setFieldErrors((current) => ({
-          ...current,
-          coordinates: "We couldn't get your location automatically. Choose your shop location on the map.",
-        }));
+        setViewportPoint(reading.point);
         setShowMap(true);
+        if(reading.kind==="approximate"){
+          // The measured point may help orient the map, but is never a pin.
+          manual("GPS is not precise enough. Tap your shop's exact entrance on the map.");
+          return;
+        }
+        setCandidatePin(reading.point);
         setIsLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 12000 },
-    );
+        setLocationNotice("GPS found. Check or adjust the pin to your shop’s entrance, then confirm.");
+      },error=>{
+        const message=error.code===1?"Location permission denied. Choose your shop entrance on the map.":
+          error.code===3?"Location timed out. Choose your shop entrance on the map.":
+          "Location unavailable. Choose your shop entrance on the map.";
+        manual(message);
+      },{ enableHighAccuracy:true, timeout:12000, maximumAge: 0 });
+    }catch{manual("Location unavailable. Choose your shop entrance on the map.");}
   };
 
   const selectHoursPreset = (preset: typeof hourPresets[number]) => {
@@ -319,12 +379,12 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
         return "A shop is already linked to this account, but it could not be refreshed. Please try again.";
       }
     }
-    return "We couldn't create your shop right now. Your details are still here, so you can try again.";
+    return "We couldn't create your shop right now. Your details are still here. Submit again to check whether your shop already exists before trying again.";
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isCreating) return;
+    if (isCreating || setupAttempt.busy) return;
     if (step === 1) {
       continueFromBusiness();
       return;
@@ -362,8 +422,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
     setErrorMessage("");
     setIsCreating(true);
     try {
-      const logoUrl = await uploadImageToCloudinary(logoFile);
-      const payload: MerchantShopCreateInput = {
+      const payload = {
         name: form.name.trim(),
         category,
         description: form.description.trim(),
@@ -373,25 +432,17 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
         longitude,
         opening_time: form.opening_time,
         closing_time: form.closing_time,
-        logo_url: logoUrl,
         story: form.story.trim(),
       };
 
-      const createdShop = await MerchantApi.createShop(payload);
-      await onCreated(createdShop as Shop);
+      const createdShop = await setupAttempt.run(logoFile, {
+        current: setupSession,
+        verify: () => MerchantApi.getMerchantShop(),
+        upload: () => uploadImageToCloudinary(logoFile),
+        create: (logoUrl) => MerchantApi.createShop({...payload, logo_url: logoUrl} satisfies MerchantShopCreateInput),
+      });
+      if (createdShop && setupSession()) await onCreated(createdShop as Shop);
     } catch (error) {
-      if (error instanceof MerchantApiError && error.status === 409) {
-        try {
-          const existingShop = await MerchantApi.getMerchantShop();
-          if (existingShop) {
-            await onCreated(existingShop as Shop);
-            return;
-          }
-        } catch (recoveryError) {
-          setErrorMessage(getCreateErrorMessage(recoveryError));
-          return;
-        }
-      }
       setErrorMessage(getCreateErrorMessage(error));
     } finally {
       setIsCreating(false);
@@ -444,6 +495,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
         </div>
 
         <form onSubmit={handleSubmit}>
+          <fieldset disabled={isCreating} className="min-w-0">
           {step === 1 && (
             <section className={sectionClass}>
               <div className="mb-6">
@@ -498,14 +550,14 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
             <section className={sectionClass}>
               <div className="mb-6">
                 <h2 className="font-headline text-2xl font-black">Where can customers find you?</h2>
-                <p className="mt-2 text-sm text-on-surface-variant">Confirm the place where customers collect orders or deliveries begin.</p>
+                <p className="mt-2 text-sm text-on-surface-variant">Confirm the place where customers collect orders.</p>
               </div>
 
               <div className="space-y-6">
                 <label className="block space-y-2 text-sm font-bold">
                   Shop address
                   <span className="block text-xs font-medium leading-5 text-on-surface-variant">Enter the physical place where orders are prepared or collected.</span>
-                  <input maxLength={300} value={form.location} onChange={(event) => { addressEditVersionRef.current += 1; updateField("location", event.target.value); setLocationNotice(""); clearFieldError("location"); }} className={inputClass} aria-invalid={Boolean(fieldErrors.location)} />
+                  <input maxLength={300} value={form.location} onChange={(event) => { addressEditVersionRef.current += 1; addressWasEditedRef.current=true; cancelAddressLookup(); updateField("location", event.target.value); setLocationNotice(""); clearFieldError("location"); }} className={inputClass} aria-invalid={Boolean(fieldErrors.location)} />
                   {fieldErrors.location && <span className="block text-xs font-bold text-error">{fieldErrors.location}</span>}
                 </label>
 
@@ -527,17 +579,18 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
 
                   {showMap && (
                     <div className="mt-4">
-                      <p className="mb-2 text-xs font-medium leading-5 text-on-surface-variant">Tap the map or drag the marker to your shop's exact location.</p>
+                      <p className="mb-2 text-xs font-medium leading-5 text-on-surface-variant">Zoom in and tap your shop’s exact entrance. A pin is only saved after you confirm it.</p>
                       <div className="h-64 w-full overflow-hidden rounded-2xl sm:h-72">
-                        <LeafletMap center={mapCenter} zoom={hasConfirmedLocation ? 16 : 11} onLocationSelect={(nextLatitude, nextLongitude) => { void confirmLocationAndAddress(nextLatitude, nextLongitude); }} deliveryRadiusEnabled={false} />
+                        <LeafletMap center={mapCenter} zoom={candidatePin||hasConfirmedLocation?16:viewportPoint?13:6} showMarker={Boolean(candidatePin)||hasConfirmedLocation} onLocationSelect={selectMapPin} deliveryRadiusEnabled={false} />
                       </div>
+                      {candidatePin&&<button type="button" onClick={()=>void confirmLocationAndAddress()} className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-black text-on-primary"><MapPin size={17} aria-hidden="true"/> Confirm this pin</button>}
                     </div>
                   )}
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <button type="button" onClick={goBack} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-outline-variant/30 px-5 py-3 font-black text-on-surface-variant"><ArrowLeft size={18} /> Back</button>
-                  <button type="button" onClick={continueFromLocation} disabled={isResolvingAddress} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-black text-on-primary shadow-lg shadow-primary/20 disabled:cursor-wait disabled:opacity-60">Continue <ArrowRight size={18} /></button>
+                  <button type="button" onClick={continueFromLocation} disabled={isResolvingAddress||isLocating} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-black text-on-primary shadow-lg shadow-primary/20 disabled:cursor-wait disabled:opacity-60">Continue <ArrowRight size={18} /></button>
                 </div>
               </div>
             </section>
@@ -583,7 +636,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
                   <p className="mt-1 text-xs font-medium leading-5 text-on-surface-variant">Upload your logo, storefront, or a clear photo of your food.</p>
                   <label className="mt-3 flex min-h-44 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-outline-variant/30 bg-surface-container text-center hover:border-primary/60">
                     {logoPreview ? <img src={logoPreview} alt="Shop photo or logo preview" className="h-52 w-full object-cover" /> : <><ImagePlus size={30} className="mb-2 text-primary" /><span className="px-3 text-sm font-black">Add a shop photo or logo</span></>}
-                    <input type="file" accept="image/*" className="sr-only" onChange={(event) => { setLogoFile(event.target.files?.[0] || null); clearFieldError("image"); }} />
+                    <input type="file" accept="image/*" className="sr-only" onChange={(event) => { setupAttempt.clearPhoto(); setLogoFile(event.target.files?.[0] || null); clearFieldError("image"); }} />
                   </label>
                   {fieldErrors.image && <span className="mt-2 block text-xs font-bold text-error">{fieldErrors.image}</span>}
                 </div>
@@ -607,6 +660,7 @@ export const CreateShopOnboarding: React.FC<CreateShopOnboardingProps> = ({
               </div>
             </section>
           )}
+          </fieldset>
         </form>
       </div>
     </div>

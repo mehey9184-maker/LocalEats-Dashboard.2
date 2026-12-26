@@ -2,13 +2,12 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {randomUUID} from 'node:crypto';
-const merchantBuildId=process.env.VERCEL_GIT_COMMIT_SHA || randomUUID();
-import {defineConfig, loadEnv} from 'vite';
+const merchantBuildId=(process.env.VERCEL_GIT_COMMIT_SHA||"local")+"-"+randomUUID();
+import {defineConfig} from 'vite';
 
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig(({mode}) => {
-  const env = loadEnv(mode, '.', '');
+export default defineConfig(() => {
   return {
     plugins: [
       react(), 
@@ -17,7 +16,8 @@ export default defineConfig(({mode}) => {
         strategies: 'injectManifest',
         srcDir: 'src',
         filename: 'sw.ts',
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
+        injectRegister: 'inline',
         manifest: {
           short_name: "LocalEats Shop",
           name: "LocalEats Merchant Dashboard",
@@ -49,11 +49,13 @@ export default defineConfig(({mode}) => {
     ],
     build: {
       chunkSizeWarningLimit: 1000,
+      sourcemap: false,
     },
+    // No browser console payloads or private server credential substitutions.
+    // Pure calls are removed by production minification without dropping argument side effects.
+    esbuild: { pure: ["console.log", "console.info", "console.warn", "console.error", "console.debug"] },
     define: {
       __MERCHANT_APP_BUILD_ID__: JSON.stringify(merchantBuildId),
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-      'process.env.GOOGLE_MAPS_PLATFORM_KEY': JSON.stringify(env.GOOGLE_MAPS_PLATFORM_KEY || env.VITE_GOOGLE_MAPS_PLATFORM_KEY || ''),
     },
     resolve: {
       alias: {

@@ -1,4 +1,3 @@
-import {projectCachedMerchantSession} from "./merchantSessionMetadata";
 import type { User } from "../types";
 import {legacyOrderWriteError} from "./legacyOrderWrite";
 /**
@@ -505,20 +504,11 @@ export const supabase = {
 
   auth: {
     async getSession() {
-      const cached = localStorage.getItem("localeats_user_session");
-      if (cached) {
-        try {
-          const user = projectCachedMerchantSession(JSON.parse(cached));
-          if (user) return { data: { session: { user, access_token: "firebase-token" } }, error: null };
-        } catch {
-          // ignore
-        }
-      }
+      await auth.authStateReady();
       const currentUser = auth.currentUser;
       if (currentUser) {
         const user = {
-          id: currentUser.uid,
-          email: currentUser.email,
+          id: currentUser.uid, email: currentUser.email,
           user_metadata: { full_name: currentUser.displayName || "Merchant" }
         };
         return { data: { session: { user, access_token: "firebase-token" } }, error: null };
@@ -527,17 +517,10 @@ export const supabase = {
     },
 
     async getUser() {
+      await auth.authStateReady();
       const currentUser = auth.currentUser;
       if (currentUser) {
         return { data: { user: { id: currentUser.uid, email: currentUser.email } }, error: null };
-      }
-      const cached = localStorage.getItem("localeats_user_session");
-      if (cached) {
-        try {
-          return { data: { user: projectCachedMerchantSession(JSON.parse(cached)) }, error: null };
-        } catch {
-          // ignore
-        }
       }
       return { data: { user: null }, error: null };
     },

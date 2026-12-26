@@ -13,6 +13,8 @@ import {pickupNotificationRoutes} from "../../dist/routes/pickupNotifications.js
 import {makeCatalogRouter,SupabaseCatalogRepository} from "../../dist/routes/catalog.js";
 import riderRoutes from "../../dist/routes/riderOrders.js";
 import {configureApiCacheSafety} from "../../dist/middleware/apiCacheSafety.js";
+import {makePickupCreateRecoveryRouter} from "../../dist/routes/pickupCreateRecovery.js";
+import {authenticateFirebase} from "../../dist/middleware/authenticateFirebase.js";
 const [connection,bin,mode]=process.argv.slice(2);
 if(!connection?.includes("hostaddr=127.0.0.1") || !bin)throw Error("Only explicit loopback fixture connections accepted.");
 process.env.PICKUP_WRITES_ENABLED="true";
@@ -65,7 +67,10 @@ supabaseAdmin.from=table=>{
 // Keep one SELECT per psql result so command tags cannot be mistaken for JSON.
 supabaseAdmin.rpc=async(name,args)=>{
  if(failDatabase)return {data:null,error:{message:"Simulated offline database"}};
- const signatures={pickup_create_order:["p_uid","p_intent_hash","p_record"],
+ const signatures={pickup_create_order_reserved:["p_uid","p_intent_hash","p_record"],
+  pickup_create_recovery_read:["p_uid"],
+  pickup_create_recovery_reserve:["p_uid","p_revision","p_key","p_hash"],
+  pickup_create_recovery_resolve:["p_uid","p_revision","p_key","p_action","p_order_id"],
   pickup_order_command:["p_uid","p_order_id","p_action","p_command_id","p_expected_revision","p_reason","p_payment_method","p_handover_confirmed"]};
  if(!signatures[name])throw Error("Unexpected fixture RPC "+name);
  const parameters=signatures[name].map(key=>args[key]===null ? "null" : typeof args[key]==="object" ? quote(JSON.stringify(args[key]))+"::jsonb" :
@@ -88,12 +93,14 @@ sql("insert into public.shops(id,owner_id,name,location,is_active,approval_statu
  "('closed','merchant','Closed fixture kitchen','Tembisa',false,'approved',-26.0,28.0),"+
  "('elsewhere','merchant','Outside fixture kitchen','Elsewhere',true,'approved',-26.0,28.0);"+
  "insert into public.menu_items values('journey-food','shop-my-kota-ivory-park','Fixture meal',30,true);"+
- "update public.menu_items set is_available=false where id='item';");
+ "update public.menu_items set is_available=false where id='item';"+
+ "update public.shops set pickup_payment_methods=ARRAY['cash','card_machine'] where id in ('shop-my-kota-ivory-park','far','closed','elsewhere');");
 const app=express();
 app.use((req,res,next)=>{const origin=req.headers.origin;if(origin && /^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]+$/.test(origin))res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Access-Control-Allow-Headers","Content-Type,Authorization");res.setHeader("Access-Control-Allow-Methods","GET,POST,PUT,DELETE,OPTIONS");if(req.method==="OPTIONS"){res.sendStatus(204);return;}next();});
 app.get("/__pickup_fixture/location",(_req,res)=>res.json({lat:-26,lng:28}));
 configureApiCacheSafety(app);app.use(express.json());
 app.use("/api/v1",pickupNotificationRoutes);app.use("/api/v1/orders",customerOrderRoutes);
+app.use("/api/v1/pickup-create-recovery",makePickupCreateRecoveryRouter({rpc:(name,args)=>supabaseAdmin.rpc(name,args),authenticate:authenticateFirebase}));
 app.use("/api/v1/merchant/orders",merchantOrderRoutes);
 app.use("/api/v1/catalog",makeCatalogRouter(new SupabaseCatalogRepository(supabaseAdmin)));
 app.use("/api/v1/rider/orders",riderRoutes);
@@ -136,6 +143,17 @@ const intent=()=>({contract_version:"pickup-v1",idempotency_key:crypto.randomUUI
  items:[{menu_item_id:"journey-food",quantity:2}],delivery_type:"collection",delivery_schedule_mode:"standard",
  payment_method:"cash",customer_details:{name:"Fixture customer",phone:"+27712345678"},launch_location:{lat:-26,lng:28}});
 const readyBody=command(1);
+async function reserve(request){
+ const state=await customer.recovery();assert.equal(state.phase,"clear");
+ const reserved=await customer.reserveRecovery({revision:state.revision,request});
+ assert.equal(reserved.phase,"reserved");assert.equal(reserved.key,request.idempotency_key);
+}
+async function acknowledge(orderId){
+ const state=await customer.recovery();assert.equal(state.phase,"committed");assert.equal(state.order_id,orderId);
+ assert.equal((await customer.resolveRecovery({revision:state.revision,key:state.key,action:"acknowledge",order_id:orderId})).phase,"clear");
+}
+async function createAndAcknowledge(request){await reserve(request);const result=await customer.create(request);await acknowledge(result.order.id);return result;}
+
 try {
  // Simulate a PostgREST row ceiling independently of the actual exact count.
  // A truncated list or single-shop menu must not reach either client's cache.
@@ -160,10 +178,15 @@ try {
  const body=intent(),preview=await customer.quote(body);
  assert.equal(preview.quote.total_minor,6000);assert.equal(preview.quote.service_fee_minor,0);assert.equal(preview.quote.delivery_fee_minor,0);
  const accepted={...body,consent:{currency:"ZAR",total_minor:preview.quote.total_minor,pricing_fingerprint:preview.quote.pricing_fingerprint}};
- const lost=customerClient(base,async()=>"customer",async(...args)=>{await fetch(...args);throw Error("Simulated lost response after commit");});
+ await reserve(accepted);
+ let lostStatus;
+ const lost=customerClient(base,async()=>"customer",async(...args)=>{const response=await fetch(...args);lostStatus=response.status;throw Error("Simulated lost response after commit");});
  await assert.rejects(()=>lost.create(accepted),/Connection lost/);
+ assert.equal(lostStatus,201);
+ assert.equal((await customer.recovery()).phase,"committed");
  const created=await customer.create(accepted),id=created.order.id;
  assert.equal(created.replayed,true);
+ await acknowledge(id);
  assert.equal(jsonSql("select count(*) from public.orders where idempotency_key="+quote(body.idempotency_key)),1);
  await assert.rejects(()=>other.create(accepted),error=>error.code==="PICKUP_TEST_NOT_ALLOWED" && error.status===403);
  const incoming=(await merchant.orders(true)).orders.find(o=>o.id===id);
@@ -202,7 +225,7 @@ try {
  await assert.rejects(()=>other.order(id),/Order not found/);
  await assert.rejects(()=>merchant.command(id,"accept",command(4)),/INVALID_ORDER_TRANSITION/);
  const cash=intent(),cashPrice=(await customer.quote(cash)).quote;
- const cashOrder=(await customer.create({...cash,consent:{currency:"ZAR",total_minor:cashPrice.total_minor,
+ const cashOrder=(await createAndAcknowledge({...cash,consent:{currency:"ZAR",total_minor:cashPrice.total_minor,
    pricing_fingerprint:cashPrice.pricing_fingerprint}})).order;
  await merchant.command(cashOrder.id,"accept",command(0));
  await merchant.command(cashOrder.id,"ready",command(1));
@@ -214,7 +237,7 @@ try {
    {amount:60,currency:"ZAR",method:"cash"});
  for(const action of ["cancel","reject"]) {
   const pending=intent(),price=await customer.quote(pending);
-  const result=await customer.create({...pending,consent:{currency:"ZAR",total_minor:price.quote.total_minor,pricing_fingerprint:price.quote.pricing_fingerprint}});
+  const result=await createAndAcknowledge({...pending,consent:{currency:"ZAR",total_minor:price.quote.total_minor,pricing_fingerprint:price.quote.pricing_fingerprint}});
   await (action==="cancel" ? customer : merchant).command(result.order.id,action,command(0,{reason:"Fixture reason"}),action!=="cancel");
   assert.equal((await customer.order(result.order.id)).order.status,"cancelled");
  }

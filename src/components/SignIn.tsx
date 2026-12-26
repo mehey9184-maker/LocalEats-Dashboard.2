@@ -1,3 +1,4 @@
+import {useMerchantAuthFlight} from "../hooks/useMerchantAuthFlight";
 import React, { useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
@@ -20,18 +21,19 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const {action,loading,isBusy,tryBegin,finish}=useMerchantAuthFlight();
   const [error, setError] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(isBusy())return;
     const cleanedEmail = email.trim();
     if (!cleanedEmail || !password) {
       setError("Please enter both your email address and password.");
       return;
     }
-    setLoading(true);
+    if(!tryBegin("signin"))return;
     setError(null);
     setResetSent(false);
 
@@ -59,13 +61,14 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
         setError(formatAuthError(err, false));
       }
     } finally {
-      setLoading(false);
+      finish();
     }
   };
 
   const handleGoogleSignIn = async () => {
-    setLoading(true);
+    if(!tryBegin("google"))return;
     setError(null);
+    setResetSent(false);
     try {
       const user = await firebaseSignInWithGoogle();
       onSuccess(user);
@@ -73,27 +76,30 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Google authentication cancelled or failed.");
     } finally {
-      setLoading(false);
+      finish();
     }
   };
 
   const handleForgotPassword = async (e: React.MouseEvent) => {
     e.preventDefault();
-    if (!email) {
+    if(isBusy())return;
+    const cleanedEmail=email.trim();
+    if (!/^[^\s@]+@[^\s@]+$/.test(cleanedEmail)) {
       setError("Please enter your email address above to receive a password reset link.");
       return;
     }
+    if(!tryBegin("reset"))return;
     setError(null);
-    setLoading(true);
+    setResetSent(false);
     try {
-      await firebaseResetPassword(email);
+      await firebaseResetPassword(cleanedEmail);
       setResetSent(true);
       toast.success("Password reset link sent to your email!");
     } catch (err: unknown) {
       const errorObj = err as { message?: string };
       setError(errorObj?.message || "Failed to send reset link. Please verify your email.");
     } finally {
-      setLoading(false);
+      finish();
     }
   };
 
@@ -103,7 +109,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
         className="fixed inset-0 z-0 opacity-40 bg-cover bg-center"
         style={{
           backgroundImage:
-            "linear-gradient(to bottom, rgba(250, 249, 248, 0.85), rgba(250, 249, 248, 0.95)), url(https://picsum.photos/seed/map/1200/800)",
+            "linear-gradient(to bottom, rgba(250, 249, 248, 0.85), rgba(250, 249, 248, 0.95))",
         }}
       ></div>
 
@@ -125,7 +131,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
         <div className="bg-surface-container-lowest/70 backdrop-blur-2xl rounded-[2.5rem] p-8 md:p-10 shadow-[0_8px_32px_-4px_rgba(167,52,0,0.08)]">
           <form className="space-y-6" onSubmit={handleSignIn}>
             {error && (
-              <div className="p-3.5 bg-error-container text-error text-sm rounded-xl font-medium border border-error/20 leading-relaxed animate-fade-in">
+              <div role="alert" className="p-3.5 bg-error-container text-error text-sm rounded-xl font-medium border border-error/20 leading-relaxed animate-fade-in">
                 {error}
               </div>
             )}
@@ -140,7 +146,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
               <div className="relative group">
                 <input
                   className="peer w-full h-14 px-4 pt-4 bg-surface-container-low border-0 rounded-xl font-medium focus:ring-2 focus:ring-primary/40 transition-all outline-none"
-                  id="email"
+                  id="email" autoComplete="email" disabled={loading}
                   placeholder=" "
                   type="email"
                   value={email}
@@ -163,8 +169,8 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
             <div className="space-y-2">
               <div className="relative group">
                 <input
-                  className="peer w-full h-14 px-4 pt-4 bg-surface-container-low border-0 rounded-xl font-medium focus:ring-2 focus:ring-primary/40 transition-all outline-none"
-                  id="password"
+                  className="peer w-full h-14 pl-4 pr-14 pt-4 bg-surface-container-low border-0 rounded-xl font-medium focus:ring-2 focus:ring-primary/40 transition-all outline-none"
+                  id="password" autoComplete="current-password" disabled={loading}
                   placeholder=" "
                   type={showPassword ? "text" : "password"}
                   value={password}
@@ -182,8 +188,8 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
                   Password
                 </label>
                 <button
-                  className="absolute right-4 top-4 text-on-surface-variant hover:text-primary transition-colors"
-                  type="button"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center h-11 w-11 rounded-lg text-on-surface-variant hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors"
+                  type="button" aria-label="Show password" aria-pressed={showPassword} title={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -193,9 +199,10 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
                 <button
                   type="button"
                   onClick={handleForgotPassword}
+                  disabled={loading}
                   className="text-sm font-semibold text-primary hover:text-primary-container transition-colors"
                 >
-                  Forgot Password?
+                  {action==="reset"?"Sending reset link…":"Forgot Password?"}
                 </button>
               </div>
             </div>
@@ -205,7 +212,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
               type="submit"
               disabled={loading}
             >
-              {loading ? "Signing In..." : "Sign In"}
+              {action==="signin" ? "Signing In..." : "Sign In"}
               <ArrowRight size={20} />
             </button>
           </form>
@@ -223,6 +230,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
             <button
               type="button"
               onClick={handleGoogleSignIn}
+              disabled={loading}
               className="w-full flex items-center justify-center gap-3 h-14 bg-surface-container-low hover:bg-surface-container-high rounded-xl font-bold text-sm text-on-surface transition-colors border border-outline-variant/20"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -243,7 +251,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
                   fill="#EA4335"
                 />
               </svg>
-              <span>Continue with Google</span>
+              <span>{action==="google"?"Connecting to Google…":"Continue with Google"}</span>
             </button>
           </div>
         </div>
@@ -253,6 +261,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignUpClick, onSuccess }) => {
             Don't have an account?
             <button
               onClick={onSignUpClick}
+              disabled={loading}
               className="text-primary font-bold ml-1 hover:underline decoration-2 underline-offset-4 transition-all"
             >
               Sign Up
