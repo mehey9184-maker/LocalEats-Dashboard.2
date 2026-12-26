@@ -1,7 +1,8 @@
 import React, {useMemo, useState} from "react";
 import {motion, useReducedMotion} from "framer-motion";
 import {Bell, ChevronDown, ClipboardList, Clock3, MoreHorizontal, RefreshCw, Search, ShieldCheck, X} from "lucide-react";
-import type {Order} from "../types";
+import {isNamedTestShop} from "../services/merchantPickupPresentation";
+import type {Shop,Order} from "../types";
 import {PreviewFakeOrderTrigger, type PreviewTestPickupOrder, type PreviewTestPickupAction} from "./PreviewFakeOrders";
 import {OrdersStyleBoard, type OrderBoardStyle, type BoardEntry} from "./OrdersStyleBoard";
 import {isMerchantPreviewSimulatorEnabled} from "../services/merchantPreviewSimulator";
@@ -14,6 +15,7 @@ type Entry = BoardEntry;
 
 interface OrdersFocusedWorkspaceProps {
   fixedCompact?:boolean;
+  shop?:Shop|null;
   realOrders: Order[];
   fakeOrders: PreviewTestPickupOrder[];
   onDemoAction: PreviewTestPickupAction;
@@ -105,6 +107,8 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
       if(sort==="oldest")return dateValue(a)-dateValue(b);
       if(sort==="newest")return dateValue(b)-dateValue(a);
       const pa=priority[entryStatus(a)]??9,pb=priority[entryStatus(b)]??9;
+      // Preserve oldest pending/preparing first; newest Ready tickets first.
+      if(pa===pb&&pa===2)return dateValue(b)-dateValue(a);
       return pa-pb||dateValue(a)-dateValue(b);
     });
   },[realOrders,activeFake,viewMode,stage,search,sort]);
@@ -127,10 +131,11 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
             <div className="min-w-0">
               <h1 className="font-headline font-extrabold text-xl sm:text-2xl tracking-tight text-on-surface">Orders</h1>
               <p className="text-[11px] sm:text-xs text-on-surface-variant">Pickup-first kitchen queue</p>
+              {isNamedTestShop(props.shop)&&<p className="text-xs font-bold text-amber-800 dark:text-amber-200">TEST SHOP · saved test orders, not food sales</p>}
             </div>
           </div>
           <div className="flex items-center gap-2 min-w-0">
-            <button type="button" onClick={onRefresh} aria-label="Refresh real orders"
+            <button type="button" onClick={onRefresh} aria-label="Refresh saved orders"
               className={`inline-flex min-h-10 items-center gap-1.5 px-3 rounded-xl border border-outline-variant/20 bg-surface-container-low text-xs font-semibold text-on-surface ${commonFocus}`}>
               <RefreshCw size={15} aria-hidden="true"/><span className="hidden sm:inline">Refresh</span>
             </button>
@@ -211,7 +216,7 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-headline text-base sm:text-lg font-bold text-on-surface">{viewMode==="active"?"Kitchen queue":"Order history"}</h2>
-            <p className="text-[11px] text-on-surface-variant">{viewMode==="active"?"Oldest new orders first":isTestPreview?"Completed and cancelled orders, including labelled simulations":"Completed and cancelled orders"}</p>
+            <p className="text-[11px] text-on-surface-variant">{viewMode==="active"?"Oldest new orders first · newest Ready tickets first · SAST":isTestPreview?"Completed and cancelled orders, including labelled simulations":"Completed and cancelled orders"}</p>
           </div>
           <button type="button" onClick={()=>setShowSearch(!showSearch)}
             aria-pressed={showSearch} aria-label={showSearch?"Close order search":"Search orders"}
@@ -265,6 +270,7 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
           onDemoAction={onDemoAction}
           renderRealOrder={renderRealOrder}
           stageFilter={stage}
+          shop={props.shop}
         />
       </div>
       {isTestPreview&&<p className="text-center text-[11px] text-on-surface-variant px-3">

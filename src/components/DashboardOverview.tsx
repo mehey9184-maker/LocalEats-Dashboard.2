@@ -1,3 +1,4 @@
+import {isNamedTestShop} from "../services/merchantPickupPresentation";
 import {optionalStorageGet,optionalStorageSet} from "../utils/optionalStorage";
 import {pickupHomeOrders,pickupReadyCount,pickupReportCsv,pickupDayKey,pickupWeekInbox,confirmedShopRefresh,confirmedAvailabilityMessage} from "../services/merchantHomePickup";
 import {pickupOrderingEnabled,merchantOrderReference} from "../services/merchantPickupPolicy";
@@ -638,6 +639,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = React.memo(({
         <p>{orderReadState==="failed" ? "Pickup statuses could not be refreshed. Open Orders to review the last confirmed statuses and retry." : "Loading verified pickup statuses…"}</p>
         <button type="button" onClick={()=>onNavigate("orders")} className="min-h-11 mt-2 px-3 font-bold underline">Open Orders</button>
       </div>}
+      {isNamedTestShop(currentShop)&&<p role="status" className="text-sm font-bold text-amber-800 dark:text-amber-200">TEST SHOP · all order amounts shown here are simulations, not sales revenue.</p>}
       {orderReadState==="fresh"&&<p role="status" className="text-xs font-medium text-on-surface-variant">Summary of loaded orders, not full sales history.</p>}
       <motion.section
         initial={{ opacity: 0, y: -20 }}

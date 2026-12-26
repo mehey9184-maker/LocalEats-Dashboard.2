@@ -55,7 +55,7 @@ test("L1C-3: incoming fake order enters the four Kanban columns without changing
   assert.match(orders, /<PreviewFakeOrderTrigger/);
   assert.equal((orders.match(/<PreviewFakeOrderCard key=\{order\.id\}/g) ?? []).length, 4);
   assert.match(orders, /displayedOrders\.length === 0 && \(viewMode !== "active" \|\| fakeOrders\.length===0\)/);
-  assert.match(orders, /\{displayedOrders\.length\} \{canFakeOrders && fakeOrders\.length>0 \? "real" : "orders"\}/);
+  assert.match(orders, /\{displayedOrders\.length\} \{isNamedTestShop\(currentShop\)\?"Test shop":"Saved"\}/);
   assert.match(orders, /\+\{fakeOrders\.length\} FAKE/);
   assert.doesNotMatch(orders, /\[\.\.\.orders,\.\.\.fakeOrders\]|\[\.\.\.fakeOrders,\.\.\.orders\]/);
 });

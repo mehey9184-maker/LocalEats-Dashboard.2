@@ -20,7 +20,7 @@ function customerCallHref(order:{delivery_type?:unknown;id?:unknown;phone?:unkno
  return /^\+?\d{7,15}$/.test(phone)?`tel:${phone}`:null;
 }
 
-export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=false,queueSummary=false}:{order:Order|PreviewTestPickupOrder;onSimulate?:SimulatedTransition;compact?:boolean;recoveryOnly?:boolean;queueSummary?:boolean}){
+export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=false,queueSummary=false,testShop=false}:{order:Order|PreviewTestPickupOrder;onSimulate?:SimulatedTransition;compact?:boolean;recoveryOnly?:boolean;queueSummary?:boolean;testShop?:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const [activeAction,setActiveAction]=useState<string|null>(null);
  const isPresent=useIsPresent();
@@ -32,9 +32,9 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
  let status:string;
  try{status=pickupState(order);}catch{return <p role="alert" className="text-xs text-amber-700">Pickup state unavailable. Required schema is not installed; no action was saved.</p>;}
  const awaitingHandover=status==="ready_for_pickup" && order.payment_status==="paid";
- const needsFollowUp=!simulated && order.delivery_type==="collection" && !!order.id &&
+ const needsFollowUp=!simulated && !testShop && order.delivery_type==="collection" && !!order.id &&
    !String(order.id).startsWith("FAKE-") && pickupNeedsUncollectedAttention(order);
- const callHref=simulated?null:customerCallHref(order);
+ const callHref=simulated||testShop?null:customerCallHref(order);
  const actions=status==="pending" ? ["Accept → Preparing","Reject"] : status==="preparing" ? ["Mark Ready"] : status==="ready_for_pickup" ?
   awaitingHandover ? ["Confirm handover"] : ["Confirm cash received","Confirm card-machine payment"] : [];
  const apiOrder=order as unknown as Record<string,unknown>;
@@ -55,11 +55,11 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
    if(!reason?.trim())return;extra.reason=reason;
   }
   if(action==="confirm_payment"){
-   if(!window.confirm(simulated ? "TEST ONLY: Simulate a cash/card payment? No real money will be recorded." : "Confirm you have actually received payment at the shop?"))return;
+   if(!window.confirm(simulated ? "TEST ONLY: Simulate a cash/card payment? No real money will be recorded." : testShop ? "TEST SHOP: record simulated payment only for this order? No actual money should change hands." : "Confirm you have actually received payment at the shop?"))return;
    extra.payment_method=label.includes("cash") ? "cash" : "card_machine";
   }
   if(action==="collect"){
-   if(!window.confirm(simulated ? "TEST ONLY: Simulate food handover? Nothing will be marked collected in the real system." : "Confirm the food has actually been handed to the customer?"))return;
+   if(!window.confirm(simulated ? "TEST ONLY: Simulate food handover? Nothing will be marked collected in the real system." : testShop ? "TEST SHOP: record simulated collection of this order? No physical food is required." : "Confirm the food has actually been handed to the customer?"))return;
    extra.handover_confirmed=true;
   }
   setBusy(true);setActiveAction(label);setError("");setConfirmation(null);
@@ -78,7 +78,7 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
   catch(e){
    if(action==="collect" && !simulated){
     if(MerchantApi.getPendingPickupCommandPath(apiOrder)!=="collect")
-     setError("Handover could not be confirmed. Refresh orders before trying again.");
+     setError("Handover could not be confirmed. Refresh this order before trying again.");
    }else setError(e instanceof Error?e.message:"No change was confirmed. Retry the same action.");
   }
   finally{setBusy(false);setActiveAction(null);}
@@ -94,15 +94,16 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
   }catch(e){
    if(handoverPending){
     if(MerchantApi.getPendingPickupCommandPath(apiOrder)!=="collect")
-     setError("Handover could not be confirmed. Refresh orders before trying again.");
+     setError("Handover could not be confirmed. Refresh this order before trying again.");
    }else setError(e instanceof Error?e.message:"Outcome unconfirmed.");
   }finally{setBusy(false);setActiveAction(null);}
  };
  return <div className={compact?"space-y-2 py-1":"space-y-2 py-2"} aria-busy={busy}>
+  {testShop&&!compact&&<p className="text-xs font-bold text-amber-800 dark:text-amber-200">TEST SHOP · simulated fulfillment</p>}
   {simulated && !compact && <p className="text-[10px] font-bold text-amber-900 dark:text-amber-200">Sample pickup · No real order</p>}
-  {!compact && !awaitingHandover && <p className="text-[12px] leading-5 font-semibold text-slate-700 dark:text-zinc-200">{queueSummary?null:<>Pickup · {status==="collected" ? "Collected" : status==="ready_for_pickup" ? "Ready" : status} · </>}{status==="cancelled"&&order.payment_status==="unpaid"?"No payment recorded":pickupPaymentLabel(order)}</p>}
-  {awaitingHandover && <p role="status" className="text-xs font-bold text-slate-800 dark:text-slate-100">Paid · Awaiting handover</p>}
-  {!compact && <p className="text-xs">{status==="cancelled"?pickupAmountLabel(order).replace("Pay at shop:","Order total:"):status==="collected"?pickupAmountLabel(order).replace("Pay at shop:","Paid at shop:"):pickupAmountLabel(order)}</p>}
+  {!compact && !awaitingHandover && <p className="text-[12px] leading-5 font-semibold text-slate-700 dark:text-zinc-200">{queueSummary?null:<>Pickup · {status==="collected" ? "Collected" : status==="ready_for_pickup" ? "Ready" : status} · </>}{status==="cancelled"&&order.payment_status==="unpaid"?"No payment recorded":testShop?(order.payment_status==="paid"?"Simulated payment confirmed":"Simulated payment pending"):pickupPaymentLabel(order)}</p>}
+  {awaitingHandover && <p role="status" className="text-xs font-bold text-slate-800 dark:text-slate-100">{testShop?"Simulated payment · Awaiting simulated handover":"Paid · Awaiting handover"}</p>}
+  {!compact && <p className="text-xs">{testShop?pickupAmountLabel(order).replace("Pay at shop:","Simulated order total:"):status==="cancelled"?pickupAmountLabel(order).replace("Pay at shop:","Order total:"):status==="collected"?pickupAmountLabel(order).replace("Pay at shop:","Paid at shop:"):pickupAmountLabel(order)}</p>}
   {!recoveryOnly && needsFollowUp ? <div className="text-xs text-amber-800 dark:text-amber-200 space-y-1">
     <p role="status" className="font-semibold">Ready · unpaid · 30+ min since last status update</p>
     <details>
@@ -117,7 +118,7 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
     </details>
   </div> : !compact && status==="ready_for_pickup" && order.payment_status==="unpaid" && (
     <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-200">
-      Awaiting payment. Confirm payment before handing over food. Mark collected only after handover. Do not count this as revenue until payment and handover are confirmed.
+      {testShop?"Simulate payment before marking simulated handover. This is not revenue.":"Awaiting payment. Confirm payment before handing over food. Mark collected only after handover. Do not count this as revenue until payment and handover are confirmed."}
       {pickupUnpaidWaitingMinutes(order)!==null && " · "+pickupUnpaidWaitingMinutes(order)+" min since last status update"}
     </p>
   )}
@@ -153,7 +154,7 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
   {busy && <p role="status" className="sr-only">{simulated ? "Simulating this step…" : "Confirming action…"}</p>}
   {!simulated && canAct && pending && (handoverPending ? (
     <>
-      {!busy && <p role="alert" className="text-xs font-semibold text-amber-800 dark:text-amber-200">Handover could not be confirmed. Retry to check the original confirmation.</p>}
+      {!busy && <p role="alert" className="text-xs font-semibold text-amber-800 dark:text-amber-200">Handover could not be confirmed for order #{merchantOrderReference(order)}. Retry only checks the original request for this same order; refresh to verify the latest status.</p>}
       <button type="button" className="min-h-11 w-full rounded-xl bg-orange-500 px-3 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={busy} onClick={()=>void retry()}>Retry handover confirmation</button>
     </>
   ) : <button type="button" className="min-h-11 px-3 underline text-sm disabled:opacity-50" disabled={busy} onClick={()=>void retry()}>Retry previous action</button>)}
