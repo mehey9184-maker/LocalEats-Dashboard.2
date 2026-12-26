@@ -2,6 +2,13 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.5",
+      "recordedOn": "2026-12-26",
+      "notes": [
+        "Fixed a dashboard update failure caused by duplicate app icon entries; existing order and menu data are unchanged."
+      ]
+    },
+    {
       "version": "1.0.4",
       "recordedOn": "2026-12-26",
       "notes": [

@@ -34,3 +34,33 @@ test('subsequent root worker activation prompts rather than erasing notification
   assert.doesNotMatch(app,/registration\.unregister\(\)|caches\.delete\(key\)/);
   assert.match(app,/window\.location\.reload\(\)/);
 });
+
+import {createMerchantStaticRelease} from "../src/utils/merchantStaticRelease.ts";
+const origin="https://merchant.test", release={build:"test-build",version:"1.0.4"};
+const entry={url:"index.html",revision:"html"};
+const script={url:"assets/index-D0FDYo2H.js",revision:null};
+const icon={url:"pwa-icon-192.png",revision:"0b958b0f23d3bc5341888a7154581def"};
+const secondIcon={url:"pwa-icon-512.png",revision:"2c7982ad184e04691ea8d46be0ea4aaf"};
+function fixture(manifest) {
+ const stores=new Map(), calls=[];
+ const storage={async open(name){if(!stores.has(name))stores.set(name,new Map());const m=stores.get(name);return {async put(k,v){m.set(k,v.clone())},async match(k){return m.get(k)?.clone()}}},async keys(){return [...stores.keys()]},async delete(k){return stores.delete(k)}};
+ const network=async request=>{const path=new URL(request.url).pathname;calls.push(path);return path.endsWith(".html")?new Response('<html><head><script type="module" src="/assets/index-D0FDYo2H.js"></script></head></html>',{headers:{"content-type":"text/html"}}):path.endsWith(".js")?new Response("console.log(1)",{headers:{"content-type":"application/javascript"}}):new Response(new Uint8Array([1,2,3]),{headers:{"content-type":"image/png"}})};
+ return { create:()=>createMerchantStaticRelease({origin,storage,network,manifest,release}),calls };
+}
+test("identical Vite manifest icon duplicates install once and activate",async()=>{
+ const f=fixture([entry,script,icon,secondIcon,{...icon},{...secondIcon}]);
+ const worker=f.create(); await worker.install(); await worker.verifyStaged(); await worker.activate();
+ assert.equal((await worker.status()).selected.release.build,release.build);
+ assert.equal(f.calls.length,4);
+ assert.equal((await worker.navigate(new Request(origin))).status,200);
+});
+test("conflicting revisions for the same path fail closed",()=>{
+ const f=fixture([entry,script,icon,{...icon,revision:"different"}]);
+ assert.throws(()=>f.create(),/manifest|revision/i); assert.equal(f.calls.length,0);
+});
+test("normal complete manifest still verifies and operates",async()=>{
+ const f=fixture([entry,script,icon]); const worker=f.create(); await worker.install(); await worker.verifyStaged(); await worker.activate(); assert.equal(f.calls.length,3); assert.equal((await worker.status()).selected.release.build,release.build);
+});
+test("missing HTML or script remains invalid",()=>{
+ for(const manifest of [[entry,icon],[script,icon]])assert.throws(()=>fixture(manifest).create(),/manifest/i);
+});
