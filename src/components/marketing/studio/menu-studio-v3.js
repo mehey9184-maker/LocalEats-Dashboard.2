@@ -2,6 +2,8 @@ import * as h from 'react/jsx-runtime';
 import * as R from 'react';
 import {MENU_TEMPLATES,menuDefaults,safeAccent,loadDesign,money,groupRows,accentText,paginate,selectHeroItem,printShopDetails,bistroColumns,bistroInk,shortMenuRowPadding} from './menu-studio-model.mjs';
 import {makeBistroPdf} from './bistro-print.js';
+import {printableMenuAddress} from '../counterSign';
+import {QR_STYLE_OPTIONS,readyMenuQr} from '../qrStyles.mjs';
 const x=h.jsx,y=h.jsxs;
 const glyph=(label)=>x('span',{'aria-hidden':true,children:label});
 function cleanName(s){return String(s||'').trim().slice(0,100)}
@@ -11,7 +13,7 @@ function BistroPaper({shop,design,rows,qr,photo,url}){
  return y('article',{className:'le-menu-paper le-menu-bistro le-menu-'+design.format+(rows.length<=6?' le-menu-short':''),style:{'--menu-accent':safeAccent(design.accent),'--bistro-ink':bistroInk(design.accent)},'aria-label':'Printable menu preview',children:[
  y('header',{className:'le-bistro-header',children:[design.hero&&photo?x('img',{className:'le-bistro-watermark',src:photo.imageUrl,alt:'','aria-hidden':true,onError:e=>{e.currentTarget.hidden=true}}):null,x('h2',{children:shop.name}),x('h3',{children:design.title.trim()||'MENU'}),design.tagline.trim()?x('p',{children:design.tagline}):null,...details.map((v,i)=>x('p',{children:v},i))]}),
  x('div',{className:'le-bistro-list '+(cols===2?'le-bistro-two':''),children:groups.map(g=>y('section',{children:[x('h3',{children:g.name}),...g.items.map(item=>y('div',{className:'le-bistro-item',children:[y('div',{className:'le-bistro-price-row',children:[x('strong',{children:item.name}),x('span',{className:'le-bistro-leader','aria-hidden':true}),x('b',{children:money(item.price)})]}),design.descriptions&&item.description?x('p',{children:item.description}):null]},item.id))]},g.name))}),
- y('footer',{className:'le-bistro-footer',children:[y('div',{children:[y('strong',{className:'le-menu-partner',children:[x('img',{src:'/icon.svg',alt:'',width:18,height:18}),'In partnership with LocalEats']}),x('p',{children:design.qr?'Scan to see the menu':'See the menu online'}),x('a',{className:'le-menu-website',href:url,target:'_blank',rel:'noreferrer',children:'www.localeatssa.co.za'}),x('p',{children:'Pickup · Pay at the shop (where available).'})]}),design.qr&&qr?x('img',{className:'le-menu-qr',src:qr,alt:'Small online-menu QR code',width:72,height:72}):null]})
+ y('footer',{className:'le-bistro-footer',children:[y('div',{children:[y('strong',{className:'le-menu-partner',children:['In partnership with LocalEats']}),x('p',{children:design.qr?'Scan to view the menu':'See the menu online'}),x('p',{children:'Pickup · Pay at the shop (where available).'})]}),design.qr&&qr?x('img',{className:'le-menu-qr',src:qr,alt:'Small online-menu QR code',width:72,height:72}):null,x('a',{className:'le-menu-website',href:url,target:'_blank',rel:'noreferrer',children:printableMenuAddress(url)})]})
  ]});
 }
 function Paper({shop,design,rows,qr,photo,url}) {
@@ -26,7 +28,7 @@ function Paper({shop,design,rows,qr,photo,url}) {
   y('div',{className:'le-menu-list',children:groups.length?groups.map(g=>y('section',{className:'le-menu-category',children:[
    x('h3',{children:g.name}),...g.items.map(item=>y('div',{className:'le-menu-item',children:[y('div',{className:'le-menu-name',children:[y('div',{className:'le-menu-item-copy',children:[x('strong',{children:item.name}),design.descriptions&&item.description?x('span',{children:item.description}):null]})]}),x('b',{className:'le-menu-price',children:money(item.price)})]},item.id))
   ]},g.name)):x('p',{children:'Add an available item in Menu to make a printout.'})}),
-  y('footer',{className:'le-menu-paper-footer',children:[y('div',{children:[y('div',{className:'le-menu-partner',children:[x('img',{src:'/icon.svg',alt:'',width:18,height:18}),'In partnership with LocalEats']}),x('strong',{className:'le-menu-scan-cta',children:design.qr?'Scan to see the menu':'See the menu online'}),x('a',{className:'le-menu-website',href:url,target:'_blank',rel:'noreferrer',children:'www.localeatssa.co.za'}),x('p',{children:'Pickup · Pay at the shop (where available).'})]}),design.qr?(qr?x('img',{className:'le-menu-qr',src:qr,alt:'Small online-menu QR code',width:72,height:72}):x('span',{className:'le-menu-qr-loading',role:'status',children:'QR loading'})):null]})
+  y('footer',{className:'le-menu-paper-footer',children:[y('div',{children:[y('div',{className:'le-menu-partner',children:['In partnership with LocalEats']}),x('strong',{className:'le-menu-scan-cta',children:design.qr?'Scan to view the menu':'See the menu online'}),x('p',{children:'Pickup · Pay at the shop (where available).'})]}),design.qr?(qr?x('img',{className:'le-menu-qr',src:qr,alt:'Small online-menu QR code',width:72,height:72}):x('span',{className:'le-menu-qr-loading',role:'status',children:'QR loading'})):null,x('a',{className:'le-menu-website',href:url,target:'_blank',rel:'noreferrer',children:printableMenuAddress(url)})]})
  ]});
 }
 function Thumb({template,selected,onSelect,photo}){
@@ -42,10 +44,7 @@ function Label({label,value,maxLength,onChange,placeholder}){
 function Check({label,checked,onChange,disabled=false}){
  return y('label',{className:'le-menu-check',children:[x('input',{type:'checkbox',checked,onChange:e=>onChange(e.target.checked),disabled}),x('span',{children:label})]})
 }
-async function photoJPEG(url){
- if(!url)return null;
- try{const img=new Image();img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';img.src=url;await img.decode();const c=document.createElement('canvas');c.width=c.height=520;const ctx=c.getContext('2d'),size=Math.min(img.width,img.height);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,520,520);ctx.drawImage(img,(img.width-size)/2,(img.height-size)*.25,size,size,0,0,520,520);return c.toDataURL('image/jpeg',.83)}catch{return null}
-}
+
 async function rasterArt(path){
  const img=new Image();img.src=path;await img.decode();
  const c=document.createElement('canvas');c.width=1240;c.height=1754;
@@ -68,10 +67,13 @@ export async function makeStyledPdf({shop,rows,design,qr,photo,url}){
  const t=design.template,accent=safeAccent(design.accent),onAccent=accentText(accent),art=MENU_TEMPLATES.find(x=>x.id===t)?.art||'',dark=t==='street';
  const paper=t==='fresh'?'#F5F9E5':t==='street'?'#FFF0D7':'#FFF9EB';
  const artData=art?await rasterArt('/marketing-studio/menu-art/'+art+'.svg'):null;
- const image=art&&design.hero&&photo?await circularPhoto(photo.imageUrl):null,logo=await photoJPEG('/icon.svg');
- const feature=!!image&&rows.length===1,photoSize=image?(feature?(a5?52:78):(a5?33:t==='signature'?55:46)):0,footerY=d-(a5?52:56);
+ const image=art&&design.hero&&photo?await circularPhoto(photo.imageUrl):null;
+ const feature=!!image&&rows.length===1,photoSize=image?(feature?(a5?52:78):(a5?33:t==='signature'?55:46)):0;
  const innerMargin=art?margin+6:margin,innerRight=art?right-6:right,innerWidth=innerRight-innerMargin;
  const setFont=(sz,bold=false,color=textColor)=>{doc.setFont(bold&&sz>=18?'LEOutfit':'LEInter',bold?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(color)};
+ setFont(10.5,true);
+ const fallbackLines=doc.splitTextToSize(printableMenuAddress(url),usable-(art?8:0));
+ const addressY=d-12-(fallbackLines.length-1)*4.5,footerY=addressY-56;
  const title=design.title.trim()||'MENU',shopName=cleanName(shop.name)||'Restaurant';
  const headFont=a5?27:34,headWidth=usable-(image&&!feature?photoSize+12:0);
  const shopFont=a5?12:16,shopStep=a5?4.5:6;
@@ -111,9 +113,15 @@ export async function makeStyledPdf({shop,rows,design,qr,photo,url}){
   return end+6;
  }
  function footer(){
-  if(art){doc.setFillColor('#342017');doc.roundedRect(margin+1,footerY+3,usable,a5?42:46,4,4,'F');doc.setFillColor('#FFF9EB');doc.roundedRect(margin,footerY+1,usable,a5?42:46,4,4,'F')}
+  if(art){doc.setFillColor('#342017');doc.roundedRect(margin+1,footerY+3,usable,d-footerY-10,4,4,'F');doc.setFillColor('#FFF9EB');doc.roundedRect(margin,footerY+1,usable,d-footerY-8,4,4,'F')}
   else{doc.setDrawColor('#ddd7ce');doc.line(margin,footerY+2,right,footerY+2)}
-  const fx=margin+(art?4:0),fy=footerY+9;setFont(9,true);if(logo)doc.addImage(logo,'JPEG',fx,fy-4,5,5,undefined,'FAST');doc.text('In partnership with LocalEats',fx+(logo?6.5:0),fy);const fw=design.qr?usable-39:usable-8;setFont(a5?10:12,true,'#39241A');const cta=doc.splitTextToSize(design.qr?'Scan to see the menu':'See the menu online',fw);doc.text(cta,fx,fy+7);setFont(a5?8.5:10,false,muted);const linkY=fy+7+cta.length*4;setFont(a5?9:10,true,'#39241A');doc.text('www.localeatssa.co.za',fx,linkY);doc.link(fx,linkY-3,Math.min(fw,60),5,{url});setFont(a5?9.5:11,false,muted);const role=doc.splitTextToSize('Pickup · Pay at the shop (where available).',fw);doc.text(role,fx,linkY+5);if(design.qr){doc.addImage(qr,'PNG',right-31,footerY+8,28,28,undefined,'FAST');doc.link(right-31,footerY+8,28,28,{url})}
+  const qrSize=40,fx=margin+(art?4:0),fw=design.qr?usable-qrSize-12:usable-8,fy=footerY+10;
+  setFont(12,true,'#39241A');const cta=doc.splitTextToSize(design.qr?'Scan to view the menu':'View the menu online',fw);doc.text(cta,fx,fy);
+  let ty=fy+cta.length*5+2;setFont(10,false,muted);const note=doc.splitTextToSize('Pickup · Pay at the shop (where available).',fw);doc.text(note,fx,ty);ty+=note.length*4.4+2;
+  setFont(10,true,'#39241A');doc.text(doc.splitTextToSize('In partnership with LocalEats',fw),fx,ty);
+  if(design.qr){doc.addImage(qr,'PNG',right-qrSize-(art?3:0),footerY+4,qrSize,qrSize,undefined,'FAST');doc.link(right-qrSize-(art?3:0),footerY+4,qrSize,qrSize,{url})}
+  setFont(9,false,muted);doc.text('Or type the address (join lines):',fx,addressY-5);
+  setFont(10.5,true,'#39241A');fallbackLines.forEach((part,i)=>doc.text(part,fx,addressY+i*4.5));doc.link(fx,addressY-4,usable-(art?8:0),5+(fallbackLines.length-1)*4.5,{url});
  }
  pages.forEach((page,index)=>{
   if(index)doc.addPage();let yy=paintHeader(index);
@@ -137,9 +145,10 @@ export async function makeStyledPdf({shop,rows,design,qr,photo,url}){
 export function MenuStudioV3({shop,menu,actorUid,onMenu,normalize,makeQr,shopLink}){
  const key=actorUid&&shop?'localeats-menu-studio:v3:'+actorUid+':'+shop.id:'';
  const [design,setDesign]=R.useState(()=>{try{return loadDesign(JSON.parse(localStorage.getItem(key)))}catch{return menuDefaults}});
- const [qr,setQr]=R.useState(''),[qrError,setQrError]=R.useState(false),[retry,setRetry]=R.useState(0),[status,setStatus]=R.useState(''),[busy,setBusy]=R.useState(false),[mobileTab,setMobileTab]=R.useState('edit');
+ const [qrRecord,setQr]=R.useState(null),[qrError,setQrError]=R.useState(false),[retry,setRetry]=R.useState(0),[status,setStatus]=R.useState(''),[busy,setBusy]=R.useState(false),[mobileTab,setMobileTab]=R.useState('edit');
  const rows=R.useMemo(()=>normalize(shop?.id,menu),[shop?.id,menu,normalize]), photo=selectHeroItem(rows,design.heroItemId), url=shop?shopLink(shop.id):'';
- R.useEffect(()=>{let alive=true;setQr('');setQrError(false);if(design.qr&&shop?.id)makeQr(shop.id).then(v=>{if(alive)setQr(v)}).catch(()=>{if(alive)setQrError(true)});return()=>{alive=false}},[shop?.id,design.qr,retry,makeQr]);
+ const qr=readyMenuQr(qrRecord,url,design.qrStyle,design.qr);
+ R.useEffect(()=>{let alive=true;setQr(null);setQrError(false);if(design.qr&&shop?.id&&url)makeQr(shop.id,design.qrStyle).then(v=>{if(alive)setQr({url,style:design.qrStyle,image:v})}).catch(()=>{if(alive)setQrError(true)});return()=>{alive=false}},[shop?.id,url,design.qr,design.qrStyle,retry,makeQr]);
  function patch(p){setDesign(old=>{const next=loadDesign({...old,...p});if(key)try{localStorage.setItem(key,JSON.stringify(next))}catch{}return next})}
  async function download(){if(busy||!shop||!rows.length||(design.qr&&!qr))return;setBusy(true);setStatus('Creating printable PDF…');try{const pdf=await makeStyledPdf({shop,rows,design,qr,photo,url});pdf.save(cleanName(shop.name).replace(/[^a-z0-9]/gi,'_')+'_'+design.template+'_'+design.format.toUpperCase()+'.pdf');setStatus('PDF downloaded. Print at actual size and scan the printed QR.')}catch(err){setStatus(err?.message||'Could not create PDF. Try again.')}finally{setBusy(false)}}
  const selected=MENU_TEMPLATES.find(t=>t.id===design.template);
@@ -151,7 +160,7 @@ export function MenuStudioV3({shop,menu,actorUid,onMenu,normalize,makeQr,shopLin
    y('aside',{className:'le-menu-controls '+(mobileTab==='edit'?'mobile-visible':''),children:[
     y('section',{className:'le-menu-control-group',children:[y('div',{className:'le-menu-group-title',children:[x('span',{children:'01'}),x('h4',{children:'Choose a style'})]}),x('div',{className:'le-menu-templates',children:MENU_TEMPLATES.map(t=>x(Thumb,{template:t,photo,selected:t.id===design.template,onSelect:()=>patch({template:t.id,accent:t.accent})},t.id))})]}),
     y('section',{className:'le-menu-control-group',children:[y('div',{className:'le-menu-group-title',children:[x('span',{children:'02'}),x('h4',{children:'Personalise'})]}),x(Label,{label:'Menu title',value:design.title,maxLength:50,onChange:title=>patch({title})}),x(Label,{label:'Short message (optional)',value:design.tagline,maxLength:90,onChange:tagline=>patch({tagline}),placeholder:'A message from your kitchen'}),x('p',{className:'le-menu-small-label',children:'Accent colour'}),y('div',{className:'le-menu-swatches',children:[...colors.map(([name,color])=>x('button',{type:'button','aria-label':name,'aria-pressed':design.accent===color,onClick:()=>patch({accent:color}),className:'le-menu-swatch',style:{'--swatch':color}},color)),x('input',{type:'color','aria-label':'Custom accent colour',value:design.accent,onChange:e=>patch({accent:e.target.value})})]}),x('button',{type:'button',className:'le-menu-link',onClick:onMenu,children:'Edit food & prices in Menu →'}),x(Check,{label:'Show item descriptions',checked:design.descriptions,onChange:descriptions=>patch({descriptions})}),photo&&design.template!=='clean'?x(Check,{label:design.template==='bistro'?'Use faint background photo':'Feature a menu photo',checked:design.hero,onChange:hero=>patch({hero})}):null,photo&&design.hero&&design.template!=='clean'?y('label',{className:'le-menu-label',children:[x('span',{children:design.template==='bistro'?'Background menu item':'Featured menu item'}),x('select',{value:photo.id,onChange:e=>patch({heroItemId:e.target.value}),children:rows.filter(r=>r.imageUrl).map(r=>x('option',{value:r.id,children:r.name},r.id))})]}):null,printShopDetails(shop,true).length?x(Check,{label:'Include shop location, listed hours or phone',checked:design.includeDetails,onChange:includeDetails=>patch({includeDetails})}):null]}),
-    y('section',{className:'le-menu-control-group',children:[y('div',{className:'le-menu-group-title',children:[x('span',{children:'03'}),x('h4',{children:'Print options'})]}),y('div',{className:'le-menu-sizes',role:'group','aria-label':'Paper size',children:['a4','a5'].map(size=>y('button',{type:'button','aria-pressed':design.format===size,onClick:()=>patch({format:size}),children:[x('strong',{children:size.toUpperCase()}),x('small',{children:size==='a4'?'Standard menu':'Compact menu'})]},size))}),x(Check,{label:'Include small online-menu QR',checked:design.qr,onChange:qr=>patch({qr})}),qrError?y('p',{role:'alert',children:['QR unavailable. ',x('button',{onClick:()=>setRetry(v=>v+1),children:'Retry'})]}):null]}),
+    y('section',{className:'le-menu-control-group',children:[y('div',{className:'le-menu-group-title',children:[x('span',{children:'03'}),x('h4',{children:'Print options'})]}),y('div',{className:'le-menu-sizes',role:'group','aria-label':'Paper size',children:['a4','a5'].map(size=>y('button',{type:'button','aria-pressed':design.format===size,onClick:()=>patch({format:size}),children:[x('strong',{children:size.toUpperCase()}),x('small',{children:size==='a4'?'Standard menu':'Compact menu'})]},size))}),x(Check,{label:'Include branded menu QR',checked:design.qr,onChange:qr=>patch({qr})}),design.qr?y('label',{className:'le-menu-label',children:[x('span',{children:'QR pattern'}),x('select',{value:design.qrStyle,disabled:busy,onChange:e=>patch({qrStyle:e.target.value}),children:QR_STYLE_OPTIONS.map(option=>x('option',{value:option.value,children:option.label},option.value))})]}):null,qrError?y('p',{role:'alert',children:['QR unavailable. ',x('button',{onClick:()=>setRetry(v=>v+1),children:'Retry'})]}):null]}),
     y('div',{className:'le-menu-control-footer',children:[x('p',{className:'le-menu-helper',children:'Only design choices are saved on this device. Update food and prices in Menu.'}),x('button',{type:'button',className:'le-menu-mobile-preview-button',onClick:()=>setMobileTab('preview'),children:'Preview menu →'})]})
    ]}),
    y('section',{className:'le-menu-canvas '+(mobileTab==='preview'?'mobile-visible':''),children:[y('div',{className:'le-menu-canvas-bar',children:[y('div',{children:[x('strong',{children:'Print preview'}),x('span',{children:selected?.name+' · '+design.format.toUpperCase()})]}),x('button',{type:'button',className:'le-menu-preview-export',onClick:download,disabled:busy||!rows.length||(design.qr&&!qr),children:busy?'Creating PDF…':'Download PDF'})]}),status?x('p',{role:'status',className:'le-menu-status',children:status}):null,x(design.template==='bistro'?BistroPaper:Paper,{shop,design,rows,qr,photo,url}),x('p',{className:'le-menu-canvas-note',children:'Download PDF for exact print layout. Long menus continue onto separate pages. Choose Ink saver for lower ink use.'})]})

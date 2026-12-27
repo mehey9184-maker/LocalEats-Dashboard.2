@@ -39,3 +39,10 @@ test('account/shop transition during deferred token immediately aborts old scope
  const old=read(reader,scope);await Promise.resolve();fixture.auth.currentUser={uid:'other'};reader.activate('other:shop');assert.equal((await old).kind,'stale');
  token.resolve({Authorization:'Bearer fb-old'});fixture.headers=async()=>({Authorization:'Bearer fb-other'});const fresh=await read(reader,'other:shop');assert.equal(fresh.kind,'fresh');assert.equal(fresh.rows[0].id,'other');assert.equal(calls,1);
 }));
+
+test('duplicate authoritative order IDs fail the complete inbox read, not silently deduplicated', {timeout:1000},()=>withFetch(async()=>{
+ const reader=createMerchantOrderReadCoordinator();reader.activate(scope);
+ globalThis.fetch=async()=>new Response(JSON.stringify({success:true,orders:[order('duplicate'),order('duplicate')]}),{headers:{'content-type':'application/json'}});
+ const failed=await read(reader,scope);assert.equal(failed.kind,'failed');assert.match(String(failed.error),/Duplicate orders/);
+ globalThis.fetch=async()=>response('recovered');const fresh=await read(reader,scope);assert.equal(fresh.kind,'fresh');assert.equal(fresh.rows[0].id,'recovered');
+}));

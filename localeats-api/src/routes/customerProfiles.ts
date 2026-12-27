@@ -3,7 +3,7 @@ import {Router, type RequestHandler} from "express";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {authenticateFirebase, type AuthenticatedRequest} from "../middleware/authenticateFirebase.js";
 import {supabaseAdmin} from "../lib/supabaseAdmin.js";
-import {canSubmitControlledPickup,CONTROLLED_PICKUP_SHOP} from "../middleware/controlledPickup.js";
+import {canWriteControlledPickupProfile} from "../middleware/controlledPickup.js";
 
 // The only profile columns readable/writable by this route. Role, approval,
 // user_id and updated_at are NEVER accepted as client-controlled fields.
@@ -90,7 +90,7 @@ export class SupabaseProfileStore implements ProfileStore {
 // The private pickup pilot needs real profile saves without enabling the
 // independent public profile-write capability. Identity is verified Firebase UID.
 export const profileWritesEnabled=(uid?:string)=>process.env.PROFILE_WRITES_ENABLED==="true" ||
-  (!!uid && canSubmitControlledPickup({user_id:uid,shop_id:CONTROLLED_PICKUP_SHOP}));
+  canWriteControlledPickupProfile(uid);
 type Options={store:ProfileStore; authenticate?:RequestHandler; writesEnabled?:(uid:string)=>boolean};
 export function makeCustomerProfilesRouter(options:Options){
   const router=Router();

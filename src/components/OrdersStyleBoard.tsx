@@ -28,10 +28,9 @@ const stageFor=(entry:BoardEntry):Stage=>{
 const money=(v:unknown)=>v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))?`R ${Number(v).toFixed(2)}`:"Amount unavailable";
 
 
-function RealOrderTicket({order,style,index,renderRealOrder,shop}:{
- shop?:Shop|null;order:Order;style:OrderBoardStyle;index:number;renderRealOrder:(order:Order,index:number)=>React.ReactNode
+function RealOrderTicket({order,style,index,renderRealOrder,shop,expanded,onToggleExpanded}:{
+ shop?:Shop|null;order:Order;style:OrderBoardStyle;index:number;renderRealOrder:(order:Order,index:number)=>React.ReactNode;expanded:boolean;onToggleExpanded:()=>void
 }){
- const [expanded,setExpanded]=useState(false);
  const roomy=style==="expediter";
  const pickup=isPickupOrder(order);
  const testShop=isNamedTestShop(shop,order);
@@ -61,20 +60,26 @@ function RealOrderTicket({order,style,index,renderRealOrder,shop}:{
    {expanded&&<div className="border-t border-outline-variant/15 pt-3 min-w-0" onClick={e=>e.stopPropagation()}>
      {renderRealOrder(order,index)}
    </div>}
-   <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}
+   <button type="button" onClick={onToggleExpanded} aria-expanded={expanded}
      className="inline-flex items-center justify-between w-full gap-1 min-h-11 text-[13px] font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
      {expanded?"Hide details":"View details"}{expanded?<ChevronUp size={13}/>:<ChevronDown size={13}/>}
    </button>
  </article>;
 }
 
-export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onDemoAction,renderRealOrder,stageFilter,shop}:{
+export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onDemoAction,renderRealOrder,stageFilter,shop,ordersVerified=false}:{
  shop?:Shop|null;entries:BoardEntry[];completedEntries?:BoardEntry[];style:OrderBoardStyle;
  viewMode:"active"|"history";onDemoAction:PreviewTestPickupAction;
  renderRealOrder:(order:Order,index:number)=>React.ReactNode;
- stageFilter:"all"|"pending"|"preparing"|"ready";
+ stageFilter:"all"|"pending"|"preparing"|"ready";ordersVerified?:boolean;
 }){
  const reduced=useReducedMotion();
+ // A ticket can move to another lane after a confirmed server transition.
+ // Keep expansion by order ID in this same-account/shop board, not its lane.
+ const [expandedIds,setExpandedIds]=useState<Set<string>>(()=>new Set());
+ const toggleExpanded=(id:string)=>setExpandedIds(previous=>{
+   const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next;
+ });
  const visibilityKey=style+"|"+viewMode+"|"+stageFilter;
  const initialLanes:Record<Stage,number>={pending:6,preparing:6,ready:6,fulfilled:6};
  const [laneState,setLaneState]=useState<{key:string;counts:Record<Stage,number>}>(()=>({key:visibilityKey,counts:initialLanes}));
@@ -99,7 +104,7 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
  },[allEntries]);
 
  const renderEntry=(entry:BoardEntry,index:number)=><motion.div key={`${entry.kind}:${entry.order.id}`} data-order-ticket={entry.order.id} layout={reduced?false:"position"} initial={reduced?false:{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,transition:{duration:reduced?0:0.18}}} transition={{layout:{duration:reduced?0:0.5,ease:[0.4,0,0.2,1]},opacity:{duration:reduced?0:0.18},y:{duration:reduced?0:0.22}}} className="min-w-0 relative">
-  {entry.kind==="fake"?<PreviewFakeOrderCard order={entry.order} onDemoAction={onDemoAction} variant={style}/>:<RealOrderTicket order={entry.order} style={style} index={index} renderRealOrder={renderRealOrder} shop={shop}/>}
+  {entry.kind==="fake"?<PreviewFakeOrderCard order={entry.order} onDemoAction={onDemoAction} variant={style}/>:<RealOrderTicket order={entry.order} style={style} index={index} renderRealOrder={renderRealOrder} shop={shop} expanded={expandedIds.has(entry.order.id)} onToggleExpanded={()=>toggleExpanded(entry.order.id)}/>}
  </motion.div>;
 
  if(viewMode==="history"){
@@ -142,7 +147,7 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
          </header>
          <div className={`relative min-w-0 flex flex-col ${roomy?"gap-3":"gap-2"}`}>
            {limited.length===0?<p className={`rounded-xl border border-dashed border-outline-variant/20 text-center text-xs text-on-surface-variant ${roomy?"p-8":"p-5"}`}>
-             {lane.key==="pending"?"No new orders":lane.key==="preparing"?"Nothing preparing":lane.key==="ready"?"Nothing ready":"No fulfilled orders"}
+             {!ordersVerified?"Order status unavailable":lane.key==="pending"?"No new orders":lane.key==="preparing"?"Nothing preparing":lane.key==="ready"?"Nothing ready":"No fulfilled orders"}
            </p>:<AnimatePresence initial={false} mode="popLayout">{limited.map(renderEntry)}</AnimatePresence>}
          </div>
          {stageEntries.length>limited.length&&<button type="button" onClick={()=>setLaneState(state=>{const previous=state.key===visibilityKey?state.counts:initialLanes;return {key:visibilityKey,counts:{...previous,[lane.key]:previous[lane.key]+6}};})}

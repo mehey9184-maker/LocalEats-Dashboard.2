@@ -11,7 +11,7 @@ const order={id:'fixture-order',shop_id:'fixture-shop',delivery_type:'collection
 
 async function loadActions(enabled='true'){
  const result=await build({
-  stdin:{contents:'export {PickupOrderActions} from "./src/components/PickupOrderActions"; export {MerchantApi} from "./src/services/MerchantApi";',resolveDir:process.cwd()},
+  stdin:{contents:'export {PickupOrderActions} from "./src/components/PickupOrderActions"; export {OrderReadFreshContext} from "./src/services/merchantOrderReadContext"; export {MerchantApi} from "./src/services/MerchantApi";',resolveDir:process.cwd()},
   bundle:true,write:false,platform:'node',format:'cjs',packages:'external',
   define:{'import.meta.env':JSON.stringify({VITE_PICKUP_ORDERING_ENABLED:enabled,VITE_LOCALEATS_API_URL:'https://fixture.invalid'})},
   plugins:[{name:'fixture-auth',setup(builder){
@@ -20,7 +20,8 @@ async function loadActions(enabled='true'){
  });
  const mod={exports:{}};
  new Function('require','module','exports',result.outputFiles[0].text)(createRequire(import.meta.url),mod,mod.exports);
- return mod.exports;
+ const {PickupOrderActions,OrderReadFreshContext}=mod.exports;
+ return {...mod.exports,PickupOrderActions:props=>React.createElement(OrderReadFreshContext.Provider,{value:true},React.createElement(PickupOrderActions,props))};
 }
 const render=(Component,data=order,compact=true,recoveryOnly=false)=>renderToStaticMarkup(React.createElement(Component,{order:data,compact,recoveryOnly}));
 

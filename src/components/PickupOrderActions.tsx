@@ -1,4 +1,4 @@
-import React,{useId,useState} from "react";
+import React,{useContext,useId,useState} from "react";
 import {Check, X, Loader2} from "lucide-react";
 import {toast} from "sonner";
 import {useIsPresent} from "framer-motion";
@@ -10,6 +10,7 @@ import {pickupState,pickupPaymentLabel,pickupAmountLabel,merchantOrderReference}
 import {isMerchantPreviewSimulatorEnabled} from "../services/merchantPreviewSimulator";
 import {pickupPaymentMethodLabel,pickupPaymentConfirmationPrompt,pickupCollectionLabel} from "../services/merchantPickupPresentation";
 import {pickupNeedsUncollectedAttention,pickupUnpaidWaitingMinutes} from "../services/pickupNoShow";
+import {OrderReadFreshContext} from "../services/merchantOrderReadContext";
 
 type SimulatedTransition = (action: PickupAction, extra: Record<string,unknown>) => Promise<void> | void;
 
@@ -22,6 +23,7 @@ function customerCallHref(order:{delivery_type?:unknown;id?:unknown;phone?:unkno
 }
 
 export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=false,queueSummary=false,testShop=false}:{order:Order|PreviewTestPickupOrder;onSimulate?:SimulatedTransition;compact?:boolean;recoveryOnly?:boolean;queueSummary?:boolean;testShop?:boolean}){
+ const readFresh=useContext(OrderReadFreshContext);
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const [activeAction,setActiveAction]=useState<string|null>(null);
  const isPresent=useIsPresent();
@@ -45,12 +47,13 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
  const pending=pendingPath!==null;
  const handoverPending=pendingPath==="collect";
  const canAct=simulated || pickupOrderingEnabled();
+ const canStart=canAct && (simulated || readFresh);
  // Verification is never carried to another shop, order or revision.
  const showServerConfirmation=!simulated && !!confirmation &&
    confirmation.orderId===String(order?.id) && confirmation.revision===order?.revision;
  if(recoveryOnly && (!pending || !canAct))return null;
  const act=async(label:string)=>{
-  if(busy || pending || !canAct || !isPresent || showServerConfirmation)return;
+  if(busy || pending || !canAct || !canStart || !isPresent || showServerConfirmation)return;
   const action:PickupAction=label.startsWith("Accept") ? "accept" : label==="Reject" ? "reject" : label==="Mark Ready" ? "ready" : label==="Confirm handover" ? "collect" : "confirm_payment";
   const extra:Record<string,unknown>={};
   if(action==="reject"){
@@ -90,7 +93,7 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
   finally{setBusy(false);setActiveAction(null);}
  };
  const retry=async()=>{
-  if(busy || !canAct || !pending || simulated)return;
+  if(busy || !canAct || !pending || simulated || !isPresent)return;
   setBusy(true);setError("");setConfirmation(null);
   try{
    await MerchantApi.retryPendingPickupOrder(apiOrder);
@@ -138,11 +141,11 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
       const ready=label==="Mark Ready";
       const confirmed=showServerConfirmation&&confirmation?.action===label;
       return <button key={label} type="button"
-        disabled={busy || pending || !canAct || !isPresent || showServerConfirmation}
+        disabled={busy || pending || !canAct || !canStart || !isPresent || showServerConfirmation}
         onClick={()=>void act(label)}
         aria-label={reject ? (simulated ? "Reject fake order (reason required)" : "Reject order (reason required)") : accept ? "Accept order (starts preparing)" : label}
-        aria-describedby={!canAct ? disabledHintId : undefined}
-        title={reject ? "Reject — requires a reason" : simulated ? "TEST ONLY: local sample, no real order" : pickupOrderingEnabled() ? "Confirm actual order facts" : "Requires separately approved pickup database activation"}
+        aria-describedby={!canStart ? disabledHintId : undefined}
+        title={reject ? "Reject — requires a reason" : simulated ? "TEST ONLY: local sample, no real order" : pickupOrderingEnabled() ? (readFresh?"Confirm actual order facts":"Refresh orders before starting a new action") : "Requires separately approved pickup database activation"}
         className={`${!confirmed?"disabled:opacity-50":""} min-h-11 rounded-xl inline-flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm shadow-sm disabled:cursor-not-allowed motion-safe:active:scale-[0.98] transition-transform motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
           ${confirmed ? "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : reject
             ? "w-11 shrink-0 border border-slate-200 bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
@@ -163,16 +166,16 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
   {!simulated && canAct && pending && (handoverPending ? (
     <>
       {!busy && <p role="alert" className="text-xs font-semibold text-amber-800 dark:text-amber-200">Handover could not be confirmed for order #{merchantOrderReference(order)}. Retry only checks the original request for this same order; refresh to verify the latest status.</p>}
-      <button type="button" className="min-h-11 w-full rounded-xl bg-orange-500 px-3 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={busy} onClick={()=>void retry()}>Retry handover confirmation</button>
+      <button type="button" className="min-h-11 w-full rounded-xl bg-orange-500 px-3 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={busy || !isPresent} onClick={()=>void retry()}>Retry handover confirmation</button>
     </>
-  ) : <button type="button" className="min-h-11 px-3 underline text-sm disabled:opacity-50" disabled={busy} onClick={()=>void retry()}>Retry previous action</button>)}
+  ) : <button type="button" className="min-h-11 px-3 underline text-sm disabled:opacity-50" disabled={busy || !isPresent} onClick={()=>void retry()}>Retry previous action</button>)}
   {error && <p role="alert">{error}</p>}
   {showServerConfirmation && !busy && !error && (
     <p role="status" aria-live="polite" className="sr-only">
       Shop service confirmed: {confirmation!.action}. Refreshing orders.
     </p>
   )}
-  {!!actions.length && !canAct && <p id={disabledHintId} className="text-xs text-on-surface-variant">Pickup changes are disabled pending database activation. Payment and actual handover are separate confirmations.</p>}
+  {!!actions.length && !canStart && <p id={disabledHintId} className="text-xs text-on-surface-variant">{canAct?"Refresh orders before starting a new action. An available retry checks only the previous request.":"Pickup changes are disabled pending database activation. Payment and actual handover are separate confirmations."}</p>}
   {simulated && !compact && <p className="text-[10px] text-amber-800 dark:text-amber-200">Test actions stay in this browser; no payment or order is saved.</p>}
  </div>;
 }

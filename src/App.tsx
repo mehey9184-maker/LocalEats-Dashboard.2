@@ -16,7 +16,6 @@ import React, {
   useCallback,
   useSyncExternalStore,
 } from "react";
-import L from "leaflet";
 import type { LucideIcon } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion, useDragControls } from "framer-motion";
 import { useScreenScrollMemory } from "./hooks/useScreenScrollMemory";
@@ -103,7 +102,7 @@ import {
 import { LocalEatsLogo } from "./components/LocalEatsLogo";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 const DashboardOverview = React.lazy(() => import("./components/DashboardOverview").then(module => ({default:module.DashboardOverview})));
-import { ShopProfile } from "./components/ShopProfile";
+const ShopProfile = React.lazy(() => import("./components/ShopProfile").then(module => ({default:module.ShopProfile})));
 const OrdersManagement = React.lazy(() => import("./components/OrdersManagement").then(module => ({default:module.OrdersManagement})));
 const MenuManagement = React.lazy(() => import("./components/MenuManagement").then(module => ({default:module.MenuManagement})));
 const Coupons = React.lazy(() => import("./components/Coupons").then(module => ({default:module.Coupons})));
@@ -113,13 +112,13 @@ const PaymentHistory = React.lazy(() => import("./components/PaymentHistory").th
 import {MerchantSubscriptionPlans,parsePlanExpiry} from "./components/MerchantSubscriptionPlans";
 import {SimpleOpeningHours} from "./components/SimpleOpeningHours";
 import {purgeLegacyBillingDraft} from "./services/legacyBillingSafety";
-import { LegalDocsModal } from "./components/LegalDocsModal";
-import { DiagnosticUtilityModal } from "./components/DiagnosticUtilityModal";
-import { ShopDiagnosticPanel } from "./components/ShopDiagnosticPanel";
+const LegalDocsModal = React.lazy(() => import("./components/LegalDocsModal").then(module => ({default:module.LegalDocsModal})));
+const DiagnosticUtilityModal = React.lazy(() => import("./components/DiagnosticUtilityModal").then(module => ({default:module.DiagnosticUtilityModal})));
+const ShopDiagnosticPanel = React.lazy(() => import("./components/ShopDiagnosticPanel").then(module => ({default:module.ShopDiagnosticPanel})));
 import { OnboardingTour } from "./components/OnboardingTour";
 import { InstallAppInvite } from "./components/InstallAppInvite";
 import { appAlreadyInstalled, availableInstallEvent, requestNativeInstall, subscribeToInstallability } from "./services/pwaInstallInvite";
-import { CreateShopOnboarding } from "./components/CreateShopOnboarding";
+const CreateShopOnboarding = React.lazy(() => import("./components/CreateShopOnboarding").then(module => ({default:module.CreateShopOnboarding})));
 import { PendingShopApproval } from "./components/PendingShopApproval";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ConnectivityMonitor } from "./components/ConnectivityMonitor";
@@ -128,9 +127,9 @@ import { ConfirmModal } from "./components/ui/ConfirmModal";
 import { FirebaseInitializingOverlay } from "./components/ui/FirebaseInitializingOverlay";
 import { Skeleton, DashboardSkeleton } from "./components/ui/Skeleton";
 import { SignIn } from "./components/SignIn";
-import { SignUp } from "./components/SignUp";
+const SignUp = React.lazy(() => import("./components/SignUp").then(module => ({default:module.SignUp})));
 import { VerificationPending } from "./components/VerificationPending";
-import { EditProfile } from "./components/EditProfile";
+const EditProfile = React.lazy(() => import("./components/EditProfile").then(module => ({default:module.EditProfile})));
 import {optionalStorageGet,optionalStorageSet,optionalStorageRemove} from "./utils/optionalStorage";
 import { MerchantAvailabilityNotice, MerchantHeaderAvailability } from "./components/MerchantAvailabilityNotice";
 import {MerchantMobileNavigation} from "./components/MerchantMobileNavigation";
@@ -204,18 +203,6 @@ const compatErrorCode = (error: unknown): string | undefined =>
 const compatErrorMessage = (error: unknown): string | undefined =>
   typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
     ? error.message : undefined;
-
-// Fix Leaflet marker icons
-// @ts-expect-error - Leaflet Default Icon prototype doesn't have _getIconUrl type
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
-  iconUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
-  shadowUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
-});
 
 function App() {
   console.log("[App] App component function executing");
@@ -1190,7 +1177,7 @@ function App() {
   const orderReadCoordinator = useRef(createMerchantOrderReadCoordinator<Record<string, unknown>>());
   const orderReadShopId = currentShop?.id == null ? null : String(currentShop.id);
   const orderReadScope = user && merchantShopGate.status === "ready" && orderReadShopId
-    ? `${user.id}:${orderReadShopId}` : null;
+    ? JSON.stringify([user.id,orderReadShopId]) : null;
   const [orderReadStatus,setOrderReadStatus] = useState<{
     state:"unverified"|"fresh"|"failed";lastSuccessAt:number|null;
   }>({state:"unverified",lastSuccessAt:null});
@@ -1217,6 +1204,13 @@ function App() {
     if (result.kind === "stale") return;
     if (!orderReadCoordinator.current.isCurrent(orderReadScope,result)) return;
     if (result.kind === "failed") {
+      // Explicit access denial is not a transient connection failure. Discard
+      // prior rows instead of retaining another potentially revoked view.
+      if (result.error instanceof MerchantApiError && [401,403].includes(result.error.status ?? 0)) {
+        setOrders([]);
+        setOrderReadStatus({state:"failed",lastSuccessAt:null});
+        return;
+      }
       // Keep the last verified rows visible, but clearly label them stale.
       // Polling must not flood the merchant with a new toast every 15 seconds.
       console.warn("[Orders Sync] Authoritative API unavailable:", result.error);
@@ -1245,12 +1239,17 @@ function App() {
 
   const menuReadShopId=currentShop?.id == null ? null : String(currentShop.id);
   const menuReadRevision=verifiedMenuRevision(currentShop?.menu_revision);
-  const menuReadScope=user && merchantShopGate.status==="ready" && menuReadShopId ? `${user.id}:${menuReadShopId}` : null;
+  const menuReadScope=user && merchantShopGate.status==="ready" && menuReadShopId ? JSON.stringify([user.id,menuReadShopId]) : null;
   const menuReadNeeded=isNotificationCenterOpen||["dashboard","menu","marketing","insights"].includes(activeTab);
   const orderReadNeeded=pickupOrderingEnabled()||isNotificationCenterOpen||["dashboard","orders","marketing","coupons","insights","payments"].includes(activeTab);
   const [menuReadStatus,setMenuReadStatus]=useState<{scope:string|null;state:"loading"|"ready"|"failed"}>({scope:null,state:"loading"});
   const menuReadRequest = useRef(0);
-  useEffect(()=>{const refresh=()=>{void fetchOrders();};window.addEventListener("merchant-pickup-order-confirmed",refresh);return()=>window.removeEventListener("merchant-pickup-order-confirmed",refresh);},[fetchOrders]);
+  const refreshAfterAction = useCallback(async () => {
+    if(!orderReadScope||!orderReadCoordinator.current.invalidate(orderReadScope))return;
+    setOrderReadStatus(previous=>({...previous,state:"unverified"}));
+    await fetchOrders();
+  },[orderReadScope,fetchOrders]);
+  useEffect(()=>{const refresh=()=>{void refreshAfterAction();};window.addEventListener("merchant-pickup-order-confirmed",refresh);return()=>window.removeEventListener("merchant-pickup-order-confirmed",refresh);},[refreshAfterAction]);
   // FCM may wake an open page, but never trust the payload as an order:
   // always fetch the verified, shop-scoped authoritative API inbox.
   useEffect(()=>{
@@ -1341,7 +1340,7 @@ function App() {
 
   useEffect(()=>{
     if(!user) return;
-    const refresh=()=>{if(document.visibilityState==="visible")void fetchShops();};
+    const refresh=()=>{if(document.visibilityState==="visible" && navigator.onLine)void fetchShops();};
     const timer=setInterval(refresh,30000);
     window.addEventListener("focus",refresh);
     return ()=>{clearInterval(timer);window.removeEventListener("focus",refresh);};
@@ -1404,7 +1403,7 @@ function App() {
     setMenuItems,
     currentShop,
     supabase,
-    fetchOrders,
+    fetchOrders:refreshAfterAction,
   });
 
   // --- Real-Time Connection Heartbeat & Print Queue Manager ---
@@ -1466,6 +1465,7 @@ function App() {
   // order/menu commands directly into Firestore on reconnect or SW messages.
   useEffect(() => {
     const reconcileFromServer = () => {
+      if (merchantShopGate.status === "error") {void fetchShops();return;}
       if (merchantShopGate.status !== "ready" || !currentShop) return;
       if(orderReadNeeded)void fetchOrders();
       void fetchShops();
@@ -1707,10 +1707,10 @@ function App() {
 
   if (user && merchantShopGate.status === "no-shop") {
     return (
-      <CreateShopOnboarding
+      <React.Suspense fallback={<DashboardSkeleton />}><CreateShopOnboarding
         onCreated={handleCreatedMerchantShop}
         onSignOut={handleSignOut}
-      />
+      /></React.Suspense>
     );
   }
 
@@ -1751,7 +1751,7 @@ function App() {
   if (isEditingProfile && user && firebaseAuth.currentUser?.uid===user.id && verifiedMerchantUid.current===user.id) {
     console.log("[Render] editing-profile");
     return (
-      <>
+      <React.Suspense fallback={<DashboardSkeleton />}>
         <EditProfile
           onBack={() => setIsEditingProfile(false)}
           key={user.id}
@@ -1764,7 +1764,7 @@ function App() {
             darkMode: user?.user_metadata?.dark_mode ?? darkMode,
           }}
         />
-      </>
+      </React.Suspense>
     );
   }
 
@@ -1780,7 +1780,7 @@ function App() {
         }}
       />
     ) : (
-      <SignUp
+      <React.Suspense fallback={<DashboardSkeleton />}><SignUp
         onSignInClick={() => setAuthView("signin")}
         onSuccess={(signedUser) => {
           if (signedUser && firebaseAuth.currentUser?.uid===signedUser.id) {
@@ -1788,7 +1788,7 @@ function App() {
             setIsEditingProfile(false);
           }
         }}
-      />
+      /></React.Suspense>
     );
   }
 
@@ -2447,7 +2447,7 @@ function App() {
                     orders={orders}
                     ordersVerified={merchantShopGate.status==="ready"
                       && currentPrintReadState==="fresh"
-                      && orderReadScope===`${user?.id}:${currentShop.id}`}
+                      && orderReadScope===JSON.stringify([user?.id,String(currentShop.id)])}
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center h-[60vh] space-y-4">
@@ -2512,7 +2512,7 @@ function App() {
                     {settingsCategory === "diagnostics" && (
                       <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <h3 className="font-headline font-bold text-lg mb-2">Firestore Diagnostics</h3>
-                        <ShopDiagnosticPanel currentShop={currentShop} />
+                        <React.Suspense fallback={<p role="status">Loading diagnostics…</p>}><ShopDiagnosticPanel currentShop={currentShop} /></React.Suspense>
                       </div>
                     )}
                     
@@ -3832,7 +3832,7 @@ function App() {
                 {currentShop && merchantShopGate.status === "ready" && (
                   <>
                     
-                    <ShopProfile shop={merchantShopGate.shop} />
+                    <React.Suspense fallback={<DashboardSkeleton />}><ShopProfile shop={merchantShopGate.shop} /></React.Suspense>
                   </>
                 )}
               </div>
@@ -4141,15 +4141,15 @@ function App() {
         onUpdate={()=>void handleMerchantUpdate()} onClose={()=>{if(!updateBusy){setUpdateDialogOpen(false);setUpdateError(null);setUpdateCompleted(false);}}}
         installedRelease={updateCompleted?{version:merchantVersion,notes:merchantReleaseHistory.releases.find(release=>release.version===merchantVersion)?.notes??[]}:null}/>}
       
-      <LegalDocsModal isOpen={showLegal} onClose={() => setShowLegal(false)} />
+      {showLegal && <React.Suspense fallback={<p role="status">Loading legal information…</p>}><LegalDocsModal isOpen={showLegal} onClose={() => setShowLegal(false)} /></React.Suspense>}
 
-      <DiagnosticUtilityModal
+      {isDiagnosticOpen && <React.Suspense fallback={<p role="status">Loading diagnostics…</p>}><DiagnosticUtilityModal
         isOpen={isDiagnosticOpen}
         onClose={() => setIsDiagnosticOpen(false)}
         verifyShopConnection={verifyShopConnection}
         orderReadState={orderReadStatus.state==="failed"?"failed":orderReadNeeded&&orderReadStatus.lastSuccessAt!==null&&Date.now()-orderReadStatus.lastSuccessAt<=30_000?orderReadStatus.state:"unverified"}
         serviceLoading={serviceLoading}
-      />
+      /></React.Suspense>}
 
     </div>
   );

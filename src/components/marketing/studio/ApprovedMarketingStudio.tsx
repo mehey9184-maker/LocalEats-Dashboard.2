@@ -5,15 +5,17 @@ import {CounterSignStudio} from './CreativeCounterSign.js';
 import {FoodPostCard} from './food-post-card.js';
 import {normalizeMenu,withSessionPhotos,cleanSessionPhoto} from './normalize.mjs';
 import {postFields,upsertDraft,POST_STYLES,postStyleForKind,normalizePostStyle,postCaptionSuggestion,choosePostPhoto,resolvePostPhoto,persistPostPhoto,restorePostPhoto} from './post-model.mjs';
-import {createCounterQr,shopMenuUrl} from '../counterSign';
+import {createCounterQr,shopMenuUrl,type CounterQrStyle} from '../counterSign';
+import {qrStyleDefinition} from '../qrStyles.mjs';
+import {money} from './menu-studio-model.mjs';
 import type {Shop,MenuItem} from '../../../types';
 import './menu-studio-v3.css';
 import './counter-sign-studio.css';
 import './food-post-card.css';
 
-const tools=[{id:'print',label:'Printable menu',short:'Menu',detail:'Print your menu',Icon:Printer},{id:'qr',label:'Scan-to-order sign',short:'QR sign',detail:'Invite customers to scan',Icon:QrCode},{id:'posts',label:'Discover posts',short:'Posts',detail:'Draft food and shop updates',Icon:MessageSquare}] as const;
+const tools=[{id:'print',label:'Printable menu',short:'Menu',detail:'Print your menu',Icon:Printer},{id:'qr',label:'Scan-to-menu sign',short:'QR sign',detail:'Invite customers to scan',Icon:QrCode},{id:'posts',label:'Discover posts',short:'Posts',detail:'Draft food and shop updates',Icon:MessageSquare}] as const;
 type Tool=typeof tools[number]['id']|'more';
-const makeQr=(id:string|number)=>createCounterQr(shopMenuUrl(id),true,'classic');
+const makeQr=(id:string|number,style:CounterQrStyle='dots')=>createCounterQr(shopMenuUrl(id),qrStyleDefinition(style).withLogo,style);
 type Kind='Menu spotlight'|'New dish'|'Shop update';
 const kinds:Record<Kind,string>={'Menu spotlight':'Menu item','New dish':'New dish','Shop update':'Shop update'};
 type Draft={id:string;kind:Kind;itemId:string;caption:string;photo:boolean;photoRef?:string;style?:string;savedAt:string};
@@ -38,7 +40,7 @@ function PostStudio({shop,rows,photos,actorUid}:{shop:Shop;rows:Row[];photos:Map
  <h3 className="text-lg font-extrabold">Create a post</h3><p className="text-sm text-on-surface-variant">Share a meal or shop update.</p>
  <p role="note" className="rounded-2xl bg-primary/5 border border-primary/20 p-3 text-sm">Draft only · Not published</p>
  <label className="block text-sm font-bold">Post type<select className={field} value={kind} onChange={e=>{const next=e.target.value as Kind;setKind(next);setStyle(normalizePostStyle(undefined,next));setChoice(null);setCaption('')}}>{Object.entries(kinds).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
- {kind!=='Shop update'&&<label className="block text-sm font-bold">Menu item<select className={field} value={id} onChange={e=>{setId(e.target.value);setChoice(null)}}><option value="">Choose an item</option>{rows.map(row=><option key={row.id} value={row.id}>{row.name} · R{row.price.toFixed(2)}</option>)}</select></label>}
+ {kind!=='Shop update'&&<label className="block text-sm font-bold">Menu item<select className={field} value={id} onChange={e=>{setId(e.target.value);setChoice(null)}}><option value="">Choose an item</option>{rows.map(row=><option key={row.id} value={row.id}>{row.name} · {money(row.price)}</option>)}</select></label>}
  <fieldset className="le-post-styles"><legend>Choose a style</legend><div className="le-post-style-grid">{postStyleForKind(kind).map((look:{id:string;label:string;hint:string;swatch:string})=><button key={look.id} type="button" aria-pressed={f.style===look.id} className={'le-post-style le-post-style-'+look.id} onClick={()=>setStyle(look.id)}><span className={'le-post-sample le-post-sample-'+look.id} aria-hidden="true"><i/><b/><i/></span><span className="le-post-style-label">{kind==='Shop update'&&look.id==='price'?'Bold update':look.label}</span><small>{look.hint}</small>{f.style===look.id&&<span className="le-post-style-check" aria-hidden="true">✓</span>}</button>)}</div></fieldset>
  <label className="block text-sm font-bold">{kind==='Shop update'?'Write your shop update':'Caption (optional)'}<textarea className={field+' font-normal resize-y'} rows={4} maxLength={280} value={caption} onChange={e=>setCaption(e.target.value)} placeholder={kind==='Shop update'?'Tell customers what has changed…':'Add a short caption…'}/></label>
  <div className="flex justify-between items-center gap-2 text-xs text-on-surface-variant">{kind!=='Shop update'&&item?<button type="button" className="le-post-text-action" onClick={()=>setCaption(postCaptionSuggestion(item,kind))}>Use menu text</button>:<span/>}<span>{caption.length}/280</span></div>

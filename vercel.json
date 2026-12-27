@@ -7,6 +7,9 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "review/final-pickup-merchant-20261227": false,
+      "review/merchant-qr-reliability-20261227": false,
+      "review/merchant-qr-styles-20261227": false,
       "review/merchant-update-dialog-20261226": false,
       "review/merchant-qa-refinements-20261226": false,
       "review/le-ux-m01-20261226": false,

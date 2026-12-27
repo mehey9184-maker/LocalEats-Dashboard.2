@@ -265,7 +265,7 @@ export class MerchantApi {
     const generation=proofGeneration;
     const age=menuProof ? Date.now()-menuProof.time : Infinity;
     const shop=menuProof?.uid===uid && age>=0 && age<30_000 ? menuProof.shop : await this.getMerchantShop();
-    if (!shop || String(shop.id) !== String(shopId) || shop.approval_status!=="approved" || auth.currentUser?.uid!==uid || generation!==proofGeneration) throw new MerchantApiError("Menu shop ownership could not be verified.");
+    if (!shop || String(shop.id) !== String(shopId) || shop.approval_status!=="approved" || auth.currentUser?.uid!==uid || generation!==proofGeneration) throw new MerchantApiError("Menu shop ownership could not be verified.",403);
     const scope=JSON.stringify([uid,String(shopId)]);
     let recovering:MenuGuard|undefined;try{recovering=savedGuard("menu",scope,uncertainMenu);}catch{/* reads remain available */}
     if(force||recovering)menuCache.invalidate(scope);
@@ -394,7 +394,11 @@ export class MerchantApi {
     if (data.success!==true || !Array.isArray(data.orders)) {
       throw new MerchantApiError("LocalEats order service returned invalid orders.", response.status);
     }
-    return data.orders.map(mapApiOrder);
+    const orders=data.orders.map(mapApiOrder);
+    const ids=orders.map(order=>String(order.id));
+    if(new Set(ids).size!==ids.length)
+      throw new MerchantApiError("Duplicate orders received. Refresh the order list.");
+    return orders;
   }
 
   static hasPendingPickupCommand(order:Record<string,unknown>):boolean {
@@ -481,7 +485,7 @@ export class MerchantApi {
     try {
       response = await fetch(`${apiUrl}/api/v1/merchant/shop`, {
         method: "GET",
-        headers,signal,
+        headers,signal,cache:"no-store",
       });
     } catch {
       throw new MerchantApiError("Unable to reach the LocalEats merchant service.");
@@ -510,7 +514,9 @@ export class MerchantApi {
       throw new MerchantApiError("LocalEats merchant service returned an invalid shop.", response.status);
     }
 
-    requireOwnedShop(shop,uid);
+    try {requireOwnedShop(shop,uid);} catch {
+      throw new MerchantApiError("Shop access could not be verified.",403);
+    }
     return shop as VerifiedMerchantShop;
   }
 
