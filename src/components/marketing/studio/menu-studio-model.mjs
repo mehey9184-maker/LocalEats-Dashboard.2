@@ -1,3 +1,4 @@
+import {normalizeQrStyle} from '../qrStyles.mjs';
 export const MENU_TEMPLATES=[
  {id:'signature',name:'Golden hour',hint:'Warm flowing gold · sculpted photo',accent:'#A63B12',art:'golden'},
  {id:'street',name:'Charcoal flame',hint:'Ember backdrop · dramatic contrast',accent:'#C2410C',art:'street'},
@@ -5,9 +6,9 @@ export const MENU_TEMPLATES=[
  {id:'bistro',name:'Classic restaurant',hint:'Fine borders · dotted prices',accent:'#9A3412',art:''},
  {id:'clean',name:'Ink saver',hint:'Simple and affordable print',accent:'#334155',art:''}
 ];
-export const menuDefaults={template:'signature',title:'FOOD MENU',tagline:'',accent:'#A63B12',format:'a4',descriptions:true,qr:true,hero:true,heroItemId:'',includeDetails:false,itemPhotos:false};
+export const menuDefaults={template:'bistro',title:'FOOD MENU',tagline:'',accent:'#9A3412',format:'a4',descriptions:true,qr:true,qrStyle:'dots',hero:true,heroItemId:'',includeDetails:false,itemPhotos:false};
 export function safeAccent(v){return /^#[0-9a-f]{6}$/i.test(v||'')?v:'#C2410C'}
-export function loadDesign(value){let v=value||{};return {template:MENU_TEMPLATES.some(t=>t.id===v.template)?v.template:'signature',title:typeof v.title==='string'?v.title.slice(0,50):menuDefaults.title,tagline:typeof v.tagline==='string'?v.tagline.slice(0,90):'',accent:v.accent==null?(MENU_TEMPLATES.find(t=>t.id===v.template)?.accent||menuDefaults.accent):safeAccent(v.accent),format:v.format==='a5'?'a5':'a4',descriptions:v.descriptions!==false,qr:v.qr!==false,hero:v.hero!==false,heroItemId:typeof v.heroItemId==='string'?v.heroItemId.slice(0,128):'',includeDetails:v.includeDetails===true,itemPhotos:false}}
+export function loadDesign(value){let v=value||{};return {template:MENU_TEMPLATES.some(t=>t.id===v.template)?v.template:'bistro',title:typeof v.title==='string'?v.title.slice(0,50):menuDefaults.title,tagline:typeof v.tagline==='string'?v.tagline.slice(0,90):'',accent:v.accent==null?(MENU_TEMPLATES.find(t=>t.id===v.template)?.accent||menuDefaults.accent):safeAccent(v.accent),format:v.format==='a5'?'a5':'a4',descriptions:v.descriptions!==false,qr:v.qr!==false,qrStyle:normalizeQrStyle(v.qrStyle),hero:v.hero!==false,heroItemId:typeof v.heroItemId==='string'?v.heroItemId.slice(0,128):'',includeDetails:v.includeDetails===true,itemPhotos:false}}
 export function money(price){if(!Number.isFinite(price)||price<0)throw Error('Invalid price');return 'R'+price.toFixed(2)}
 export function groupRows(rows){const groups=new Map();for(const r of rows){if(!r||!r.name||!Number.isFinite(r.price)||r.price<0)continue;const category=r.category||'Menu';if(!groups.has(category))groups.set(category,[]);groups.get(category).push(r)}return [...groups].map(([name,items])=>({name,items}))}
 export function accentText(hex){const a=safeAccent(hex).slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);const L=.2126*a[0]+.7152*a[1]+.0722*a[2];return (L+.05)/.05>=1.05/(L+.05)?'#000000':'#ffffff'}

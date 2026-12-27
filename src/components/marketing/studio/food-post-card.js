@@ -1,5 +1,6 @@
 import * as h from 'react/jsx-runtime';
 import * as React from 'react';
+import {money} from './menu-studio-model.mjs';
 import {normalizePostStyle} from './post-model.mjs';
 const shopIcon = () => h.jsx("svg",{viewBox:"0 0 24 24",width:22,height:22,fill:"none",stroke:"currentColor",strokeWidth:1.8,"aria-hidden":true,children:h.jsx("path",{d:"M3 9h18l-2-5H5L3 9Zm2 0v11h14V9M9 20v-6h6v6M7 9v3m5-3v3m5-3v3"})});
 const heart = () => h.jsx("svg",{viewBox:"0 0 24 24",width:21,height:21,fill:"none",stroke:"currentColor",strokeWidth:1.7,"aria-hidden":true,children:h.jsx("path",{d:"M20.8 8.6c0 4-5 7-8.8 10-3.8-3-8.8-6-8.8-10a4.7 4.7 0 0 1 8.8-2.2 4.7 4.7 0 0 1 8.8 2.2Z"})});
@@ -8,7 +9,7 @@ export function FoodPostCard({shopName,item,caption,kind,usePhoto,style}){
  React.useEffect(()=>setFailed(false),[item?.imageUrl]);
  const look=normalizePostStyle(style,kind);
  const announcement=kind==="Shop update",name=item?.name||"Choose a menu item";
- const price = item ? new Intl.NumberFormat("en-ZA",{style:"currency",currency:"ZAR",maximumFractionDigits:Number.isInteger(item.price)?0:2,minimumFractionDigits:Number.isInteger(item.price)?0:2}).format(item.price).replace(/\s+/g,"") : "";
+ const price = item ? money(item.price) : "";
  const isPhoto = !announcement && look!=='text' && usePhoto && item?.imageUrl && !failed;
  const eyebrow = announcement?"SHOP UPDATE":kind==="New dish"?"ON THE MENU":"FROM OUR MENU";
  const message=String(caption||'').trim() || (announcement?"":item?.description || "");

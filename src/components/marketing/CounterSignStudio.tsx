@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Copy, Download, QrCode } from "lucide-react";
 import { toast } from "sonner";
-import { COUNTER_HEADLINES, CUSTOMER_ADDRESS, CUSTOMER_ORIGIN, counterSignPdf, createCounterDesign, shopMenuUrl, type CounterQrStyle } from "./counterSign";
+import {QR_STYLE_OPTIONS} from "./qrStyles.mjs";
+import { COUNTER_HEADLINES, CUSTOMER_ADDRESS, printableMenuAddress, counterSignPdf, createCounterDesign, shopMenuUrl, type CounterQrStyle } from "./counterSign";
 
 export function CounterSignStudio({ shopId, shopName }: { shopId?: string | number; shopName?: string }) {
   const [headline, setHeadline] = useState(COUNTER_HEADLINES[0]);
@@ -42,7 +43,7 @@ export function CounterSignStudio({ shopId, shopName }: { shopId?: string | numb
         </label>
         <label className="block text-sm font-bold">QR pattern
           <select value={style} onChange={e => { setError(""); setStyle(e.target.value as CounterQrStyle); }} className="mt-2 w-full rounded-xl p-3 bg-surface-container-high text-on-surface">
-            <option value="dots">Dots & rounded corners</option><option value="classic">Classic squares</option>
+            {QR_STYLE_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.value==="dots"?"Dots & rounded corners":option.label}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-3 min-h-[44px] text-sm font-bold"><input type="checkbox" checked={withLogo} onChange={e => { setError(""); setWithLogo(e.target.checked); }} /> LocalEats logo in the centre</label>
@@ -65,7 +66,7 @@ export function CounterSignStudio({ shopId, shopName }: { shopId?: string | numb
       <div className="mx-auto max-w-md bg-white text-slate-900 rounded-3xl border border-slate-200 overflow-hidden text-center" data-testid="counter-sign-preview">
         <div className="h-2 bg-orange-600" />
         <div className="px-5 sm:px-8 py-6 space-y-5">
-          <div><p className="text-[10px] font-bold tracking-widest text-slate-500">VISIT</p><a href={CUSTOMER_ORIGIN} target="_blank" rel="noopener noreferrer" className="text-base sm:text-lg font-extrabold underline underline-offset-4 break-words">{CUSTOMER_ADDRESS}</a></div>
+          <div><p className="text-[10px] font-bold tracking-widest text-slate-500">VISIT</p><a href={url || undefined} target="_blank" rel="noopener noreferrer" className="text-base sm:text-lg font-extrabold underline underline-offset-4 break-all">{url ? printableMenuAddress(url) : CUSTOMER_ADDRESS}</a></div>
           <p className="text-xl font-extrabold break-words">{shopName || "Select your shop"}</p>
           <h4 className="text-3xl font-black tracking-tight text-orange-800 leading-tight">{headline}</h4>
           <p className="text-sm">Open your camera. Point. Tap the link.</p>
@@ -73,7 +74,7 @@ export function CounterSignStudio({ shopId, shopName }: { shopId?: string | numb
           <p className="font-bold text-sm">Browse the menu. Find your favourite.</p>
           <p className="font-bold text-orange-800 text-sm">Pickup only · Pay at the shop</p>
           <p className="text-xs text-slate-600">Ordering depends on your location and shop availability.</p>
-          <p className="text-xs text-slate-600">Camera not scanning? Visit the website above and choose this shop.</p>
+          <p className="text-xs text-slate-600">Camera not scanning? Type the shop address above.</p>
 
         </div>
       </div>
