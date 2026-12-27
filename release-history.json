@@ -2,6 +2,14 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.10",
+      "recordedOn": "2026-12-27",
+      "notes": [
+        "Fixed a menu loading issue after verified shop data was returned.",
+        "Restored the original browser icon and made desktop navigation easier to read."
+      ]
+    },
+    {
       "version": "1.0.9",
       "recordedOn": "2026-12-27",
       "notes": [

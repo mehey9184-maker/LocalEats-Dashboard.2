@@ -3,6 +3,7 @@ import { merchantConnectionHealth } from "./services/merchantConnectionHealth";
 import { AppVersion } from "./components/AppVersion";
 import {syncNotificationDataSaver} from "./services/notificationDataSaver";
 import {createMerchantAlertAudio,merchantAlertStyle} from "./services/merchantAlertAudio";
+import {merchantMenuScope} from "./services/merchantMenuSnapshot";
 import {verifiedMenuRevision} from "./services/menuReadCache";
 import {pickupOrderingEnabled} from "./services/merchantPickupPolicy";
 import {isPickupOrder} from "./services/merchantPickupPolicy";
@@ -1239,7 +1240,7 @@ function App() {
 
   const menuReadShopId=currentShop?.id == null ? null : String(currentShop.id);
   const menuReadRevision=verifiedMenuRevision(currentShop?.menu_revision);
-  const menuReadScope=user && merchantShopGate.status==="ready" && menuReadShopId ? JSON.stringify([user.id,menuReadShopId]) : null;
+  const menuReadScope=merchantShopGate.status==="ready" ? merchantMenuScope(user?.id,menuReadShopId) : null;
   const menuReadNeeded=isNotificationCenterOpen||["dashboard","menu","marketing","insights"].includes(activeTab);
   const orderReadNeeded=pickupOrderingEnabled()||isNotificationCenterOpen||["dashboard","orders","marketing","coupons","insights","payments"].includes(activeTab);
   const [menuReadStatus,setMenuReadStatus]=useState<{scope:string|null;state:"loading"|"ready"|"failed"}>({scope:null,state:"loading"});

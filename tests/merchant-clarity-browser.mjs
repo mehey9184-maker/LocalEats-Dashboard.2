@@ -52,6 +52,10 @@ try {
     await noOverflow();
     await page.getByRole("button",{name:/A · Original/}).click();
     await tab("Menu");
+    // Opening the editor is not enough: the producer's ready snapshot must actually render.
+    await page.getByRole("heading",{name:"Extra cheese, polony and Russian with crispy chips",exact:true}).waitFor();
+    assert.equal(await page.getByText("Loading menu…",{exact:true}).count(),0);
+    assert.equal(await page.getByText("Checking menu…",{exact:true}).count(),0);
     await page.getByRole("button",{name:"Add item",exact:true}).click();
     await page.getByRole("textbox",{name:"Item name"}).waitFor();
     await page.getByRole("button",{name:"Cancel",exact:true}).click();

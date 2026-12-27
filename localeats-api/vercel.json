@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "review/merchant-menu-brand-hotfix-20261227": false,
       "review/final-pickup-merchant-20261227": false,
       "review/merchant-qr-reliability-20261227": false,
       "review/merchant-qr-styles-20261227": false,
