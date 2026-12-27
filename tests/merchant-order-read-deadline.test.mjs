@@ -21,3 +21,13 @@ test('deferred operation never starts after immediate context invalidation; sett
  reader.activate(scope);const first=await reader.refresh(scope,async()=>[]);assert.equal(reader.isCurrent(scope,first),true);
  const next=reader.refresh(scope,async()=>[{id:'new'}]);assert.equal(reader.isCurrent(scope,first),false);const current=await next;assert.equal(reader.isCurrent(scope,current),true);
 });
+
+test('confirmed action invalidates an earlier snapshot in the SAME scope; a stale caller cannot invalidate a replacement shop', {timeout:500},async()=>{
+ const reader=createMerchantOrderReadCoordinator({timeoutMs:10000});reader.activate(scope);
+ const held=defer();let signal;const earlier=reader.refresh(scope,s=>{signal=s;return held.promise;});await Promise.resolve();
+ assert.equal(reader.invalidate(scope),true);assert.equal(signal.aborted,true);assert.equal((await earlier).kind,'stale');
+ const confirmed=await reader.refresh(scope,async()=>[{id:'same-order',revision:2}]);assert.equal(confirmed.kind,'fresh');assert.equal(reader.isCurrent(scope,confirmed),true);
+ held.resolve([{id:'same-order',revision:1}]);await Promise.resolve();assert.equal(reader.isCurrent(scope,confirmed),true);
+ reader.activate('merchant:replacement');const replacement=await reader.refresh('merchant:replacement',async()=>[{id:'different'}]);
+ assert.equal(reader.invalidate(scope),false);assert.equal(reader.isCurrent('merchant:replacement',replacement),true);
+});

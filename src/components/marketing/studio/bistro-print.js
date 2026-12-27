@@ -1,4 +1,5 @@
 import {groupRows,paginate,money,printShopDetails,safeAccent,bistroColumns,bistroLeaderBounds,bistroInk,shortMenuRowPadding} from './menu-studio-model.mjs';
+import {printableMenuAddress} from '../counterSign';
 const ink='#27231F',muted='#625B53';
 async function faintPhoto(url){
  if(!url)return null;
@@ -15,7 +16,10 @@ export async function makeBistroPdf(doc,{shop,rows,design,qr,photo,url}){
  font(13,true);const titles=doc.splitTextToSize(title,headerWidth);
  font(10.5);const info=[design.tagline.trim(),...printShopDetails(shop,design.includeDetails)].filter(Boolean).flatMap(v=>doc.splitTextToSize(v,headerWidth));
  const start=m+6+names.length*(nameSize*.39)+titles.length*5+info.length*4.6+8;
- const footerY=h-47,capacity=footerY-start-4;
+ font(10.5,true);
+ const fallbackLines=doc.splitTextToSize(printableMenuAddress(url),usable);
+ const addressY=h-12-(fallbackLines.length-1)*4.5;
+ const footerY=addressY-53,capacity=footerY-start-4;
  const splitItem=item=>{font(bodySize,true);const price=money(item.price),priceWidth=doc.getTextWidth(price);const itemLines=doc.splitTextToSize(item.name,Math.max(20,colWidth-priceWidth-5));font(descSize);const ds=design.descriptions&&item.description?doc.splitTextToSize(item.description,colWidth):[];return {price,priceWidth,itemLines,ds,height:itemLines.length*line+ds.length*descLine+3.8}};
  const groups=groupRows(rows);font(headingSize,true,headingInk);const categoryParts=v=>doc.splitTextToSize(v.toUpperCase(),colWidth);const headingH=Math.max(10,...groups.map(g=>categoryParts(g.name).length*5.5+4));
  const plan=paginate(groups,item=>splitItem(item).height,capacity,capacity,headingH);
@@ -45,11 +49,14 @@ export async function makeBistroPdf(doc,{shop,rows,design,qr,photo,url}){
    }
   }
   doc.setDrawColor('#D3C7BC');doc.setLineWidth(.3);doc.line(m,footerY,w-m,footerY);
-  const fw=design.qr?usable-34:usable;let fy=footerY+6;font(11,true);doc.text('In partnership with LocalEats',m,fy);fy+=5;
-  font(10.5,true);const cta=doc.splitTextToSize(design.qr?'Scan to see the menu':'See the menu online',fw);doc.text(cta,m,fy);fy+=cta.length*4.5;
-  font(11,true);doc.text('www.localeatssa.co.za',m,fy);doc.link(m,fy-3,Math.min(fw,60),5,{url});fy+=5;
-  font(11,false,muted);const role=doc.splitTextToSize('Pickup · Pay at the shop (where available).',fw);doc.text(role,m,fy);
-  if(design.qr){doc.addImage(qr,'PNG',w-m-28,footerY+4,28,28,undefined,'FAST');doc.link(w-m-28,footerY+4,28,28,{url});}
+  const qrSize=40,fw=design.qr?usable-qrSize-7:usable;let fy=footerY+7;
+  font(12,true);const cta=doc.splitTextToSize(design.qr?'Scan to view the menu':'View the menu online',fw);doc.text(cta,m,fy);fy+=cta.length*5+2;
+  font(10.5,false,muted);const note=doc.splitTextToSize('Pickup · Pay at the shop (where available).',fw);doc.text(note,m,fy);fy+=note.length*4.4+3;
+  font(10,true);doc.text(doc.splitTextToSize('In partnership with LocalEats',fw),m,fy);
+  if(design.qr){doc.addImage(qr,'PNG',w-m-qrSize,footerY+3,qrSize,qrSize,undefined,'FAST');doc.link(w-m-qrSize,footerY+3,qrSize,qrSize,{url});}
+  font(9,false,muted);doc.text('Or type the address (join lines):',m,addressY-5);
+  font(10.5,true);fallbackLines.forEach((part,i)=>doc.text(part,m,addressY+i*4.5));
+  doc.link(m,addressY-4,usable,5+(fallbackLines.length-1)*4.5,{url});
  }
  return doc;
 }

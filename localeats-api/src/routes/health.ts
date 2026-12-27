@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { getApps } from "firebase-admin/app";
+import {hasConfiguredControlledPickupScope} from "../middleware/controlledPickup.js";
 
 const router = Router();
 
@@ -24,8 +25,7 @@ export function launchReadiness(firebaseReady:boolean,pickupEnabled:boolean,allo
 router.get("/launch-readiness",(_req,res)=>{
   const firebaseReady=getApps().length>0;
   const enabled=process.env.PICKUP_WRITES_ENABLED==="true";
-  const allowed=typeof process.env.PICKUP_TEST_CUSTOMER_UID==="string" &&
-    process.env.PICKUP_TEST_CUSTOMER_UID.length>0;
+  const allowed=hasConfiguredControlledPickupScope();
   const report=launchReadiness(firebaseReady,enabled,allowed);
   // Always return a non-cached, honest readiness result; not a misleading
   // healthy response when Firebase Admin is missing.

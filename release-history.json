@@ -2,6 +2,15 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.9",
+      "recordedOn": "2026-12-27",
+      "notes": [
+        "More reliable Orders filtering, refresh, and recovery with the original card layouts.",
+        "Export matching verified orders and download an accurate shop-scoped backup.",
+        "Improved branded QR signs, printable menus, and consistent Discover prices."
+      ]
+    },
+    {
       "version": "1.0.8",
       "recordedOn": "2026-12-26",
       "notes": [

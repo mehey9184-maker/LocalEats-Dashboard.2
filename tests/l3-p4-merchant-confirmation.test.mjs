@@ -31,7 +31,9 @@ test("the confirmation cannot leak to a different order or a newer revision",()=
  assert.match(code,/Shop service confirmed:/);
 });
 test("disabled merchant actions have readable explanations; payment and handover remain separate",()=>{
- assert.match(code,/aria-describedby=\{!canAct \? disabledHintId : undefined\}/);
+ assert.match(code,/aria-describedby=\{!canStart \? disabledHintId : undefined\}/);
+ assert.match(code,/const canStart=canAct && \(simulated \|\| readFresh\)/);
+ assert.match(code,/Refresh orders before starting a new action/);
  assert.match(code,/id=\{disabledHintId\}/);
  assert.match(code,/Payment and actual handover are separate confirmations/);
  assert.match(code,/if\(action==="confirm_payment"\)/);

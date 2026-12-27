@@ -50,7 +50,7 @@ try{
   await page.locator('dialog:has(progress[value="1"][max="4"]):has-text("25%")').waitFor();await shot("after-verifying");
   await page.locator('dialog:has(progress[value="4"][max="4"]):has-text("100%"):has-text("Checking update"):not(:has-text("Update complete"))').waitFor();
   await dialog.getByText("Waiting for the dashboard to confirm the new build…").waitFor();assert.equal(await dialog.locator("progress").count(),0);
-  await dialog.getByRole("heading",{name:"Update complete"}).waitFor();assert.match(await dialog.innerText(),/version 1.0.8/);assert.match(await dialog.innerText(),/What’s new/);assert.match(await dialog.innerText(),/compact update notice/);await shot("after-success");await dialog.getByRole("button",{name:"Done"}).click();assert.equal(await dialog.count(),0);
+  await dialog.getByRole("heading",{name:"Update complete"}).waitFor();assert.match(await dialog.innerText(),/version 1\.0\.9/);assert.match(await dialog.innerText(),/What’s new/);assert.match(await dialog.innerText(),/More reliable Orders filtering/);await shot("after-success");await dialog.getByRole("button",{name:"Done"}).click();assert.equal(await dialog.count(),0);
   await scenario.selectOption("timeout");await show();await dialog.getByRole("button",{name:"Update now"}).click();
   await dialog.getByRole("alert").waitFor();assert.match(await dialog.getByRole("alert").innerText(),/Update check timed out/);assert.equal(await dialog.getByRole("button",{name:"Retry update"}).isEnabled(),true);assert.equal(await dialog.locator("progress").count(),0);await shot("after-timeout");
   await dialog.getByRole("button",{name:"Retry update"}).click();await dialog.getByRole("alert").waitFor();await dialog.getByRole("button",{name:"Close",exact:true}).click();

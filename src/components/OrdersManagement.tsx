@@ -1,8 +1,9 @@
 import {isNamedTestShop,ticketItemSummary,terminalOnMerchantDay} from "../services/merchantPickupPresentation";
-import {confirmedPrintOrder,merchantPastDay,merchantDateMatches} from "../services/merchantOrderPresentation";
+import {confirmedPrintOrder,merchantPastDay,merchantDateMatches,merchantOrdersCsv,verifiedOrderExportRows} from "../services/merchantOrderPresentation";
 import {OrderArrival} from "./OrderArrival";
 import {buildReceiptDocument,printReceiptDocument} from "../utils/receiptDocument";
 import {PickupOrderActions} from "./PickupOrderActions";
+import {OrderReadFreshContext} from "../services/merchantOrderReadContext";
 import {PreviewFakeOrderCard,PreviewFakeOrderTrigger,usePreviewFakeOrders} from "./PreviewFakeOrders";
 import {OrdersFocusedWorkspace} from "./OrdersFocusedWorkspace";
 import {isMerchantOrdersFocusedEnabled} from "../services/merchantPreviewSimulator";
@@ -324,6 +325,12 @@ export const OrdersManagement: React.FC<OrdersManagementProps> = ({
   const { subscribeWithAuthGuard } = useAuthGuard();
   const reduceOrderMotion=useReducedMotion();
   const queueMotion={layout:reduceOrderMotion?false:"position" as const,initial:reduceOrderMotion?false:{opacity:0,y:6},animate:{opacity:1,y:0},exit:reduceOrderMotion?{opacity:0,transition:{duration:0}}:{opacity:0,y:-4,transition:{duration:0.18}},transition:{layout:{duration:reduceOrderMotion?0:0.5,ease:[0.4,0,0.2,1] as [number,number,number,number]},opacity:{duration:reduceOrderMotion?0:0.18},y:{duration:reduceOrderMotion?0:0.22}}};
+  // App keys this workspace by API-verified account/shop scope. Keep its
+  // local UI mounted on same-scope revalidation; never share it across scopes.
+  const [hasVerifiedOrders,setHasVerifiedOrders]=useState(false);
+  if(orderReadState==="fresh" && !hasVerifiedOrders)setHasVerifiedOrders(true);
+  const showOrderLoading=loading||orderReadState==="unverified";
+  const canUseVerifiedOrders=!loading&&orderReadState==="fresh"&&currentShop?.id!=null;
   const [viewMode, setViewMode] = useState<"active" | "history">("active");
   // Separate presentation preference from orders, payment and authorization.
   const ordersViewKey = `localeats.merchant.orders.view.v2.shop.${currentShop?.id ?? "unlinked"}`;
@@ -1081,61 +1088,34 @@ Notes: "${order.notes || "None"}"
     }
   };
 
-  const exportToCSV = () => {
-    const headers = [
-      "Order ID",
-      "Product Name",
-      "Total Price",
-      "Status",
-      "Date",
-      "Customer",
-      "Address",
-    ];
-    const csvContent = [
-      headers.join(","),
-      ...displayedOrders.map((o) =>
-        [
-          o.id,
-          `"${o.product_name.replace(/"/g, '""')}"`,
-          o.total_price,
-          o.status,
-          format(new Date(o.created_at), "yyyy-MM-dd HH:mm:ss"),
-          `"${o.customer_name.replace(/"/g, '""')}"`,
-          `"${o.address.replace(/"/g, '""')}, ${o.city.replace(/"/g, '""')}"`,
-        ].join(","),
-      ),
-    ].join("");
+  const exportToCSV = (selected:Order[]=displayedOrders) => {
+    const confirmed=verifiedOrderExportRows(canUseVerifiedOrders?"fresh":"unverified",selected,currentShop?.id);
+    if(!confirmed){toast.error("Refresh orders before exporting.");return;}
+    const csvContent=merchantOrdersCsv(confirmed);
+    downloadOrdersFile(csvContent,"text/csv;charset=utf-8;",`accounting_orders_export_${format(new Date(), "yyyyMMdd_HHmmss")}.csv`);
+    toast.success("Matching confirmed orders exported.");
+  };
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    link.setAttribute("href", url);
-    link.setAttribute(
-      "download",
-      `accounting_orders_export_${format(new Date(), "yyyyMMdd_HHmmss")}.csv`,
-    );
-    link.style.visibility = "hidden";
+  const downloadOrdersFile=(content:string,type:string,filename:string)=>{
+    const blob=new Blob([content],{type});
+    const link=document.createElement("a");
+    const url=URL.createObjectURL(blob);
+    link.setAttribute("href",url);
+    link.setAttribute("download",filename);
+    link.style.visibility="hidden";
     document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Orders exported as Spreadsheet for Accounting!");
+    try{link.click();}finally{
+      link.remove();
+      // Wait for the browser to consume the download URL.
+      window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
   };
 
   const exportToJSON = () => {
-    const jsonContent = JSON.stringify(orders, null, 2);
-    const blob = new Blob([jsonContent], { type: "application/json" });
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    link.setAttribute("href", url);
-    link.setAttribute(
-      "download",
-      `orders_backup_${format(new Date(), "yyyyMMdd_HHmmss")}.json`,
-    );
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Orders backup file downloaded!");
+    const confirmed=verifiedOrderExportRows(canUseVerifiedOrders?"fresh":"unverified",orders,currentShop?.id);
+    if(!confirmed){toast.error("Refresh orders before downloading a backup.");return;}
+    downloadOrdersFile(JSON.stringify(confirmed,null,2),"application/json",`orders_backup_${format(new Date(), "yyyyMMdd_HHmmss")}.json`);
+    toast.success("Loaded confirmed orders backup downloaded.");
   };
 
   const orderStatuses: (OrderStatus | "All")[] = viewMode === "active"
@@ -2424,8 +2404,7 @@ Notes: "${order.notes || "None"}"
     );
   };
 
-  if (loading || orderReadState === "unverified") {
-    return (
+  const loadingSkeleton=(
       <div role="status" aria-label="Loading verified orders" className="space-y-12">
         <Skeleton className="h-40 rounded-3xl" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -2438,6 +2417,8 @@ Notes: "${order.notes || "None"}"
         </div>
       </div>
     );
+  if (loading || orderReadState === "unverified") {
+    if (!hasVerifiedOrders) return loadingSkeleton;
   }
 
   const chooseOrdersView=(choice:"original"|"compact")=>{
@@ -2453,7 +2434,10 @@ Notes: "${order.notes || "None"}"
     setOrdersPage(1);setPrintSelectionMode(false);setSelectedPendingOrders([]);
   };
   return (
-    <div className="space-y-2 md:space-y-3">
+    <>
+    {showOrderLoading&&loadingSkeleton}
+    <OrderReadFreshContext.Provider value={canUseVerifiedOrders}>
+    <div hidden={showOrderLoading} className="space-y-2 md:space-y-3">
       <div className="flex flex-col md:flex-row md:items-center gap-2">
       {compactAvailable&&<div role="group" aria-label="Choose Orders layout" className="flex w-fit max-w-full gap-1 rounded-2xl border border-outline-variant/15 bg-surface-container-low p-1">
         {([{id:"original",label:"A · Original",description:"Full cards"},{id:"compact",label:"B · Compact",description:"Quick view"}] as const).map(option=>
@@ -2484,6 +2468,7 @@ Notes: "${order.notes || "None"}"
         onRefresh={onRefresh}
         onExportCSV={exportToCSV}
         onExportJSON={exportToJSON}
+        canExport={canUseVerifiedOrders}
         soundAlerts={soundAlerts}
         setSoundAlerts={setSoundAlerts}
         kitchenMode={kitchenMode}
@@ -2518,11 +2503,11 @@ Notes: "${order.notes || "None"}"
             {showDesktopActions && (
               <div id="merchant-orders-more-tools" role="group" aria-label="Advanced order tools"
                 className="absolute right-0 top-full mt-2 z-30 w-52 rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-2 shadow-xl flex flex-col gap-1">
-                <button type="button" onClick={exportToCSV} className="flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl hover:bg-surface-container-low">
-                  <FileDown size={14} aria-hidden="true"/> Spreadsheet
+                <button type="button" disabled={!canUseVerifiedOrders} onClick={()=>exportToCSV()} className="flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl hover:bg-surface-container-low">
+                  <FileDown size={14} aria-hidden="true"/> Spreadsheet · matching orders
                 </button>
-                <button type="button" onClick={exportToJSON} className="flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl hover:bg-surface-container-low">
-                  <FileDown size={14} aria-hidden="true"/> Backup data
+                <button type="button" disabled={!canUseVerifiedOrders} onClick={exportToJSON} className="flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-xl hover:bg-surface-container-low">
+                  <FileDown size={14} aria-hidden="true"/> Backup loaded orders
                 </button>
 
               </div>
@@ -2679,18 +2664,18 @@ Notes: "${order.notes || "None"}"
                   {/* Exports Row */}
                   <div className="grid grid-cols-2 gap-2">
                     <button
-                      onClick={exportToCSV}
+                      disabled={!canUseVerifiedOrders} onClick={()=>exportToCSV()}
                       className="flex items-center justify-center gap-1.5 py-2.5 bg-surface-container-high text-on-surface rounded-xl text-xs font-bold shadow-sm"
                     >
                       <FileDown size={14} />
-                      Export Spreadsheet
+                      Spreadsheet · matching orders
                     </button>
                     <button
-                      onClick={exportToJSON}
+                      disabled={!canUseVerifiedOrders} onClick={exportToJSON}
                       className="flex items-center justify-center gap-1.5 py-2.5 bg-surface-container-high text-on-surface rounded-xl text-xs font-bold shadow-sm"
                     >
                       <FileDown size={14} />
-                      Backup Data
+                      Backup loaded orders
                     </button>
                   </div>
 
@@ -4503,6 +4488,8 @@ Notes: "${order.notes || "None"}"
         />
       </div>
     </div>
+    </OrderReadFreshContext.Provider>
+    </>
   );
 };
 

@@ -34,7 +34,10 @@ export function confirmedAvailabilityMessage(available:boolean,orderingEnabled:b
 }
 export function pickupCsvCell(value:unknown):string {
  const text=String(value ?? '');
- const safe=/^\s*[=+\-@]/.test(text) ? "'"+text : text;
+ // Spreadsheet readers may ignore leading spaces and ASCII control characters.
+ let first=0;
+ while(first<text.length&&(text.charCodeAt(first)<=32||/\s/.test(text[first])))first++;
+ const safe=first<text.length&&"=+-@".includes(text[first]) ? "'"+text : text;
  return '"'+safe.replaceAll('"','""')+'"';
 }
 export function pickupReportCsv(orders:{id:unknown;product_name?:unknown;total_price?:unknown;status?:unknown;pickup_status?:unknown;payment_status?:unknown;created_at?:unknown}[],scope?:string):string {

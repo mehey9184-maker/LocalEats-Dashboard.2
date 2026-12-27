@@ -25,11 +25,12 @@ test('printable menus never request per-item thumbnails in any template, even wi
   assert.deepEqual(thumbnailRows([{id:'a',imageUrl:'/a.jpg'},{id:'b',imageUrl:'/b.jpg'}],null,true,template),[]);
  }
 });
-test('printed artwork uses a short website label while PDF links stay scoped to the actual shop',async()=>{
+test('printed artwork uses the exact shop address and nonoverlapping full-width PDF fallback',async()=>{
  const {readFileSync}=await import('node:fs');
  const studio=readFileSync('src/components/marketing/studio/menu-studio-v3.js','utf8'),sign=readFileSync('src/components/marketing/studio/CreativeCounterSign.js','utf8'),classic=readFileSync('src/components/marketing/studio/bistro-print.js','utf8');
- assert.match(sign,/SCAN OR VISIT[^\n]*\n[^\n]*www\.localeatssa\.co\.za/);
- assert.match(sign,/pdf\.link\(640\*w\/W,1180\*height\/H,450\*w\/W,45\*height\/H,\{url:ready\.url\}\)/);
+ assert.match(sign,/SCAN TO VIEW/);
+ assert.match(sign,/printableMenuAddress\(url\)/);
+ assert.match(sign,/pdf\.link\(64\*w\/W,1510\*height\/H,1072\*w\/W,140\*height\/H,\{url:ready\.url\}\)/);
  assert.doesNotMatch(studio,/le-menu-item-thumb|thumbs\.get|Show available item thumbnails/);
- for(const source of [studio,classic]){assert.match(source,/doc\.text\('www\.localeatssa\.co\.za'/);assert.match(source,/doc\.link\([^\n]+\{url\}\)/);}
+ for(const source of [studio,classic]){assert.match(source,/printableMenuAddress\(url\)/);assert.match(source,/fallbackLines\.forEach/);assert.match(source,/doc\.link\([^\n]+\{url\}\)/);assert.doesNotMatch(source,/pages\.dev|TEST MENU/);}
 });

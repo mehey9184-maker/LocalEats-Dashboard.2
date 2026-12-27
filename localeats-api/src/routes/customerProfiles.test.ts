@@ -141,3 +141,16 @@ test("mounted pilot profile save uses the verified actor and never enables anoth
   }
  }
 });
+
+test("explicit vendor pilot permits profile save for only its own configured participant",()=>{
+ const config={PICKUP_WRITES_ENABLED:"true",PICKUP_TEST_CUSTOMER_UID:"legacy-fixture",PICKUP_VENDOR_PILOT_ENABLED:"true",PICKUP_VENDOR_PILOT_SHOP_ID:"fictional-vendor",PICKUP_VENDOR_PILOT_CUSTOMER_UID:"pilot-fixture",PROFILE_WRITES_ENABLED:undefined};
+ const prior=Object.fromEntries(Object.keys(config).map(key=>[key,process.env[key]]));
+ try{
+  for(const [key,value] of Object.entries(config)){if(value===undefined)delete process.env[key];else process.env[key]=value;}
+  assert.equal(profileWritesEnabled("pilot-fixture"),true);
+  assert.equal(profileWritesEnabled("legacy-fixture"),false);
+  assert.equal(profileWritesEnabled("other"),false);
+  delete process.env.PICKUP_VENDOR_PILOT_SHOP_ID;
+  assert.equal(profileWritesEnabled("pilot-fixture"),false);
+ }finally{for(const [key,value] of Object.entries(prior)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+});

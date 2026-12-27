@@ -18,14 +18,24 @@ export function createMerchantOrderReadCoordinator<T>({timeoutMs=MERCHANT_ORDER_
   let inFlight:{task:Promise<MerchantOrderReadResult<T>>;controller:AbortController}|null=null;
   let latest:MerchantOrderReadResult<T>|null=null;
 
+  // Clear both published and in-flight results without switching the shop.
+  // A snapshot started before a confirmed command cannot refresh the inbox.
+  function invalidate() {
+    generation++;
+    latest=null;
+    const previous=inFlight;inFlight=null;
+    previous?.controller.abort();
+  }
   return {
+    invalidate(expectedContext:string):boolean {
+      if(context!==expectedContext)return false;
+      invalidate();
+      return true;
+    },
     activate(nextContext:string|null):void {
       if(context===nextContext)return;
       context=nextContext;
-      generation++;
-      latest=null;
-      const previous=inFlight;inFlight=null;
-      previous?.controller.abort();
+      invalidate();
     },
     isCurrent(expectedContext:string,result:MerchantOrderReadResult<T>):boolean {
       return context===expectedContext&&latest===result&&result.kind!=="stale";

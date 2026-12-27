@@ -9,7 +9,6 @@ import {
   Wifi,
 } from "lucide-react";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
 import QRCodeLib from "qrcode";
 import { Shop } from "../../types";
 
@@ -112,6 +111,7 @@ export const TableTentGenerator: React.FC<TableTentGeneratorProps> = ({
 
     try {
       // Create A4 PDF (Portrait: 210mm x 297mm)
+      const {default: jsPDF} = await import("jspdf");
       const doc = new jsPDF({
         orientation: "portrait",
         unit: "mm",

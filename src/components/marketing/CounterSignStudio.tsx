@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Copy, Download, QrCode } from "lucide-react";
 import { toast } from "sonner";
-import { COUNTER_HEADLINES, CUSTOMER_ADDRESS, CUSTOMER_ORIGIN, counterSignPdf, createCounterDesign, shopMenuUrl, type CounterQrStyle } from "./counterSign";
+import {QR_STYLE_OPTIONS} from "./qrStyles.mjs";
+import { COUNTER_HEADLINES, CUSTOMER_ADDRESS, printableMenuAddress, counterSignPdf, createCounterDesign, shopMenuUrl, type CounterQrStyle } from "./counterSign";
 
 export function CounterSignStudio({ shopId, shopName }: { shopId?: string | number; shopName?: string }) {
   const [headline, setHeadline] = useState(COUNTER_HEADLINES[0]);
@@ -22,13 +23,27 @@ export function CounterSignStudio({ shopId, shopName }: { shopId?: string | numb
       .catch(() => { if (current) setError("The QR code could not load. Retry, or turn off the centre logo."); });
     return () => { current = false; };
   }, [url, withLogo, style, retry]);
-  function download(format: "a4" | "a5") {
-    if (!ready) return;
+  const [exporting,setExporting]=useState(false);
+  const exportGuard=useRef({generation:0,locked:false});
+  // Imports may settle after a shop switch or newer QR selection. Never export
+  // the previous selection after that render has been invalidated.
+  useLayoutEffect(()=>{
+    const guard=exportGuard.current;
+    guard.locked=false;setExporting(false);
+    return ()=>{guard.generation++;guard.locked=false;};
+  },[shopName,url,readyQr,readyArtwork,headline]);
+  async function download(format: "a4" | "a5") {
+    const guard=exportGuard.current;
+    if (!ready || guard.locked) return;
+    const generation=guard.generation;
+    guard.locked=true;setExporting(true);
     try {
-      counterSignPdf({ shopName: shopName!, url, qr: readyQr, artwork: readyArtwork, headline }, format)
-        .save(`LocalEats_${shopName!.replace(/[^a-z0-9]/gi, "_")}_Counter_${format.toUpperCase()}.pdf`);
+      const doc=await counterSignPdf({ shopName: shopName!, url, qr: readyQr, artwork: readyArtwork, headline }, format);
+      if(generation!==guard.generation)return;
+      doc.save(`LocalEats_${shopName!.replace(/[^a-z0-9]/gi, "_")}_Counter_${format.toUpperCase()}.pdf`);
       toast.success("Counter sign downloaded. Print at actual size and test with your phone.");
-    } catch { toast.error("The counter sign could not be downloaded. Please retry."); }
+    } catch { if(generation===guard.generation)toast.error("The counter sign could not be downloaded. Please retry."); }
+    finally {if(generation===guard.generation){guard.locked=false;setExporting(false);}}
   }
   return <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
     <div className="lg:col-span-5 space-y-5">
@@ -42,7 +57,7 @@ export function CounterSignStudio({ shopId, shopName }: { shopId?: string | numb
         </label>
         <label className="block text-sm font-bold">QR pattern
           <select value={style} onChange={e => { setError(""); setStyle(e.target.value as CounterQrStyle); }} className="mt-2 w-full rounded-xl p-3 bg-surface-container-high text-on-surface">
-            <option value="dots">Dots & rounded corners</option><option value="classic">Classic squares</option>
+            {QR_STYLE_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.value==="dots"?"Dots & rounded corners":option.label}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-3 min-h-[44px] text-sm font-bold"><input type="checkbox" checked={withLogo} onChange={e => { setError(""); setWithLogo(e.target.checked); }} /> LocalEats logo in the centre</label>
@@ -53,7 +68,7 @@ export function CounterSignStudio({ shopId, shopName }: { shopId?: string | numb
         </div>
         {error && <div role="alert" className="text-sm text-error">{error} <button type="button" className="underline min-h-[44px]" onClick={() => { setError(""); setRetry(v => v + 1); }}>Retry QR</button></div>}
         <div className="grid grid-cols-2 gap-3">
-          {(["a4", "a5"] as const).map(format => <button type="button" key={format} disabled={!ready} onClick={() => download(format)} className="min-h-[48px] rounded-2xl bg-primary text-on-primary text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"><Download size={16} /> {format.toUpperCase()} PDF</button>)}
+          {(["a4", "a5"] as const).map(format => <button type="button" key={format} disabled={!ready||exporting} onClick={() => void download(format)} className="min-h-[48px] rounded-2xl bg-primary text-on-primary text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"><Download size={16} /> {format.toUpperCase()} PDF</button>)}
         </div>
         {ready && <a href={readyArtwork} download="LocalEats-counter-sign.png" className="min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-outline-variant/20 text-sm font-bold"><Download size={16} /> Download framed PNG</a>}
         {ready && <a href={readyQr} download="LocalEats-shop-QR.png" className="min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-outline-variant/20 text-sm font-bold"><Download size={16} /> Download QR only</a>}
@@ -65,7 +80,7 @@ export function CounterSignStudio({ shopId, shopName }: { shopId?: string | numb
       <div className="mx-auto max-w-md bg-white text-slate-900 rounded-3xl border border-slate-200 overflow-hidden text-center" data-testid="counter-sign-preview">
         <div className="h-2 bg-orange-600" />
         <div className="px-5 sm:px-8 py-6 space-y-5">
-          <div><p className="text-[10px] font-bold tracking-widest text-slate-500">VISIT</p><a href={CUSTOMER_ORIGIN} target="_blank" rel="noopener noreferrer" className="text-base sm:text-lg font-extrabold underline underline-offset-4 break-words">{CUSTOMER_ADDRESS}</a></div>
+          <div><p className="text-[10px] font-bold tracking-widest text-slate-500">VISIT</p><a href={url || undefined} target="_blank" rel="noopener noreferrer" className="text-base sm:text-lg font-extrabold underline underline-offset-4 break-all">{url ? printableMenuAddress(url) : CUSTOMER_ADDRESS}</a></div>
           <p className="text-xl font-extrabold break-words">{shopName || "Select your shop"}</p>
           <h4 className="text-3xl font-black tracking-tight text-orange-800 leading-tight">{headline}</h4>
           <p className="text-sm">Open your camera. Point. Tap the link.</p>
@@ -73,7 +88,7 @@ export function CounterSignStudio({ shopId, shopName }: { shopId?: string | numb
           <p className="font-bold text-sm">Browse the menu. Find your favourite.</p>
           <p className="font-bold text-orange-800 text-sm">Pickup only · Pay at the shop</p>
           <p className="text-xs text-slate-600">Ordering depends on your location and shop availability.</p>
-          <p className="text-xs text-slate-600">Camera not scanning? Visit the website above and choose this shop.</p>
+          <p className="text-xs text-slate-600">Camera not scanning? Type the shop address above.</p>
 
         </div>
       </div>

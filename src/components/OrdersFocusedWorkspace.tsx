@@ -1,6 +1,7 @@
 import React, {useMemo, useState} from "react";
 import {motion, useReducedMotion} from "framer-motion";
 import {Bell, ChevronDown, ClipboardList, Clock3, MoreHorizontal, RefreshCw, Search, ShieldCheck, X} from "lucide-react";
+import {compactOrderMatchesSearch,compactCompletedEntries,compactVisibleRealOrders} from "../services/merchantOrderPresentation";
 import {isNamedTestShop} from "../services/merchantPickupPresentation";
 import type {Shop,Order} from "../types";
 import {PreviewFakeOrderTrigger, type PreviewTestPickupOrder, type PreviewTestPickupAction} from "./PreviewFakeOrders";
@@ -29,7 +30,8 @@ interface OrdersFocusedWorkspaceProps {
   onViewModeChange: (next: ViewMode) => void;
   renderRealOrder: (order: Order, index: number) => React.ReactNode;
   onRefresh: () => void;
-  onExportCSV: () => void;
+  onExportCSV: (orders:Order[]) => void;
+  canExport?: boolean;
   onExportJSON: () => void;
   soundAlerts: boolean;
   setSoundAlerts: (enabled: boolean) => void;
@@ -53,6 +55,16 @@ const dateValue=(entry:Entry)=>Date.parse(entry.order.created_at||"")||0;
 const priceValue=(entry:Entry)=>Number(entry.order.total_price)||0;
 const stageMatches=(stage:Stage,status:string)=>
   stage==="all" || (stage==="preparing"?status==="accepted"||status==="preparing":status===stage);
+
+const compareEntries=(sort:SortMode)=>(a:Entry,b:Entry)=>{
+  if(sort==="highest")return priceValue(b)-priceValue(a)||dateValue(b)-dateValue(a);
+  if(sort==="oldest")return dateValue(a)-dateValue(b);
+  if(sort==="newest")return dateValue(b)-dateValue(a);
+  const pa=priority[entryStatus(a)]??9,pb=priority[entryStatus(b)]??9;
+  // Preserve oldest pending/preparing first; newest Ready tickets first.
+  if(pa===pb&&pa===2)return dateValue(b)-dateValue(a);
+  return pa-pb||dateValue(a)-dateValue(b);
+};
 
 export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
   const {
@@ -81,37 +93,35 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
     ? order.status!=="completed"&&order.status!=="cancelled"
     : order.status==="completed"||order.status==="cancelled"),[fakeOrders,viewMode]);
   const stageCounts=useMemo(()=>{
-    const statuses=[...realOrders.map(order=>order.status),...activeFake.map(order=>order.status)];
+    const statuses=[...realOrders.filter(order=>compactOrderMatchesSearch(order,search)).map(order=>order.status),...activeFake.filter(order=>compactOrderMatchesSearch(order,search)).map(order=>order.status)];
     return {
       all:statuses.length,
       pending:statuses.filter(status=>status==="pending").length,
       preparing:statuses.filter(status=>status==="preparing"||status==="accepted").length,
       ready:statuses.filter(status=>status==="ready").length,
     };
-  },[realOrders,activeFake]);
+  },[realOrders,activeFake,search]);
 
   const filtered=useMemo(()=>{
     const entries:Entry[]=[
       ...realOrders.map(order=>({kind:"real" as const,order})),
       ...activeFake.map(order=>({kind:"fake" as const,order})),
     ];
-    const q=search.trim().toLowerCase();
     return entries.filter(entry=>{
       const order=entry.order;
       const matchesStage=viewMode==="history" || stageMatches(stage,entryStatus(entry));
-      const matchesSearch=!q || [order.id,order.customer_name,order.product_name]
-        .some(value=>String(value??"").toLowerCase().includes(q));
+      const matchesSearch=compactOrderMatchesSearch(order,search);
       return matchesStage && matchesSearch;
-    }).sort((a,b)=>{
-      if(sort==="highest")return priceValue(b)-priceValue(a)||dateValue(b)-dateValue(a);
-      if(sort==="oldest")return dateValue(a)-dateValue(b);
-      if(sort==="newest")return dateValue(b)-dateValue(a);
-      const pa=priority[entryStatus(a)]??9,pb=priority[entryStatus(b)]??9;
-      // Preserve oldest pending/preparing first; newest Ready tickets first.
-      if(pa===pb&&pa===2)return dateValue(b)-dateValue(a);
-      return pa-pb||dateValue(a)-dateValue(b);
-    });
+    }).sort(compareEntries(sort));
   },[realOrders,activeFake,viewMode,stage,search,sort]);
+  // The fourth lane is separate from active stage counts, but follows the
+  // same search and is visible/exportable only in the All view.
+  const completedEntries=useMemo(()=>compactCompletedEntries<Entry>([
+    ...completedRealOrders.map(order=>({kind:"real" as const,order})),
+    ...fakeOrders.filter(order=>order.status==="completed")
+      .map(order=>({kind:"fake" as const,order}))
+  ],stage,viewMode,search).sort(compareEntries(sort)),[completedRealOrders,fakeOrders,stage,viewMode,search,sort]);
+  const matchingRealOrders=compactVisibleRealOrders(filtered,completedEntries);
   // Actual pagination belongs to OrdersStyleBoard; duplicate page calculations were dead.
 
   const enterView=(mode:ViewMode)=>{setStage("all");onViewModeChange(mode);setSort(mode==="active"?"priority":"newest");};
@@ -171,7 +181,7 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5 items-center text-[11px]">
-            {viewMode==="history"&&<span className="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-bold tabular-nums">{realActive} archived</span>}
+            {viewMode==="history"&&<span className="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant font-bold tabular-nums">{matchingRealOrders.length} matching archived</span>}
             {fakeActive>0&&<span className="px-2.5 py-1 rounded-full border border-amber-300 bg-amber-100 text-amber-900 font-bold tabular-nums">{fakeActive} test</span>}
             <details className="relative group">
               <summary className={`list-none cursor-pointer min-h-9 inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/20 px-2.5 text-xs font-bold text-on-surface select-none ${commonFocus}`}>
@@ -180,8 +190,8 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
               <div className="absolute z-30 right-0 top-full mt-2 w-64 max-w-[80vw] bg-surface-container-lowest border border-outline-variant/20 rounded-xl shadow-xl p-3 space-y-2">
                 <p className="text-[10px] font-black uppercase tracking-wider text-on-surface-variant">Secondary tools</p>
                 {isTestPreview&&<button type="button" onClick={testBatch} className="w-full rounded-lg text-left px-3 py-2 text-xs font-bold bg-amber-50 text-amber-900 hover:bg-amber-100 dark:bg-amber-950/20 dark:text-amber-100">Test busy queue · +24 FAKE orders</button>}
-                <button type="button" onClick={onExportCSV} className="w-full rounded-lg text-left px-3 py-2 text-xs font-semibold hover:bg-surface-container-low">Export spreadsheet</button>
-                <button type="button" onClick={onExportJSON} className="w-full rounded-lg text-left px-3 py-2 text-xs font-semibold hover:bg-surface-container-low">Backup order data</button>
+                <button type="button" disabled={!props.canExport} onClick={()=>onExportCSV(matchingRealOrders)} className="w-full rounded-lg text-left px-3 py-2 text-xs font-semibold hover:bg-surface-container-low">Spreadsheet · matching orders</button>
+                <button type="button" disabled={!props.canExport} onClick={onExportJSON} className="w-full rounded-lg text-left px-3 py-2 text-xs font-semibold hover:bg-surface-container-low">Backup loaded orders</button>
                 <label className="flex items-center justify-between gap-3 text-xs font-semibold p-2"><span>Sound alerts</span>
                   <input type="checkbox" checked={soundAlerts} onChange={e=>setSoundAlerts(e.target.checked)} className="accent-primary w-4 h-4"/>
                 </label>
@@ -216,7 +226,7 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-headline text-base sm:text-lg font-bold text-on-surface">{viewMode==="active"?"Kitchen queue":"Order history"}</h2>
-            <p className="text-[11px] text-on-surface-variant">{viewMode==="active"?"Oldest new orders first · newest Ready tickets first · SAST":isTestPreview?"Completed and cancelled orders, including labelled simulations":"Completed and cancelled orders"}</p>
+            <p className="text-[11px] text-on-surface-variant">{viewMode==="active"?"Oldest new orders first · newest Ready first · SAST. All counts active orders.":isTestPreview?"Completed and cancelled orders, including labelled simulations":"Completed and cancelled orders"}</p>
           </div>
           <button type="button" onClick={()=>setShowSearch(!showSearch)}
             aria-pressed={showSearch} aria-label={showSearch?"Close order search":"Search orders"}
@@ -255,21 +265,16 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
           <label>To <input type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} className="rounded-lg border border-outline-variant/20 px-2 py-1.5 bg-surface-container-lowest text-on-surface"/></label>
         </div>}
 
-        <div aria-live="polite" className="sr-only">{filtered.length} orders match this filter. Display style: {boardStyle}.</div>
+        <div aria-live="polite" className="sr-only">{filtered.length+completedEntries.length} tickets match this filter, including browser samples if present. Display style: {boardStyle}.</div>
         <OrdersStyleBoard
           entries={filtered}
-          completedEntries={viewMode==="active"
-            ? [
-              ...completedRealOrders.map(order=>({kind:"real" as const,order})),
-              ...fakeOrders.filter(order=>order.status==="completed"||order.status==="cancelled")
-                .map(order=>({kind:"fake" as const,order}))
-            ]
-            : []}
+          completedEntries={completedEntries}
           style={boardStyle}
           viewMode={viewMode}
           onDemoAction={onDemoAction}
           renderRealOrder={renderRealOrder}
           stageFilter={stage}
+          ordersVerified={props.canExport===true}
           shop={props.shop}
         />
       </div>

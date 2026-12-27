@@ -19,8 +19,10 @@ test('QR links keep the verified origin, encode exact shop IDs and reject foreig
  assert.equal(new URL(url).origin,'https://www.localeatssa.co.za');
  assert.equal(new URL(url).searchParams.get('shopId'),'shop & /?name');
  assert.equal(sign.validateMenuUrl(url),url);
+ assert.equal('https://'+sign.printableMenuAddress(url),url);
+ assert.throws(()=>sign.printableMenuAddress('https://mkt.localeats-ui-stress-preview.pages.dev/f'));
  for(const bad of ['https://localeats.co.za/?shopId=x','https://evil.test/?shopId=x','https://www.localeatssa.co.za/','https://www.localeatssa.co.za/?shopId=x&dineIn=true','https://www.localeatssa.co.za/?shopId=x#login','https://www.localeatssa.co.za/?shopId=a&shopId=b']) assert.throws(()=>sign.validateMenuUrl(bad));
- for(const id of [null,undefined,'',' '])assert.throws(()=>sign.shopMenuUrl(id));
+ for(const id of [null,undefined,'',' ','x'.repeat(201),'bad\nshop'])assert.throws(()=>sign.shopMenuUrl(id));
 });
 test('print QR reserves four quiet modules, uses high error correction and bounds the centre logo',()=>{
  assert.equal(sign.QR_OPTIONS.margin,4);assert.equal(sign.QR_OPTIONS.errorCorrectionLevel,'H');
@@ -43,12 +45,12 @@ test('dotted renderer rounds data and three finder eyes while the classic fallba
 test('A4/A5 PDFs contain website, honest pickup invitation and actual scan image, never a blank QR',async()=>{
  const url=sign.shopMenuUrl('shop-print-fixture'), qr=await QRCode.toDataURL(url,sign.QR_OPTIONS);
  for(const [format,width] of [['a4',210],['a5',148]]) {
-  const doc=sign.counterSignPdf({shopName:'Print fixture',url,qr,artwork:qr,headline:'Hungry? Scan the menu.'},format);
+  const doc=await sign.counterSignPdf({shopName:'Print fixture',url,qr,artwork:qr,headline:'Hungry? Scan the menu.'},format);
   assert.ok(Math.abs(doc.internal.pageSize.getWidth()-width)<1);
-  const pdf=doc.output();assert.match(pdf,/www\.localeatssa\.co\.za/);assert.match(pdf,/Hungry\? Scan the menu\./);
+  const pdf=doc.output();assert.match(pdf,/www\.localeatssa\.co\.za\/\?shopId=shop-print-fixture/);assert.match(pdf,/Hungry\? Scan the menu\./);
   assert.match(pdf,/Pickup only/);assert.match(pdf,/Ordering depends on/);assert.match(pdf,/\/Subtype \/Image/);
  }
- assert.throws(()=>sign.counterSignPdf({shopName:'Fixture',url,qr:'',headline:'Scan'}));
+ await assert.rejects(()=>sign.counterSignPdf({shopName:'Fixture',url,qr:'',headline:'Scan'}));
 });
 test('counter screen renders small, accessible controls and disables exports without verified shop details',async()=>{
  const {CounterSignStudio}=await load('src/components/marketing/CounterSignStudio.tsx');

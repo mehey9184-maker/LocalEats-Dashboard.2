@@ -174,3 +174,12 @@
 .le-menu-bistro.le-menu-short.le-menu-a4 .le-bistro-list section{margin-bottom:25px}
 .le-menu-bistro .le-bistro-footer p,.le-menu-paper-footer p{font-size:12px;line-height:1.4}
 @media(max-width:900px){.le-menu-signature .le-menu-plate{width:78%}.le-menu-bistro.le-menu-short.le-menu-a4 .le-bistro-item{margin-bottom:14px}}
+
+
+/* Approved print treatment: the exact destination gets its own full-width row. */
+.le-bistro-footer,.le-menu-paper-footer{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.le-bistro-footer>div,.le-menu-paper-footer>div{min-width:0}
+.le-bistro-footer .le-menu-qr,.le-menu-paper-footer .le-menu-qr{width:95px!important;height:95px!important;background:white}
+.le-bistro-footer .le-menu-website,.le-menu-paper-footer .le-menu-website{grid-column:1/-1;font-size:12px;line-height:1.5;overflow-wrap:anywhere;margin-top:0}
+.le-menu-website::before{content:'Or type: ';font-weight:500}
+.le-bistro-footer>div>p:nth-child(2),.le-menu-scan-cta{font-weight:800;color:#252118!important;font-size:13px!important}
