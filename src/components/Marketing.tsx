@@ -25,7 +25,6 @@ import {
   Layers,
 } from "lucide-react";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
 import QRCodeLib from "qrcode";
 import { Shop, MenuItem, Order } from "../types";
 import { isShopOwnedByUser } from "../utils/shopOwnership";
@@ -461,8 +460,9 @@ export const Marketing: React.FC<MarketingProps> = ({
   };
 
   // 5. PDF Flyer & Counter Stand Generator (A4 / Table Tent)
-  const generatePdfFlyer = () => {
+  const generatePdfFlyer = async () => {
     try {
+      const {default: jsPDF} = await import("jspdf");
       const doc = new jsPDF({
         orientation: "portrait",
         unit: "mm",

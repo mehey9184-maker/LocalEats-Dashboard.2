@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Download, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { Shop, Order, Payment } from "../types";
 import { supabase } from "../lib/supabase";
 
@@ -42,8 +40,9 @@ export const PaymentHistory: React.FC<PaymentHistoryProps> = ({
     });
   };
 
-  const generateFinancialAndCodReport = () => {
+  const generateFinancialAndCodReport = async () => {
     try {
+      const {default: jsPDF} = await import("jspdf");
       const doc = new jsPDF();
       const shopName = currentShop?.name || "LocalEats Vendor";
       const dateStr = new Date().toLocaleDateString("en-ZA", {
@@ -76,6 +75,7 @@ export const PaymentHistory: React.FC<PaymentHistoryProps> = ({
         new Date(o.created_at).toLocaleDateString("en-ZA"),
       ]);
 
+      const {default: autoTable} = await import("jspdf-autotable");
       autoTable(doc, {
         startY: 35,
         head: [["Order ID", "Customer Name", "Courier Handshake", "Amount", "Handshake Status", "Date"]],

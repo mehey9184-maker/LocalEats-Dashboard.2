@@ -1,10 +1,10 @@
-import * as Sentry from "@sentry/react";
+let Sentry: typeof import("@sentry/react") | undefined;
 
 /**
  * Initializes the Sentry SDK for client-side error monitoring and performance tracking.
  * Requires VITE_SENTRY_DSN environment variable.
  */
-export function initSentry() {
+export async function initSentry() {
   const dsn = import.meta.env.VITE_SENTRY_DSN;
 
   if (!dsn) {
@@ -13,6 +13,7 @@ export function initSentry() {
   }
 
   try {
+    Sentry = await import("@sentry/react");
     Sentry.init({
       dsn,
       integrations: [
@@ -63,6 +64,7 @@ export function captureErrorToSentry(error: unknown, context?: string) {
     ) {
       return;
     }
+    if (!Sentry) return;
     if (context) {
       Sentry.setTag("context", context);
     }

@@ -103,6 +103,7 @@ export interface ShopConnection {
 }
 
 export interface MenuItem {
+  revision?: number;
   id: number | string;
   shop_id: number | string;
   name: string;

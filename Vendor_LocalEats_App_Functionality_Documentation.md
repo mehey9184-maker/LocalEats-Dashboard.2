@@ -471,3 +471,23 @@ The PostgreSQL integration workflow tests the Customer adapter from reviewed mai
 
 ## Pickup instructions and item amounts — 2026-11-05
 The customer adapter sends trimmed special instructions as supported item notes. Different requests for the same menu item consolidate into one server line with quantity labels, without client prices; combined notes over 500 characters and aggregate quantity over 20 fail before quote. The picker limits notes to 500 characters and quantity to 20, matching the existing API and SQL. Merchant mapping preserves authoritative unit/line amounts and named instructions; kitchen cards and acceptance show instructions, item rows show line amounts, and HTML receipt notes are escaped. No database migration or production activation is included.
+
+## Merchant pickup confirmation checks
+
+MerchantApi.sendPickupCommand now checks the collection status, revision, payment outcome and order identity before clearing a successful command. Retries can return later reachable states under the current single-step revision model. An inconsistent success keeps the original command available for retry. No ordering or delivery gates changed.
+
+## Merchant refresh and uncertain replies
+
+Shop verification, order lists and menus each share overlapping reads within their scope. Reads time out after ten seconds. A background shop check no longer clears the kitchen while waiting. A failed ownership check still closes access. A pickup confirmation cancels the earlier poll before requesting a new order list. A command that times out after fifteen seconds keeps its original identifier for the merchant's explicit retry. Reconnecting never submits a payment or handover.
+
+The menu and kitchen use one verified in-memory menu per account and shop. Merchants can refresh prices and availability, see the last verification time, and retry a failed read. Switching accounts or shops clears the snapshot. An unavailable first read does not imply an empty menu. Editing remains gated until a merchant write API exists. No deployment or ordering flags changed.
+
+## Local menu editor and dashboard loading
+
+Run `npm run menu:local` in the dashboard with Node 24 and installed dependencies. Open [Local kitchen](http://127.0.0.1:4714/). This builds and serves the existing menu component through a separate local entry. The normal dashboard stays read-only. The local editor has one shop, no login and no cloud synchronization. Use it on a trusted computer. Stop the foreground server with Ctrl+C. Keep the ignored `.local-menu/menu.sqlite` file to preserve changes between sessions.
+
+Use Add New Item or Edit Item to save the name, category, description, dietary flags, price in rand, availability and stock. Unlimited stock uses null. Zero stock forces unavailable. Hide an item by unchecking Available for pickup. There is no permanent delete, image upload or scanner. A failed request leaves the form open. Retry the same draft after a lost response. For conflicting edits, cancel and reopen the latest version before editing again.
+
+The loopback server exposes `GET /api/local/menu` and `PUT /api/local/menu/{uuid}`. The editor sends JSON, same-origin Origin and X-Local-Menu set to 1. Create with expected_revision 0 and update with the current revision. SQLite serializes writes. A repeat of the identical next version returns that version without another write. A conflicting revision returns 409. No mutation is queued in the background. The editor needs its local process running.
+
+The normal dashboard defers screens and PDF generation. Its service worker retains the shell, sign-up, overview, order and menu modules. Maps, reports and other optional features can require connectivity on first use. The large PNG remains available for installation. Business data is excluded from the static asset cache.

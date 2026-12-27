@@ -1,40 +1,23 @@
-import {MerchantApi} from "../services/MerchantApi";
-import {menuWritesUnavailable} from "../services/merchantMenuPolicy";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Fuse from "fuse.js";
 import { List } from "react-window";
 import {
   Plus,
-  Sparkles,
   Search,
   CheckSquare,
   Square,
   UtensilsCrossed,
   RotateCw,
-  Upload,
-  Image as ImageIcon,
-  X,
   Store,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { MenuItem, Shop, User } from "../types";
-import { supabase } from "../lib/supabase";
-import {
-  getFirestoreMenuItems,
-  createFirestoreMenuItem,
-  updateFirestoreMenuItem,
-  subscribeToMenuItemsFirestore,
-} from "../lib/firebase";
-import { useAuthGuard } from "../hooks/useAuthGuard";
+import type {MenuStatus} from "../hooks/useVerifiedMenu";
 import { cn } from "../lib/utils";
-import { uploadImageToCloudinary, getOptimizedCloudinaryUrl } from "../lib/cloudinary";
-import AIMenuScannerModal from "./AIMenuScannerModal";
-import { isShopOwnedByUser } from "../utils/shopOwnership";
+import { getOptimizedCloudinaryUrl } from "../lib/cloudinary";
+import { isShopOwnedByUser } from "../utils/verifiedShop";
 
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const VirtualizedList = List as any;
 
 export const DIETARY_TAGS = [
   "Halal",
@@ -120,11 +103,16 @@ export const parseDescriptionAndTags = (descString?: string): { tags: string[]; 
   return { tags: [], description: descString };
 };
 
+
+
 interface MenuManagementProps {
   shops: Shop[];
   loading: boolean;
   user: User | null;
-  onRefreshMenu?: () => void;
+  onRefreshMenu: () => Promise<void>;
+  items: MenuItem[];
+  menuStatus: MenuStatus;
+  saveLocalItem?: (id:string, value: Pick<MenuItem,"name"|"price"|"category"|"description"|"stock_quantity"|"is_available"|"dietary_tags"> & {expected_revision:number})=>Promise<void>;
   setIsSaving?: (val: boolean) => void;
   setIsSaveSuccess?: (val: boolean) => void;
   isSaving?: boolean;
@@ -133,10 +121,9 @@ interface MenuManagementProps {
 
 export const MenuManagement: React.FC<MenuManagementProps> = ({
   shops,
-  user,
+  user, items, menuStatus, onRefreshMenu, saveLocalItem,
 }) => {
 
-  const { subscribeWithAuthGuard } = useAuthGuard();
   const userOwnedShops = useMemo(
     () => shops.filter((s) => isShopOwnedByUser(s, user)),
     [shops, user]
@@ -150,6 +137,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   );
 
   const [selectedShopId, setSelectedShopId] = useState<string | number | "all">(() => {
+    if (saveLocalItem) return "local";
     try {
       const saved = localStorage.getItem("localeats_selected_menu_shop_id");
       if (saved) {
@@ -196,13 +184,9 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     }
   }, [selectedShopId, userOwnedShops]);
 
-  const [items, setItems] = useState<MenuItem[]>([]);
-  const [menuError, setMenuError] = useState<string | null>(null);
-
-  const [isMenuLoading, setIsMenuLoading] = useState<boolean>(() => {
-    return items.length === 0;
-  });
-  const [isBackgroundSyncing, setIsBackgroundSyncing] = useState<boolean>(false);
+  const {loading: refreshing, confirmedAt, error: menuError} = menuStatus;
+  const isMenuLoading = confirmedAt === null && !menuError;
+  const isBackgroundSyncing = refreshing && confirmedAt !== null;
 
   const [activeMenuSection, setActiveMenuSection] = useState<"list" | "form">("list");
 
@@ -211,8 +195,9 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   const [filterCategory, setFilterCategory] = useState("All");
   const [selectedItems, setSelectedItems] = useState<(number | string)[]>([]);
 
-  const [isAiScannerOpen, setIsAiScannerOpen] = useState(false);
-  const [editingPriceId, setEditingPriceId] = useState<number | string | null>(null);
+  const [saveError,setSaveError] = useState("");
+  const [available,setAvailable] = useState(true);
+  const draftId = React.useRef("");
 
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [formData, setFormData] = useState({
@@ -225,48 +210,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     is_unlimited: false,
   });
   const [selectedDietaryTags, setSelectedDietaryTags] = useState<string[]>([]);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploadingImage, setIsUploadingImage] = useState(false);
-
-  // Clean up object URL when component unmounts or image changes
-  useEffect(() => {
-    return () => {
-      if (imagePreview && imagePreview.startsWith("blob:")) {
-        URL.revokeObjectURL(imagePreview);
-      }
-    };
-  }, [imagePreview]);
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const validation = validateImageFile(file);
-    if (!validation.isValid) {
-      toast.error(validation.error || "Please select a valid image file.");
-      e.target.value = "";
-      return;
-    }
-
-    if (imagePreview && imagePreview.startsWith("blob:")) {
-      URL.revokeObjectURL(imagePreview);
-    }
-
-    const previewUrl = URL.createObjectURL(file);
-    setImageFile(file);
-    setImagePreview(previewUrl);
-  };
-
-  const handleRemoveImage = () => {
-    if (imagePreview && imagePreview.startsWith("blob:")) {
-      URL.revokeObjectURL(imagePreview);
-    }
-    setImageFile(null);
-    setImagePreview(null);
-  };
-
 
   // 1. FUSE.JS CLIENT-SIDE SEARCH INDEXING
   const fuseIndex = useMemo(() => {
@@ -315,28 +259,25 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     return defaultCats;
   }, [items]);
 
-  const menuRequest = React.useRef(0);
-  const fetchMenu = useCallback(async (_showLoadingSpinner = true) => {
-    const request = ++menuRequest.current;
-    setItems([]);
-    setMenuError(null);
-    setIsMenuLoading(true);
-    try {
-      const shop = selectedShopId === "all" ? userOwnedShops[0] : userOwnedShops.find(s => String(s.id) === String(selectedShopId));
-      const rows = shop ? await MerchantApi.getMenuItems(shop.id) : [];
-      if (request === menuRequest.current) setItems(rows);
-    } catch (error) {
-      if (request === menuRequest.current) setMenuError(error instanceof Error ? error.message : "Unable to load menu.");
-    } finally {
-      if (request === menuRequest.current) { setIsMenuLoading(false); setIsBackgroundSyncing(false); }
-    }
-  }, [selectedShopId, userOwnedShops]);
-  useEffect(() => { void fetchMenu(); return () => { ++menuRequest.current; }; }, [fetchMenu]);
+  // The app owns one verified shop. Share its snapshot with the kitchen and
+  // reconcile on entry or return without blanking the existing menu.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) void onRefreshMenu();
+    };
+    void onRefreshMenu();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [onRefreshMenu]);
 
   const handleAdd = () => {
-    if (imagePreview && imagePreview.startsWith("blob:")) {
-      URL.revokeObjectURL(imagePreview);
-    }
+    draftId.current = crypto.randomUUID();
+    setSaveError("");
+    setAvailable(true);
     setEditingItem(null);
     setSelectedDietaryTags([]);
     const defaultShop = findVerifiedShop(
@@ -351,25 +292,23 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       stock_quantity: "10",
       is_unlimited: false,
     });
-    setImageFile(null);
-    setImagePreview(null);
     setActiveMenuSection("form");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleEdit = (item: MenuItem) => {
-    if (imagePreview && imagePreview.startsWith("blob:")) {
-      URL.revokeObjectURL(imagePreview);
-    }
+    draftId.current = String(item.id);
+    setSaveError("");
+    setAvailable(item.is_available);
     setEditingItem(item);
     // Prefer explicit dietary_tags array if present; fallback to legacy bracket parser
-    const tags = Array.isArray(item.dietary_tags) && item.dietary_tags.length > 0
+    const tags = Array.isArray(item.dietary_tags)
       ? item.dietary_tags
       : parseDescriptionAndTags(item.description).tags;
     setSelectedDietaryTags(tags);
 
     // Save description unmodified without embedded tags
-    const cleanDesc = Array.isArray(item.dietary_tags) && item.dietary_tags.length > 0
+    const cleanDesc = Array.isArray(item.dietary_tags)
       ? (item.description || "")
       : (parseDescriptionAndTags(item.description).description || item.description || "");
 
@@ -384,150 +323,32 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       stock_quantity: item.stock_quantity?.toString() || "10",
       is_unlimited: item.stock_quantity === null || item.stock_quantity === -1,
     });
-    setImageFile(null);
-    setImagePreview(item.image_url || null);
     setActiveMenuSection("form");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (menuWritesUnavailable()) { toast.error("Menu is read-only until authoritative menu editing is available. No change was saved."); return; }
-    const candidateShopId = editingItem
-      ? formData.shop_id
-      : formData.shop_id || (selectedShopId !== "all" ? selectedShopId : userOwnedShops[0]?.id);
-    const verifiedShop = findVerifiedShop(candidateShopId);
-    if (!verifiedShop) {
-      toast.error("Select a verified shop before saving a menu item.");
-      return;
-    }
-    if (!formData.name.trim() || !formData.price) {
-      toast.error("Please enter a name and price.");
-      return;
-    }
-
+    if (!saveLocalItem || isSaving || !findVerifiedShop(formData.shop_id)) return;
+    setSaveError("");
     setIsSaving(true);
     try {
-      let finalImageUrl = editingItem ? (editingItem.image_url || null) : null;
-
-      // If a new image file was selected, upload it to Cloudinary first
-      if (imageFile) {
-        setIsUploadingImage(true);
-        try {
-          finalImageUrl = await uploadImageToCloudinary(imageFile);
-        } catch (uploadErr: unknown) {
-          const errMsg = uploadErr instanceof Error ? uploadErr.message : "Failed to upload image to Cloudinary";
-          toast.error(errMsg);
-          setIsSaving(false);
-          setIsUploadingImage(false);
-          return; // Abort save so item is not saved with broken or missing URL
-        } finally {
-          setIsUploadingImage(false);
-        }
-      } else if (imagePreview === null && editingItem) {
-        // If image was explicitly removed
-        finalImageUrl = null;
-      }
-
-      // Payload separates dietary tags from description and preserves unmodified description
-      const payload = {
-        shop_id: verifiedShop.id,
-        name: formData.name,
-        price: parseFloat(formData.price),
-        category: formData.category,
-        description: formData.description,
-        dietary_tags: selectedDietaryTags,
-        stock_quantity: formData.is_unlimited ? null : parseInt(formData.stock_quantity || "0"),
-        is_available: editingItem ? editingItem.is_available : true,
-        image_url: finalImageUrl,
-        updated_at: new Date().toISOString()
-      };
-
-      if (editingItem) {
-        // 1. Update in Supabase (if configured)
-        try {
-          await supabase.from("menu_items").update(payload).eq("id", editingItem.id);
-        } catch (sbErr) {
-          console.warn("[MenuManagement] Notice updating Supabase menu item:", sbErr);
-        }
-
-        // 2. Update in Firestore
-        try {
-          await updateFirestoreMenuItem(editingItem.id, payload);
-        } catch (fsErr) {
-          console.warn("[MenuManagement] Notice updating Firestore menu item:", fsErr);
-        }
-
-        toast.success("Item updated");
-      } else {
-        // 1. Insert in Supabase (if configured)
-        try {
-          await supabase.from("menu_items").insert({
-            ...payload,
-            created_at: new Date().toISOString()
-          });
-        } catch (sbErr) {
-          console.warn("[MenuManagement] Notice inserting Supabase menu item:", sbErr);
-        }
-
-        // 2. Insert in Firestore
-        try {
-          await createFirestoreMenuItem(payload);
-        } catch (fsErr) {
-          console.warn("[MenuManagement] Notice inserting Firestore menu item:", fsErr);
-        }
-
-        toast.success("Item added");
-      }
-      
-      if (imagePreview && imagePreview.startsWith("blob:")) {
-        URL.revokeObjectURL(imagePreview);
-      }
-      setImageFile(null);
-      setImagePreview(null);
-      void fetchMenu(false);
+      await saveLocalItem(draftId.current, {
+        expected_revision: editingItem?.revision ?? 0,
+        name: formData.name.trim(), price: Number(formData.price),
+        category: formData.category.trim(), description: formData.description.trim(),
+        stock_quantity: formData.is_unlimited ? null : Number(formData.stock_quantity),
+        is_available: available, dietary_tags: selectedDietaryTags
+      });
       setActiveMenuSection("list");
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      toast.error(errorMsg || "Failed to save item");
+      setSearchTerm("");
+      setFilterCategory("All");
+      toast.success("Saved on this computer");
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Save unconfirmed. Try again.");
     } finally {
       setIsSaving(false);
-      setIsUploadingImage(false);
     }
-  };
-
-  const toggleAvailability = async (item: MenuItem) => {
-    if (menuWritesUnavailable()) { toast.error("Menu is read-only until authoritative menu editing is available. No change was saved."); return; }
-    const nextAvailability = !item.is_available;
-    // Optimistic Update
-    setItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, is_available: nextAvailability } : i))
-    );
-
-    // Sync Supabase
-    try {
-      await supabase
-        .from("menu_items")
-        .update({
-          is_available: nextAvailability,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", item.id);
-    } catch (sbErr) {
-      console.warn("[MenuManagement] Notice updating Supabase availability:", sbErr);
-    }
-
-    // Sync Firestore
-    try {
-      await updateFirestoreMenuItem(item.id, {
-        is_available: nextAvailability,
-        updated_at: new Date().toISOString(),
-      });
-    } catch (fsErr) {
-      console.warn("[MenuManagement] Notice updating Firestore availability:", fsErr);
-    }
-
-    toast.success(`${item.name} is now ${nextAvailability ? "available" : "unavailable"}`);
   };
 
   const toggleSelectItem = (id: number | string) => {
@@ -542,39 +363,6 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
     } else {
       setSelectedItems(filteredItems.map((i) => i.id));
     }
-  };
-
-  const handleQuickPriceUpdate = async (itemId: number | string, newPriceStr: string) => {
-    if (menuWritesUnavailable()) { toast.error("Menu is read-only until authoritative menu editing is available. No change was saved."); return; }
-    const val = parseFloat(newPriceStr);
-    if (isNaN(val) || val < 0) {
-      setEditingPriceId(null);
-      return;
-    }
-    setEditingPriceId(null);
-    setItems((prev) => prev.map((i) => (i.id === itemId ? { ...i, price: val } : i)));
-
-    // Sync Supabase
-    try {
-      await supabase
-        .from("menu_items")
-        .update({ price: val, updated_at: new Date().toISOString() })
-        .eq("id", itemId);
-    } catch (sbErr) {
-      console.warn("[MenuManagement] Notice updating Supabase price:", sbErr);
-    }
-
-    // Sync Firestore
-    try {
-      await updateFirestoreMenuItem(itemId, {
-        price: val,
-        updated_at: new Date().toISOString(),
-      });
-    } catch (fsErr) {
-      console.warn("[MenuManagement] Notice updating Firestore price:", fsErr);
-    }
-
-    toast.success("Price updated successfully");
   };
 
   // Render Card Component for each item
@@ -633,27 +421,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
             </div>
           )}
           <div className="absolute top-2 right-2 bg-surface/90 backdrop-blur-md px-2.5 py-1 rounded-full text-primary font-bold text-xs shadow-xs z-30">
-            {editingPriceId === item.id ? (
-              <input
-                type="number"
-                step="0.01"
-                className="w-16 bg-white dark:bg-zinc-800 text-primary rounded border border-primary/25 px-1 py-0.5 text-xs font-bold outline-none"
-                defaultValue={item.price}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleQuickPriceUpdate(item.id, (e.target as HTMLInputElement).value);
-                  else if (e.key === "Escape") setEditingPriceId(null);
-                }}
-                onBlur={(e) => handleQuickPriceUpdate(item.id, e.target.value)}
-                autoFocus
-              />
-            ) : (
-              <span
-                onClick={() => setEditingPriceId(item.id)}
-                className="cursor-pointer font-bold hover:scale-105 transition-all"
-              >
-                R {Number(item.price || 0).toFixed(2)}
-              </span>
-            )}
+            <span className="font-bold">R {Number(item.price).toFixed(2)}</span>
           </div>
         </div>
 
@@ -664,7 +432,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 {item.category || "General"}
               </span>
               <button
-                onClick={() => toggleAvailability(item)}
+                disabled aria-label={item.is_available ? "Available" : "Hidden"}
                 className={cn(
                   "text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider cursor-pointer transition-colors",
                   item.is_available
@@ -705,7 +473,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
           <div className="flex items-center justify-between pt-2 border-t border-outline-variant/10">
             <button
-              onClick={() => handleEdit(item)}
+              disabled={!saveLocalItem} onClick={() => handleEdit(item)}
               className="text-xs font-bold text-primary hover:underline cursor-pointer"
             >
               Edit Item
@@ -728,16 +496,29 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
 
   return (
     <div className="w-full space-y-6">
-      <p className="text-xs text-on-surface-variant" role="status">Menu is read-only. Editing and import are unavailable until authoritative menu editing is supported. No changes will be saved.</p>
-      {menuError && <p role="alert" className="text-sm text-red-600">{menuError}</p>}
+      <p className="text-xs text-on-surface-variant" role="status">{saveLocalItem ? "Local menu · Changes stay on this computer." : "Menu is read-only. Editing and import are unavailable until authoritative menu editing is supported. No changes will be saved."}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        {menuError ? (
+          <span role="alert" className="text-amber-800 dark:text-amber-200">
+            {menuError} {confirmedAt === null ? "No verified menu yet." :
+              `Showing prices and availability from ${new Date(confirmedAt).toLocaleTimeString()}. They may have changed.`}
+          </span>
+        ) : (
+          <span role="status">{confirmedAt !== null && `Menu checked at ${new Date(confirmedAt).toLocaleTimeString()}`}</span>
+        )}
+        <button type="button" disabled={refreshing} onClick={() => void onRefreshMenu()}
+          className="min-h-11 rounded-xl border border-current px-3 font-bold disabled:opacity-50">
+          {menuError ? "Retry menu sync" : "Refresh menu"}
+        </button>
+      </div>
       {/* Background Revalidating Indicator */}
       {isBackgroundSyncing && (
         <div className="flex items-center justify-between p-2.5 px-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs font-bold animate-pulse">
           <div className="flex items-center gap-2">
             <RotateCw size={14} className="animate-spin text-emerald-600" />
-            <span>Syncing latest menu data in background...</span>
+            <span>Checking prices and availability…</span>
           </div>
-          <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full uppercase">SWR Active</span>
+
         </div>
       )}
 
@@ -749,24 +530,17 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
             <span>Menu & Inventory Management</span>
           </h2>
           <p className="text-xs text-on-surface-variant mt-1">
-            Manage your food items, instant stock, prices, and dietary flags.
+            Check your food items, stock, prices and dietary flags.
           </p>
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
-            onClick={handleAdd}
-            className="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 transition-all cursor-pointer"
+            disabled={!saveLocalItem || (refreshing && confirmedAt === null)} onClick={handleAdd}
+            className="disabled:opacity-50 flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 transition-all cursor-pointer"
           >
             <Plus size={16} />
             <span>Add New Item</span>
-          </button>
-          <button
-            onClick={() => toast.error("Menu import is unavailable. No change was saved.")}
-            className="px-4 py-2.5 rounded-2xl bg-surface-container-high text-on-surface text-xs font-bold flex items-center gap-2 hover:bg-surface-container-highest transition-all cursor-pointer border border-outline-variant/20"
-          >
-            <Sparkles size={16} className="text-amber-500" />
-            <span className="hidden md:inline">Scan Menu PDF/Image</span>
           </button>
         </div>
       </div>
@@ -882,7 +656,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               <RotateCw size={32} className="animate-spin text-primary mx-auto" />
               <p className="text-xs font-bold text-on-surface-variant">Loading menu inventory...</p>
             </div>
-          ) : filteredItems.length === 0 ? (
+          ) : menuError && items.length === 0 ? null : filteredItems.length === 0 ? (
             <div className="py-16 text-center space-y-3 bg-surface-container-lowest rounded-3xl border border-outline-variant/15 p-6">
               <UtensilsCrossed size={40} className="text-on-surface-variant/40 mx-auto" />
               <h3 className="font-extrabold text-base text-on-surface">
@@ -936,14 +710,8 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
           ) : filteredItems.length > 20 ? (
             /* Virtualized Window for Large Inventory */
             <div className="bg-surface-container-lowest p-2 rounded-3xl border border-outline-variant/15">
-              <VirtualizedList
-                height={600}
-                itemCount={filteredItems.length}
-                itemSize={220}
-                width="100%"
-              >
-                {VirtualRow}
-              </VirtualizedList>
+              <List<object> style={{height:600}} rowCount={filteredItems.length}
+                rowHeight={410} rowComponent={VirtualRow} rowProps={{}} />
             </div>
           ) : (
             /* Standard Grid for Standard Inventory Size */
@@ -955,14 +723,14 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
       )}
 
       {/* Form View */}
-      {activeMenuSection === "form" && (
+      {saveLocalItem && activeMenuSection === "form" && (
         <form onSubmit={handleSave} className="bg-surface-container-lowest p-6 rounded-3xl border border-outline-variant/15 space-y-4">
           <h3 className="text-xl font-extrabold text-on-surface flex items-center gap-2">
             <UtensilsCrossed size={22} className="text-primary" />
             <span>{editingItem ? "Edit Item" : "Add New Item"}</span>
           </h3>
 
-          <div className="space-y-4">
+          <fieldset className="space-y-4 min-w-0" disabled={isSaving}>
             {userOwnedShops.length > 1 && (
               <div>
                 <label className="block text-sm font-bold text-on-surface mb-1 flex items-center gap-1.5">
@@ -988,7 +756,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               <input
                 type="text"
                 required
-                value={formData.name}
+                aria-label="Item name" maxLength={100} value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="w-full bg-surface-container-high border-none rounded-xl px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary outline-none"
                 placeholder="e.g. Classic Burger"
@@ -1003,7 +771,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                   required
                   step="0.01"
                   min="0"
-                  value={formData.price}
+                  aria-label="Price (R)" value={formData.price}
                   onChange={(e) => setFormData({ ...formData, price: e.target.value })}
                   className="w-full bg-surface-container-high border-none rounded-xl px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary outline-none"
                   placeholder="0.00"
@@ -1021,62 +789,6 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               </div>
             </div>
 
-            {/* Photo Upload with Cloudinary direct integration */}
-            <div>
-              <label className="block text-sm font-bold text-on-surface mb-1.5">
-                Item Photo (Cloudinary)
-              </label>
-              <div className="flex flex-col sm:flex-row items-start gap-4">
-                <div className="relative w-32 h-32 rounded-2xl bg-surface-container-high border-2 border-dashed border-outline-variant/30 flex items-center justify-center overflow-hidden shrink-0">
-                  {imagePreview && !isPlaceholderImage(imagePreview) ? (
-                    <>
-                      <img
-                        src={imagePreview.startsWith("blob:") ? imagePreview : getOptimizedCloudinaryUrl(imagePreview)}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleRemoveImage}
-                        disabled={isSaving}
-                        className="absolute top-1.5 right-1.5 p-1 bg-black/60 hover:bg-black/80 text-white rounded-full transition-all cursor-pointer shadow-md"
-                        title="Remove photo"
-                      >
-                        <X size={14} />
-                      </button>
-                    </>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center text-on-surface-variant/50 p-2 text-center">
-                      <ImageIcon size={28} className="mb-1" />
-                      <span className="text-[10px] font-semibold">No Image</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex-1 space-y-2">
-                  <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-bold rounded-xl cursor-pointer transition-all border border-outline-variant/20">
-                    <Upload size={16} className="text-primary" />
-                    <span>{imagePreview ? "Change Photo" : "Upload Photo"}</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      onChange={handleImageChange}
-                      disabled={isSaving}
-                      className="hidden"
-                    />
-                  </label>
-                  <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                    JPEG, PNG, WebP, or GIF up to 10MB. Uploads directly to Cloudinary for fast delivery.
-                  </p>
-                  {imageFile && (
-                    <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                      ✓ Ready to upload: {imageFile.name} ({(imageFile.size / 1024).toFixed(1)} KB)
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
             <div>
               <label className="block text-sm font-bold text-on-surface mb-1">Description</label>
               <textarea
@@ -1088,6 +800,18 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               />
             </div>
 
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={available} onChange={e=>setAvailable(e.target.checked)} />
+              Available for pickup
+            </label>
+            {!formData.is_unlimited && <label className="block text-sm font-bold">
+              Stock quantity
+              <input type="number" min="0" max="1000000" step="1" required value={formData.stock_quantity}
+                onChange={e=>setFormData({...formData,stock_quantity:e.target.value})}
+                className="mt-1 w-full rounded-xl bg-surface-container-high px-4 py-3" />
+            </label>}
+            {formData.stock_quantity === "0" && !formData.is_unlimited &&
+              <p>Items with zero stock are saved as unavailable.</p>}
             {/* Dietary Flags */}
             <div>
               <label className="block text-sm font-bold text-on-surface mb-1.5">Dietary Flags</label>
@@ -1129,8 +853,9 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 Unlimited Stock
               </label>
             </div>
-          </div>
+          </fieldset>
 
+          {saveError && <p role="alert" className="text-sm text-red-700">{saveError}</p>}
           <div className="flex justify-end gap-3 pt-4 border-t border-outline-variant/15 mt-6">
              <button
                 type="button"
@@ -1148,7 +873,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
                 {isSaving ? (
                   <>
                     <RotateCw className="w-4 h-4 animate-spin" />
-                    <span>{isUploadingImage ? "Uploading to Cloudinary..." : "Saving Item..."}</span>
+                    <span>Saving item…</span>
                   </>
                 ) : (
                   editingItem ? "Update Item" : "Save Item"
@@ -1158,16 +883,6 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
         </form>
       )}
 
-      {/* AI Scanner Modal */}
-      <AIMenuScannerModal
-        isOpen={isAiScannerOpen}
-        onClose={() => setIsAiScannerOpen(false)}
-        selectedShopId={typeof selectedShopId === "number" ? selectedShopId : selectedShopId ? Number(selectedShopId) : null}
-        onRefreshMenu={() => void fetchMenu(true)}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        supabase={supabase as any}
-        defaultCategories={categories}
-      />
     </div>
   );
 };

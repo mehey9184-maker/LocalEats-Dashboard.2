@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "build:menu": "vite build --config vite.menu.config.ts",
+    "menu:local": "npm run build:menu && node localeats-api/local-menu.mjs",
     "dev": "vite --port 3000 --host 0.0.0.0",
     "build": "vite build",
     "lint": "eslint .",

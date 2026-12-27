@@ -87,23 +87,24 @@ export class MerchantApi {
     return data.shop;
   }
 
-  static async getMenuItems(shopId: string | number): Promise<any[]> {
+  static async getMenuItems(shopId: string | number, signal?: AbortSignal): Promise<any[]> {
     const uid = auth.currentUser?.uid;
-    const shop = await this.getMerchantShop();
-    if (!shop || String(shop.id) !== String(shopId)) throw new MerchantApiError("Menu shop ownership could not be verified.");
-    const response = await fetch(`${getApiUrl()}/api/v1/catalog/shops/${encodeURIComponent(String(shop.id))}/menu`, {headers: await getApiAuthHeaders()});
+    const shop = await this.getMerchantShop(signal);
+    if (!shop || String(shop.id) !== String(shopId)) throw new MerchantApiError("Menu shop ownership could not be verified.",403);
+    const response = await fetch(`${getApiUrl()}/api/v1/catalog/shops/${encodeURIComponent(String(shop.id))}/menu`, {signal,cache:"no-store",headers: await getApiAuthHeaders()});
     const data = await readJsonResponse(response);
     if (!response.ok || data.success !== true || !Array.isArray(data.menu_items)) throw new MerchantApiError("Unable to load the authoritative shop menu.", response.status);
-    if (!uid || auth.currentUser?.uid !== uid) throw new MerchantApiError("Your session changed. Refresh the menu.");
+    if (!uid || auth.currentUser?.uid !== uid) throw new MerchantApiError("Your session changed. Refresh the menu.",401);
     return validateMerchantMenu(data.menu_items, shop.id);
   }
 
-  static async getOrders(): Promise<Record<string, unknown>[]> {
+  static async getOrders(signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+    const uid = auth.currentUser?.uid;
     const apiUrl = getApiUrl();
     const headers = await getApiAuthHeaders();
     let response: Response;
     try {
-      response = await fetch(`${apiUrl}/api/v1/merchant/orders`, { method: "GET", headers });
+      response = await fetch(`${apiUrl}/api/v1/merchant/orders`, { method: "GET", headers, signal, cache:"no-store" });
     } catch {
       throw new MerchantApiError("Unable to reach the LocalEats order service.");
     }
@@ -117,7 +118,11 @@ export class MerchantApi {
     if (data.success!==true || !Array.isArray(data.orders)) {
       throw new MerchantApiError("LocalEats order service returned invalid orders.", response.status);
     }
-    return data.orders.map(mapApiOrder);
+    if (!uid || auth.currentUser?.uid !== uid) throw new MerchantApiError("Your session changed. Refresh orders.",401);
+    const orders = data.orders.map(mapApiOrder);
+    if (new Set(orders.map(order=>order.id)).size !== orders.length)
+      throw new MerchantApiError("Duplicate orders received. Refresh the order list.");
+    return orders;
   }
 
   static hasPendingPickupCommand(order:any):boolean {
@@ -126,11 +131,52 @@ export class MerchantApi {
   private static async sendPickupCommand(order:Record<string,unknown>,command:any,key:string) {
     pickupMutationsDisabled();
     sessionStorage.setItem(key,JSON.stringify(command));
-    const response=await fetch(`${getApiUrl()}/api/v1/merchant/orders/${encodeURIComponent(String(order.id))}/${command.path}`,{method:"POST",headers:await getApiAuthHeaders(),body:JSON.stringify(command.body)});
-    const result=await readJsonResponse(response);
+    const uid = auth.currentUser?.uid;
+    const controller = new AbortController();
+    // The server might have committed before a lost reply. Keep the original
+    // command for an explicit retry, even when headers or JSON parsing stall.
+    const request = async () => {
+      const headers = await getApiAuthHeaders();
+      controller.signal.throwIfAborted();
+      if (!uid || auth.currentUser?.uid !== uid) throw new MerchantApiError("Your session changed.");
+      const response = await fetch(`${getApiUrl()}/api/v1/merchant/orders/${encodeURIComponent(String(order.id))}/${command.path}`, {
+        method:"POST", headers, body:JSON.stringify(command.body), signal:controller.signal
+      });
+      const result = await readJsonResponse(response);
+      if (auth.currentUser?.uid !== uid) throw new MerchantApiError("Your session changed.");
+      return {response, result};
+    };
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = new Promise<never>((_,reject)=>{
+      timer = setTimeout(()=>{
+        reject(new MerchantApiError("Outcome unconfirmed. Refresh orders or retry the previous action."));
+        controller.abort();
+      },15000);
+    });
+    const {response,result} = await Promise.race([request(),deadline]).finally(()=>clearTimeout(timer));
     if(!response.ok || result.success!==true || !result.order || typeof result.order.id!=="string") {
       if([400,403,404,409,422].includes(response.status))sessionStorage.removeItem(key);
       throw new MerchantApiError(typeof result.error==="string" ? result.error : "The API did not confirm persistence.",response.status);
+    }
+    // A retry can return the current order several steps after the original command.
+    // Check the wire status before mapApiOrder translates ready and collected for display.
+    const saved=result.order;
+    const expected=command.body.expected_revision;
+    const revision=saved.revision;
+    const steps=["preparing:unpaid","ready_for_pickup:unpaid","ready_for_pickup:paid","collected:paid"];
+    const start=["accept","ready","payment-confirmation","collect"].indexOf(command.path);
+    const delta=Number(revision)-expected;
+    const state=String(saved.status)+":"+String(saved.payment_status);
+    const matches=command.path==="reject"
+      ? delta===1 && state==="cancelled:unpaid"
+      : start>=0 && steps[start+delta-1]===state;
+    if(!isPickupOrder(saved) || !Number.isSafeInteger(expected) || expected<0 ||
+       !Number.isSafeInteger(revision) || delta<1 || !matches ||
+       (saved.pickup_status!=null && saved.pickup_status!==saved.status) ||
+       (delta>1 && result.replayed===false) ||
+       (command.path==="payment-confirmation" && saved.payment_method!==command.body.payment_method) ||
+       (command.path==="collect" && command.body.handover_confirmed!==true)) {
+      throw new MerchantApiError("Pickup change unconfirmed. Refresh and retry the previous action.");
     }
     const confirmed=mapApiOrder(result.order);
     if(String(confirmed.id)!==String(order.id) || String(confirmed.shop_id)!==String(order.shop_id))throw new MerchantApiError("The API confirmed a different order.");
@@ -179,7 +225,7 @@ export class MerchantApi {
    * Returns null ONLY if the merchant explicitly has no shop (404).
    * Throws errors for authentication, authorization, or server failures.
    */
-  static async getMerchantShop(): Promise<VerifiedMerchantShop | null> {
+  static async getMerchantShop(signal?: AbortSignal): Promise<VerifiedMerchantShop | null> {
     const apiUrl = getApiUrl();
 
     const headers = await getApiAuthHeaders();
@@ -187,7 +233,7 @@ export class MerchantApi {
 
     try {
       response = await fetch(`${apiUrl}/api/v1/merchant/shop`, {
-        method: "GET",
+        method: "GET", signal, cache:"no-store",
         headers,
       });
     } catch {
@@ -214,7 +260,11 @@ export class MerchantApi {
       throw new MerchantApiError("LocalEats merchant service returned an invalid shop.", response.status);
     }
 
-    requireOwnedShop(shop,auth.currentUser?.uid || "");
+    try {
+      requireOwnedShop(shop,auth.currentUser?.uid || "");
+    } catch {
+      throw new MerchantApiError("Shop access could not be verified.",403);
+    }
     return shop as VerifiedMerchantShop;
   }
 

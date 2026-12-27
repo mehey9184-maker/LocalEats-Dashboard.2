@@ -8,3 +8,6 @@ coverage/
 !.env.example
 service-account*.json
 /LocalEats-Dashboard.2-repair-*/
+
+.local-menu/
+dist-local/

@@ -9,7 +9,6 @@ import React, {
   useMemo,
   useCallback,
 } from "react";
-import L from "leaflet";
 import { motion, AnimatePresence } from "framer-motion";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -89,19 +88,20 @@ import {
 } from "./types";
 import { LocalEatsLogo } from "./components/LocalEatsLogo";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
-import { DashboardOverview } from "./components/DashboardOverview";
-import { ShopProfile } from "./components/ShopProfile";
-import { OrdersManagement } from "./components/OrdersManagement";
-import { MenuManagement } from "./components/MenuManagement";
-import { Coupons } from "./components/Coupons";
-import { Marketing } from "./components/Marketing";
-import { Insights } from "./components/Insights";
-import { PaymentHistory } from "./components/PaymentHistory";
-import { LegalDocsModal } from "./components/LegalDocsModal";
-import { DiagnosticUtilityModal } from "./components/DiagnosticUtilityModal";
-import { ShopDiagnosticPanel } from "./components/ShopDiagnosticPanel";
+const DashboardOverview = React.lazy(() => import("./components/DashboardOverview").then(m => ({default: m.DashboardOverview})));
+const ShopProfile = React.lazy(() => import("./components/ShopProfile").then(m => ({default: m.ShopProfile})));
+const OrdersManagement = React.lazy(() => import("./components/OrdersManagement").then(m => ({default: m.OrdersManagement})));
+import { useVerifiedMenu } from "./hooks/useVerifiedMenu";
+const MenuManagement = React.lazy(() => import("./components/MenuManagement").then(m => ({default: m.MenuManagement})));
+const Coupons = React.lazy(() => import("./components/Coupons").then(m => ({default: m.Coupons})));
+const Marketing = React.lazy(() => import("./components/Marketing").then(m => ({default: m.Marketing})));
+const Insights = React.lazy(() => import("./components/Insights").then(m => ({default: m.Insights})));
+const PaymentHistory = React.lazy(() => import("./components/PaymentHistory").then(m => ({default: m.PaymentHistory})));
+const LegalDocsModal = React.lazy(() => import("./components/LegalDocsModal").then(m => ({default: m.LegalDocsModal})));
+const DiagnosticUtilityModal = React.lazy(() => import("./components/DiagnosticUtilityModal").then(m => ({default: m.DiagnosticUtilityModal})));
+const ShopDiagnosticPanel = React.lazy(() => import("./components/ShopDiagnosticPanel").then(m => ({default: m.ShopDiagnosticPanel})));
 import { OnboardingTour } from "./components/OnboardingTour";
-import { CreateShopOnboarding } from "./components/CreateShopOnboarding";
+const CreateShopOnboarding = React.lazy(() => import("./components/CreateShopOnboarding").then(m => ({default: m.CreateShopOnboarding})));
 import { PendingShopApproval } from "./components/PendingShopApproval";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ConnectivityMonitor } from "./components/ConnectivityMonitor";
@@ -111,9 +111,10 @@ import { FirebaseInitializingOverlay } from "./components/ui/FirebaseInitializin
 import { SavingOverlay } from "./components/ui/SavingOverlay";
 import { Skeleton, DashboardSkeleton } from "./components/ui/Skeleton";
 import { SignIn } from "./components/SignIn";
-import { SignUp } from "./components/SignUp";
+const SignUp = React.lazy(() => import("./components/SignUp").then(m => ({default: m.SignUp})));
 import { VerificationPending } from "./components/VerificationPending";
-import { EditProfile, ProfileData } from "./components/EditProfile";
+import type {ProfileData} from "./components/EditProfile";
+const EditProfile = React.lazy(() => import("./components/EditProfile").then(m => ({default: m.EditProfile})));
 import { NotificationCenterSidePanel } from "./components/NotificationCenterSidePanel";
 import {
   syncShopAvailability,
@@ -174,18 +175,6 @@ const getMerchantShopErrorMessage = (error: unknown): string => {
   }
   return "The merchant verification service is temporarily unavailable. Please try again.";
 };
-
-// Fix Leaflet marker icons
-// @ts-expect-error - Leaflet Default Icon prototype doesn't have _getIconUrl type
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
-  iconUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
-  shadowUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
-});
 
 function App() {
   console.log("[App] App component function executing");
@@ -340,11 +329,22 @@ function App() {
     setMerchantShopGate({ status: "approval-required", shop });
   }, []);
 
-  const resolveMerchantShop = useCallback(async (firebaseUid: string): Promise<Shop | null> => {
-    setOrders([]);
-    setMerchantShopGate({ status: "checking" });
+  const shopReader = useRef(createMerchantOrderReadCoordinator<Shop>());
+  const resolveMerchantShop = useCallback(async (firebaseUid: string, background = false): Promise<Shop | null> => {
+    if (!background) {
+      setOrders([]);
+      setMerchantShopGate({ status: "checking" });
+    }
+    const reader = shopReader.current;
+    reader.activate(firebaseUid);
     try {
-      const verifiedShop = await MerchantApi.getMerchantShop();
+      const result = await reader.refresh(firebaseUid, async signal => {
+        const shop = await MerchantApi.getMerchantShop(signal);
+        return shop ? [shop as Shop] : [];
+      });
+      if (result.kind === "stale" || firebaseAuth.currentUser?.uid !== firebaseUid) return null;
+      if (result.kind === "failed") throw result.error;
+      const verifiedShop = result.rows[0];
       if (!verifiedShop || verifiedShop.id === null || verifiedShop.id === undefined) {
         clearVerifiedShopOwnership();
         clearMerchantShopOperationalCache();
@@ -396,7 +396,7 @@ function App() {
       });
       return;
     }
-    await resolveMerchantShop(firebaseUid);
+    await resolveMerchantShop(firebaseUid, true);
   }, [resolveMerchantShop]);
 
   // Centralized Shop Location & Sync State Engine
@@ -688,6 +688,7 @@ function App() {
     }
 
     const handleForceLogout = () => {
+      shopReader.current.activate(null);
       console.log("Force logout triggered");
       clearVerifiedShopOwnership();
       clearMerchantShopOperationalCache();
@@ -704,12 +705,15 @@ function App() {
     // Listen for Firebase Auth state changes
     console.log("[Auth Init] Registering Firebase onAuthStateChanged listener...");
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
+      shopReader.current.activate(fbUser?.uid ?? null);
       console.log(`[Auth Listener] Firebase Auth event triggered, user: ${fbUser?.uid || 'none'}`);
       if (fbUser) {
         try {
           const sessionUser = await formatFirebaseUserSession(fbUser);
           
+          if (firebaseAuth.currentUser?.uid !== fbUser.uid) return;
           await resolveMerchantShop(fbUser.uid);
+          if (firebaseAuth.currentUser?.uid !== fbUser.uid) return;
 
           setUser(sessionUser);
           localStorage.setItem("localeats_user_session", JSON.stringify(sessionUser));
@@ -1078,7 +1082,7 @@ function App() {
   const orderReadCoordinator = useRef(createMerchantOrderReadCoordinator<Record<string, unknown>>());
   const orderReadShopId = currentShop?.id == null ? null : String(currentShop.id);
   const orderReadScope = user && merchantShopGate.status === "ready" && orderReadShopId
-    ? `${user.id}:${orderReadShopId}` : null;
+    ? JSON.stringify([user.id, orderReadShopId]) : null;
   const [orderReadStatus,setOrderReadStatus] = useState<{
     state:"unverified"|"fresh"|"failed";lastSuccessAt:number|null;
   }>({state:"unverified",lastSuccessAt:null});
@@ -1098,12 +1102,17 @@ function App() {
       return;
     }
 
-    const result = await orderReadCoordinator.current.refresh(orderReadScope, async()=>{
-      const data = await MerchantApi.getOrders();
+    const result = await orderReadCoordinator.current.refresh(orderReadScope, async(signal)=>{
+      const data = await MerchantApi.getOrders(signal);
       return data;
     });
     if (result.kind === "stale") return;
     if (result.kind === "failed") {
+      if (result.error instanceof MerchantApiError && [401,403].includes(result.error.status ?? 0)) {
+        setOrders([]);
+        setOrderReadStatus({state:"failed",lastSuccessAt:null});
+        return;
+      }
       // Keep the last verified rows visible, but clearly label them stale.
       // Polling must not flood the merchant with a new toast every 15 seconds.
       console.warn("[Orders Sync] Authoritative API unavailable:", result.error);
@@ -1121,14 +1130,18 @@ function App() {
     setOrderReadStatus({state:"fresh",lastSuccessAt:Date.now()});
   }, [orderReadScope,orderReadShopId,processAndSetOrders]);
 
-  const menuReadRequest = useRef(0);
-  useEffect(()=>{const refresh=()=>{void fetchOrders();};window.addEventListener("merchant-pickup-order-confirmed",refresh);return()=>window.removeEventListener("merchant-pickup-order-confirmed",refresh);},[fetchOrders]);
-  const fetchAllMenuItems = useCallback(async () => {
-    const request = ++menuReadRequest.current;
-    if (!user || merchantShopGate.status !== "ready" || !currentShop) { setMenuItems([]); return; }
-    try { const rows = await MerchantApi.getMenuItems(currentShop.id); if (request === menuReadRequest.current) setMenuItems(rows); }
-    catch { if (request === menuReadRequest.current) setMenuItems([]); }
-  }, [user, merchantShopGate.status, currentShop]);
+  const refreshAfterAction = useCallback(async () => {
+    if (!orderReadScope) return;
+    orderReadCoordinator.current.invalidate(orderReadScope);
+    await fetchOrders();
+  }, [orderReadScope, fetchOrders]);
+  useEffect(() => {
+    const refresh = () => { void refreshAfterAction(); };
+    window.addEventListener("merchant-pickup-order-confirmed", refresh);
+    return () => window.removeEventListener("merchant-pickup-order-confirmed", refresh);
+  }, [refreshAfterAction]);
+
+  const {menuStatus, fetchAllMenuItems} = useVerifiedMenu(orderReadScope, orderReadShopId, setMenuItems);
 
   const fetchShops = useCallback(async () => {
     if (!user) {
@@ -1146,7 +1159,7 @@ function App() {
 
   useEffect(()=>{
     if(!user) return;
-    const refresh=()=>{if(document.visibilityState==="visible")void fetchShops();};
+    const refresh=()=>{if(document.visibilityState==="visible" && navigator.onLine)void fetchShops();};
     const timer=setInterval(refresh,30000);
     window.addEventListener("focus",refresh);
     return ()=>{clearInterval(timer);window.removeEventListener("focus",refresh);};
@@ -1248,7 +1261,7 @@ function App() {
     setMenuItems,
     currentShop,
     supabase,
-    fetchOrders,
+    fetchOrders: refreshAfterAction,
   });
 
   // --- Real-Time Connection Heartbeat & Print Queue Manager ---
@@ -1327,6 +1340,7 @@ function App() {
   // order/menu commands directly into Firestore on reconnect or SW messages.
   useEffect(() => {
     const reconcileFromServer = () => {
+      if (merchantShopGate.status === "error") { void fetchShops(); return; }
       if (merchantShopGate.status !== "ready" || !currentShop) return;
       void fetchOrders();
       void fetchShops();
@@ -2288,10 +2302,10 @@ function App() {
                   shops={shops}
                   loading={loading}
                   user={user}
-                  onRefreshMenu={() => {
-                    fetchAllMenuItems();
-                    fetchShops();
-                  }}
+                  key={orderReadScope}
+                  items={menuItems}
+                  menuStatus={menuStatus}
+                  onRefreshMenu={fetchAllMenuItems}
                   setIsSaving={setIsSaving}
                   setIsSaveSuccess={setIsSaveSuccess}
                   isSaving={isSaving}
@@ -4569,7 +4583,7 @@ function App() {
           Legal & Privacy (POPIA)
         </button>
       </div>
-      <LegalDocsModal isOpen={showLegal} onClose={() => setShowLegal(false)} />
+      {showLegal && <LegalDocsModal isOpen={showLegal} onClose={() => setShowLegal(false)} />}
 
       {/* Network & System Diagnostics Trigger Button */}
       <button
@@ -4586,12 +4600,12 @@ function App() {
         <span className="text-xs font-bold pr-1 hidden sm:inline">Diagnostics</span>
       </button>
 
-      <DiagnosticUtilityModal
+      {isDiagnosticOpen && <DiagnosticUtilityModal
         isOpen={isDiagnosticOpen}
         onClose={() => setIsDiagnosticOpen(false)}
         supabase={supabase}
         serviceLoading={serviceLoading}
-      />
+      />}
 
       <SavingOverlay isSaving={isSaving} isSuccess={isSaveSuccess} />
     </div>
@@ -4601,7 +4615,7 @@ function App() {
 export default function AppWrapper() {
   return (
     <ErrorBoundary>
-      <App />
+      <React.Suspense fallback={<DashboardSkeleton />}><App /></React.Suspense>
     </ErrorBoundary>
   );
 }

@@ -16,6 +16,8 @@ export default defineConfig(({mode}) => {
         srcDir: 'src',
         filename: 'sw.ts',
         registerType: 'autoUpdate',
+        // The large install PNG stays available to the manifest on demand.
+        includeManifestIcons: false,
         manifest: {
           short_name: "LocalEats",
           name: "LocalEats",
@@ -35,12 +37,25 @@ export default defineConfig(({mode}) => {
         },
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,woff}'],
+          // Keep the kitchen, menu and sign-in available without installing optional tools.
+          globIgnores: ["logo.png", "assets/{maps,LeafletMap,Marketing,ShopProfile,CreateShopOnboarding,Insights,Coupons,PaymentHistory,DiagnosticUtilityModal,ShopDiagnosticPanel,jspdf*,html2canvas*,purify*,index.es*,sentry*}-*.js"],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         }
       })
     ],
     build: {
-      chunkSizeWarningLimit: 1000,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            const file = id.replaceAll('\\','/');
+            if (file.includes("commonjsHelpers") || /\/node_modules\/(react|react-dom|scheduler)\//.test(file)) return "react-runtime";
+            if (/\/node_modules\/(framer-motion|motion-dom|motion-utils|lucide-react)\//.test(file)) return "ui";
+            if (file.includes("/node_modules/@firebase/firestore/")) return "document-store";
+            if (file.includes("/node_modules/@firebase/")) return "session";
+            if (file.includes("/node_modules/leaflet/")) return "maps";
+          }
+        }
+      },
     },
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
