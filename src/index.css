@@ -205,6 +205,15 @@ button:not(:disabled):not([class*="active:scale-100"]):active {
 
 /* Calm, consistent navigation affordance; touch targets do not grow or clip. */
 .le-merchant-mobile-tab,.le-merchant-desktop-tab{transition:color 180ms ease-out,background-color 180ms ease-out;outline-offset:2px}
+/* Use wider desktop space without changing the phone navigation or narrow desktop scroller. */
+@media (min-width:1280px) {
+ .le-merchant-desktop-tab {font-size:14px;gap:7px}
+ .le-merchant-desktop-tab svg {width:18px;height:18px}
+}
+@media (min-width:1536px) {
+ .le-merchant-desktop-tab {flex-grow:1;font-size:15px;gap:8px}
+ .le-merchant-desktop-tab svg {width:20px;height:20px}
+}
 .le-merchant-mobile-tab:focus-visible,.le-merchant-desktop-tab:focus-visible{outline:2px solid #c2410c}
 @media(prefers-reduced-motion:reduce){.le-merchant-mobile-tab,.le-merchant-desktop-tab{transition:none!important}}
 

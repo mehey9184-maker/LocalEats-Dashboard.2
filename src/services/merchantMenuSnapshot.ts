@@ -1,3 +1,7 @@
+/** Canonical account/shop scope shared by the authenticated producer and UI. */
+export function merchantMenuScope(uid:string|null|undefined,shopId:string|number|null|undefined):string|null {
+ return uid && shopId != null && String(shopId) !== "" ? JSON.stringify([uid,String(shopId)]) : null;
+}
 export interface MerchantMenuSnapshot<T> {
  scope:string|null;
  state:"loading"|"ready"|"failed";

@@ -1,4 +1,4 @@
-import {selectMerchantMenuSnapshot,type MerchantMenuSnapshot} from "../services/merchantMenuSnapshot";
+import {merchantMenuScope,selectMerchantMenuSnapshot,type MerchantMenuSnapshot} from "../services/merchantMenuSnapshot";
 import {MerchantApi} from "../services/MerchantApi";
 import {prepareMenuPhoto} from "../services/menuPhotoCompression";
 import {menuWritesUnavailable} from "../services/merchantMenuPolicy";
@@ -185,7 +185,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   }, [selectedShopId, userOwnedShops]);
 
   const selectedMenuShopId=String((selectedShopId==="all"?userOwnedShops[0]:findVerifiedShop(selectedShopId))?.id??"");
-  const selectedMenuScope=user?.id && selectedMenuShopId ? `${user.id}:${selectedMenuShopId}` : null;
+  const selectedMenuScope=merchantMenuScope(user?.id,selectedMenuShopId);
   const visibleMenu=selectMerchantMenuSnapshot(selectedMenuScope,menuSnapshot);
   const items=visibleMenu.items;
   const menuError=visibleMenu.state==="failed"?"Unable to load menu. Refresh the dashboard or try again.":null;
