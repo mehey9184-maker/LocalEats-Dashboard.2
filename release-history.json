@@ -2,6 +2,16 @@
   "app": "LocalEats Merchant",
   "releases": [
     {
+      "version": "1.0.11",
+      "recordedOn": "2026-12-28",
+      "notes": [
+        "Clearer payment, separate handover and safe retry guidance after a lost confirmation.",
+        "Retry menu loading and clarify device alerts and pickup availability.",
+        "Show the last status update in South African time.",
+        "Vertical mobile Settings, clearer alert setup and automatic retry for temporary shop reads."
+      ]
+    },
+    {
       "version": "1.0.10",
       "recordedOn": "2026-12-27",
       "notes": [

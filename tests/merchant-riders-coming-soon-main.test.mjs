@@ -668,3 +668,24 @@ test("Settings icon polish: opening-hours symbols match navigation, no behavior 
   assert.ok(!view.includes("fetch("));
   assert.ok(!view.includes("onChange="));
 });
+
+
+test("mobile Settings is a visible vertical list with a detail and Back control; desktop remains sidebar",()=>{
+  assert.match(app,/mobileSettingsDetail,setMobileSettingsDetail/);
+  const nav=app.slice(app.indexOf('<nav aria-label="Merchant settings sections"'),app.indexOf('</nav>',app.indexOf('<nav aria-label="Merchant settings sections"')));
+  assert.match(nav,/flex-col/);
+  assert.doesNotMatch(nav,/overflow-x-auto|hide-scrollbar/);
+  assert.match(nav,/mobileSettingsDetail \? "hidden md:flex" : "flex"/);
+  assert.match(nav,/setSettingsCategory\(category.id\);setMobileSettingsDetail\(true\)/);
+  assert.match(app,/mobileSettingsDetail \? "block" : "hidden md:block"/);
+  assert.match(app,/setMobileSettingsDetail\(false\).*All settings/);
+});
+
+test("shop loader is plain language; the signed-in setup offers alerts before ordering opens",()=>{
+  const overlay=readFileSync(new URL("../src/components/ui/FirebaseInitializingOverlay.tsx",import.meta.url),"utf8");
+  assert.doesNotMatch(overlay,/Firebase Cloud Relay Active|Connecting to Firebase Cloud Infrastructure/);
+  assert.match(overlay,/role="status" aria-live="polite"/);
+  assert.match(app,/Getting your shop ready/);
+  assert.match(app,/activeTab === "dashboard" && currentShop && !kitchenMode && !pushEnabled && !pushBusy/);
+  assert.match(app,/Turn on order alerts once for this device/);
+});

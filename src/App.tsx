@@ -188,13 +188,14 @@ type MerchantShopGateState =
 const getMerchantShopErrorMessage = (error: unknown): string => {
   if (error instanceof MerchantApiError) {
     if (error.status === 401 || error.status === 403) {
-      return "Your merchant session could not be verified. Please sign out and sign in again.";
+      return "Your sign-in could not be confirmed. Please sign out and sign in again.";
     }
     if (error.status === null) {
       return "Please check your connection and try again.";
     }
+    if (error.status === 429) return "Please wait a moment before trying again.";
   }
-  return "The merchant verification service is temporarily unavailable. Please try again.";
+  return "Your shop is temporarily unavailable. Please try again shortly.";
 };
 
 // Read adapter errors defensively: the legacy query bridge can return unknown values.
@@ -576,6 +577,8 @@ function App() {
   },[currentShop]);
 
   const [settingsCategory, setSettingsCategory] = useState<string>("storefront");
+  const [mobileSettingsDetail,setMobileSettingsDetail]=useState(false);
+  useEffect(()=>{if(activeTab!=="settings")setMobileSettingsDetail(false);},[activeTab]);
   const [storeStatus, setStoreStatus] = useState<"open" | "busy" | "closed">("open");
   const [prepTime, setPrepTime] = useState<number>(20);
   const [operatingHours, setOperatingHours] = useState<Array<{ day: string; open: string; close: string; active: boolean }>>([
@@ -1700,8 +1703,8 @@ function App() {
   if (user && merchantShopGate.status === "checking") {
     return (
       <FirebaseInitializingOverlay
-        message="Verifying your merchant shop..."
-        subtext="Please wait while we securely confirm your storefront."
+        message="Getting your shop ready…"
+        subtext="Checking that everything is ready for you."
       />
     );
   }
@@ -1733,7 +1736,7 @@ function App() {
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-error/10 text-error">
               <AlertTriangle size={30} />
             </div>
-            <h1 className="font-headline text-2xl font-black">We couldn't verify your merchant shop.</h1>
+            <h1 className="font-headline text-2xl font-black">We couldn't open your shop.</h1>
             <p className="mt-3 text-sm font-medium leading-6 text-on-surface-variant">{merchantShopGate.message}</p>
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
               <button type="button" onClick={() => void refreshAuthoritativeMerchantShop()} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-black text-on-primary">
@@ -2271,7 +2274,7 @@ function App() {
                   <Moon size={18} className="md:w-5 md:h-5" />
                 )}
               </button>
-              <button onClick={() => {setSettingsCategory("account");setActiveTab("settings");}} className="w-11 h-11 rounded-full flex items-center justify-center overflow-hidden border-2 border-primary/10 shadow-sm cursor-pointer hover:border-primary/30 transition-all focus:outline-none focus:ring-2 focus:ring-primary/50" title="My Account">
+              <button onClick={() => {setSettingsCategory("account");setMobileSettingsDetail(true);setActiveTab("settings");}} className="w-11 h-11 rounded-full flex items-center justify-center overflow-hidden border-2 border-primary/10 shadow-sm cursor-pointer hover:border-primary/30 transition-all focus:outline-none focus:ring-2 focus:ring-primary/50" title="My Account">
                 {user?.user_metadata?.avatar_url ? (
                   <img
                     alt="Profile"
@@ -2336,11 +2339,14 @@ function App() {
         )}
         <div className="w-full">
             <React.Suspense fallback={<DashboardSkeleton />}>
-              {activeTab === "dashboard" && currentShop && !kitchenMode && pickupOrderingEnabled() && !pushEnabled && !pushBusy && (
+              {activeTab === "dashboard" && currentShop && !kitchenMode && !pushEnabled && !pushBusy && (
                 <div className="mb-3 flex flex-wrap items-center justify-center gap-x-3 text-xs text-on-surface-variant">
-                  <span>Background alerts are off on this device. Keep Orders open.</span>
+                  <span>Order alerts are off on this device. Enable them to avoid missing pickups.</span>
                   <button type="button" className="min-h-11 font-semibold text-primary"
-                    onClick={()=>{setSettingsCategory("preferences");setActiveTab("settings");}}>Set up alerts</button>
+                    onClick={()=>{
+                      if(typeof Notification!=="undefined"&&Notification.permission!=="denied")void requestPushPermissions(user?.id,"merchant");
+                      else{setSettingsCategory("preferences");setMobileSettingsDetail(true);setActiveTab("settings");}
+                    }}>{typeof Notification!=="undefined"&&Notification.permission!=="denied" ? "Enable order alerts" : "Notification settings"}</button>
                 </div>
               )}
               {activeTab === "dashboard" && (
@@ -2483,7 +2489,7 @@ function App() {
 
                 <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start px-4 md:px-0">
                   {/* Sidebar */}
-                  <nav aria-label="Merchant settings sections" className="w-full md:w-64 shrink-0 flex md:flex-col gap-2 overflow-x-auto pb-4 md:pb-0 hide-scrollbar border-b md:border-b-0 border-outline-variant/10 md:pr-4">
+                  <nav aria-label="Merchant settings sections" className={cn("w-full md:w-64 shrink-0 flex-col gap-2 pb-4 md:pb-0 md:pr-4",mobileSettingsDetail ? "hidden md:flex" : "flex")}>
                      {[
                        { id: "storefront", label: "My Shop", icon: Store, iconTone: "bg-primary/10 text-primary" },
                        { id: "operations", label: "Opening Hours", icon: CalendarClock, iconTone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
@@ -2496,9 +2502,9 @@ function App() {
                          key={category.id}
                          type="button"
                          aria-current={selected ? "page" : undefined}
-                         onClick={() => setSettingsCategory(category.id)}
+                         onClick={() => {setSettingsCategory(category.id);setMobileSettingsDetail(true);}}
                          className={cn(
-                           "group flex items-center gap-3 min-h-14 px-3 py-2.5 rounded-xl text-sm font-bold shrink-0 whitespace-nowrap md:whitespace-normal text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                           "group flex items-center gap-3 min-h-14 px-3 py-2.5 rounded-xl text-sm font-bold shrink-0 whitespace-normal text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                            selected
                              ? "bg-primary text-on-primary shadow-sm"
                              : "text-on-surface-variant hover:bg-surface-container-high"
@@ -2511,13 +2517,15 @@ function App() {
                            <category.icon size={21} strokeWidth={2.2} aria-hidden="true"/>
                          </span>
                          <span className={cn("flex-1 min-w-0 break-words", selected ? "text-on-primary" : "text-on-surface")}>{category.label}</span>
+                         <ChevronRight aria-hidden="true" size={18} className="md:hidden shrink-0"/>
                        </button>
                        );
                      })}
                   </nav>
 
                   {/* Settings Content Panels */}
-                  <div className="flex-1 min-w-0 w-full space-y-4 max-w-3xl pb-16">
+                  <div className={cn("flex-1 min-w-0 w-full space-y-4 max-w-3xl pb-16",mobileSettingsDetail ? "block" : "hidden md:block")}>
+                    <button type="button" className="md:hidden min-h-11 flex items-center gap-2 text-primary font-semibold" onClick={()=>setMobileSettingsDetail(false)}><ChevronLeft size={20} aria-hidden="true"/> All settings</button>
                     {settingsCategory === "diagnostics" && (
                       <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <h3 className="font-headline font-bold text-lg mb-2">Firestore Diagnostics</h3>
@@ -3694,7 +3702,7 @@ function App() {
                           Push Notifications
                         </p>
                         <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
-                          {pushBusy ? "Updating verified device registration…" : pushEnabled ? "Registered with LocalEats. Push delivery is best effort; Orders also refresh while open." : typeof Notification === "undefined" ? "This browser does not support push notifications. Keep Orders open to receive updates." : Notification.permission === "denied" ? "Allow notifications in your browser and device settings, then turn push on again. Orders still refresh while open." : "Turn on push to register this device, then use Send test notification to check delivery. Orders still refresh while open."}
+                          {pushBusy ? "Updating verified device registration…" : pushEnabled ? "Order alerts are on for this device. Orders also refresh while open." : typeof Notification === "undefined" ? "This browser does not support push notifications. Keep Orders open to receive updates." : Notification.permission === "denied" ? "Allow notifications in your browser and device settings, then turn push on again. Orders still refresh while open." : "Turn on order alerts once for this device. You can send a test to confirm they work."}
                         </p>
                       </div>
                     </div>

@@ -72,6 +72,7 @@ jobs:
             tests/merchant-pickup.test.mjs \
             tests/merchant-handover.test.mjs \
             tests/merchant-shop-revalidation.test.mjs \
+            tests/merchant-request-deadline.test.mjs \
             tests/merchant-order-inbox-p1.test.mjs \
             tests/merchant-push-registration.test.mjs \
             tests/default-image-fallback.test.mjs \

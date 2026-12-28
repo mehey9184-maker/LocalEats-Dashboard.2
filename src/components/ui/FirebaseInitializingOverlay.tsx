@@ -8,12 +8,13 @@ interface FirebaseInitializingOverlayProps {
 }
 
 export const FirebaseInitializingOverlay: React.FC<FirebaseInitializingOverlayProps> = ({
-  message = "Validating secure merchant session...",
-  subtext = "Connecting to Firebase Cloud Infrastructure & Realtime Relay",
+  message = "Checking your account…",
+  subtext = "Please wait a moment.",
 }) => {
   return (
     <div 
       id="firebase-global-auth-loader"
+      role="status" aria-live="polite"
       className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-surface/90 dark:bg-zinc-950/95 backdrop-blur-xl transition-all duration-300 select-none"
     >
       {/* Ambient background glow */}
@@ -47,7 +48,7 @@ export const FirebaseInitializingOverlay: React.FC<FirebaseInitializingOverlayPr
         {/* Loading Spinner & Progress Line */}
         <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface-container-high/60 dark:bg-zinc-800/60 border border-outline-variant/10 text-primary text-xs font-bold mb-3">
           <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
-          <span className="truncate">Firebase Cloud Relay Active</span>
+          <span className="truncate">Connecting…</span>
         </div>
 
         <p className="text-[11px] text-on-surface-variant/70 font-medium tracking-wide">
