@@ -28,14 +28,16 @@ const freeze={
  // Failed menu read only. Replace two notices with one group, its text and a retry button.
  'src/components/MenuManagement.tsx': [122,'8427cd81'],
  'src/components/Marketing.tsx': [246,'13f2c59f'],
- 'src/components/OrdersFocusedWorkspace.tsx': [67,'4b00c149'],
+ // Owner accepted Cloudflare 3f3631b6 Compact mobile v2 on 2026-12-28.
+ // Only the exact reviewed Orders fingerprints move; App remains frozen pending Settings review.
+ 'src/components/OrdersFocusedWorkspace.tsx': [79,'6d029357'],
  // F1 owner-approved: remove redundant mobile-only stage tabs and hide only empty mobile lanes.
  // Compact payment label moved unchanged into PickupOrderActions to share its pending state.
  'src/components/OrdersStyleBoard.tsx': [32,'809dce7f'],
  'src/components/MerchantMobileNavigation.tsx': [16,'7d07c90f'],
- 'src/components/OrdersManagement.tsx': [657,'2401913a'],
+ 'src/components/OrdersManagement.tsx': [657,'95b8c005'],
  'src/components/DashboardOverview.tsx': [253,'b494637c'],
- 'src/components/OrderArrival.tsx': [5,'b6d6bfa6'],
+ 'src/components/OrderArrival.tsx': [5,'fd3c4664'],
 };
 function fingerprint(source,path){
  const classes=(source.match(/className=(?:\{[^}]*\}|["'][^"']*["'])/g)||[]).map(x=>x.replace(/\s+/g,' '));
