@@ -19,8 +19,9 @@ import { readFileSync } from 'node:fs';
 const freeze={
  // Owner-approved update dialog: compact notice and modal only; all unaffected fingerprints remain exact.
  // Approved High reliability repair: two warning styles extracted verbatim, staged updater adds guarded status.
- // Local review only. Background alert guidance adds one wrapper and one setup button.
- 'src/App.tsx': [518,'72ff0cdf'],
+ // Owner approved exact combined Settings directory and Orders preview e9e790be on 2026-12-28.
+ // App layout alone changes; existing Orders and all other component fingerprints stay fixed.
+ 'src/App.tsx': [503,'6d03f00d'],
  'src/components/MerchantOrderReadWarning.tsx': [2,'594beb14'],
  'src/components/MerchantUpdateProgress.tsx': [26,'31a4849a'],
  'src/components/ShopProfile.tsx': [101,'c3a5016e'],
@@ -29,7 +30,7 @@ const freeze={
  'src/components/MenuManagement.tsx': [122,'8427cd81'],
  'src/components/Marketing.tsx': [246,'13f2c59f'],
  // Owner accepted Cloudflare 3f3631b6 Compact mobile v2 on 2026-12-28.
- // Only the exact reviewed Orders fingerprints move; App remains frozen pending Settings review.
+ // Exact reviewed Orders fingerprints remain unchanged by the subsequent Settings approval.
  'src/components/OrdersFocusedWorkspace.tsx': [79,'6d029357'],
  // F1 owner-approved: remove redundant mobile-only stage tabs and hide only empty mobile lanes.
  // Compact payment label moved unchanged into PickupOrderActions to share its pending state.

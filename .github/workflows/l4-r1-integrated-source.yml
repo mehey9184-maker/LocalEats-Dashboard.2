@@ -80,6 +80,7 @@ jobs:
             tests/l4-r1-orders-layout-switch.test.mjs \
             tests/l4-r1c-functional-contracts.test.mjs \
             tests/mobile-compact-v2.test.mjs \
+            tests/merchant-settings-directory.test.mjs \
             tests/l4-pickup-core-ui-freeze.test.mjs
       - name: Compile original Merchant production-style UI (no deployment)
         run: npm run build

@@ -558,19 +558,27 @@ test("Settings S1: inactive bank-payout status is honest; the remaining Settings
   assert.ok(app.includes('settingsCategory === "account"'));
 });
 
-test("Settings S2 shows four owner-friendly categories only, with safe accessible navigation",()=>{
+test("Settings directory shows only approved owner-facing sections, with safe accessible navigation",()=>{
   const app=readFileSync(new URL("../src/App.tsx",import.meta.url),"utf8");
   const start=app.indexOf('<nav aria-label="Merchant settings sections"');
-  const end=app.indexOf('].map(category => {',start);
+  const end=app.indexOf('</nav>',start);
   assert.ok(start>=0 && end>start,"Settings section navigation is present");
   const nav=app.slice(start,end);
   const ids=[...nav.matchAll(/\{ id: "([^"]+)", label: "([^"]+)"/g)]
     .map(m=>[m[1],m[2]]);
   assert.deepEqual(ids,[
     ["storefront","My Shop"],
-    ["operations","Opening Hours"],
-    ["preferences","Notifications & Appearance"],
-    ["account","My Account"],
+    ["operations","Opening hours"],
+    ["preferences","Notifications"],
+    ["appearance","Appearance"],
+    ["language","Language"],
+    ["account","My account"],
+    ["payments","Payments & Plans"],
+    ["guide","App guide"],
+    ["help","Help & tips"],
+    ["diagnostics-link","Diagnostics"],
+    ["privacy","Legal & privacy (POPIA)"],
+    ["signout","Sign Out"],
   ]);
   assert.ok(app.includes('useState<string>("storefront")'));
   assert.ok(app.includes('aria-current={selected ? "page" : undefined}'));
@@ -599,7 +607,7 @@ test("Settings S2 keeps future modules dormant rather than deleting source or al
   assert.ok(app.includes("View your shop name, photos and address. Editing is unavailable."));
   const storefront=app.slice(app.indexOf('settingsCategory === "storefront" && ('),app.indexOf('settingsCategory === "account" && (',app.indexOf('settingsCategory === "storefront" && (')));
   assert.ok(!storefront.includes("<LocationSyncIndicator"),"Technical GPS sync controls should not clutter owner Settings");
-  assert.ok(app.includes('onClick={()=>setActiveTab("payments")}'));
+  assert.ok(app.includes('action: ()=>setActiveTab("payments")'));
   assert.ok(app.includes("Sound Alerts") && app.includes("Push Notifications") && app.includes("Dark Mode"));
   assert.ok(app.includes("Sign Out"));
 });
@@ -636,7 +644,8 @@ test("Settings icon polish: four recognisable icons, consistent tiles, visible s
   }
   assert.ok(nav.includes('"flex h-10 w-10 shrink-0 items-center justify-center rounded-xl'));
   assert.ok(nav.includes('size={21} strokeWidth={2.2}'));
-  assert.ok(nav.includes('selected ? "bg-white/20 text-on-primary" : category.iconTone'));
+  assert.ok(nav.includes('category.iconTone,selected&&"md:bg-white/20 md:text-on-primary"'));
+  assert.ok(nav.includes('selected ? "text-on-surface md:bg-primary md:text-on-primary md:shadow-sm"'));
   assert.ok(nav.includes('aria-current={selected ? "page" : undefined}'));
   assert.ok(nav.includes('focus-visible:outline'));
   assert.ok(nav.includes('min-h-14'));

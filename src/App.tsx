@@ -67,7 +67,7 @@ import {
   ArrowRight,
   Heart,
   QrCode,
-  Download
+  Download, Globe, Music2
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import {
@@ -578,6 +578,7 @@ function App() {
 
   const [settingsCategory, setSettingsCategory] = useState<string>("storefront");
   const [mobileSettingsDetail,setMobileSettingsDetail]=useState(false);
+  const [melodyOptionsOpen,setMelodyOptionsOpen]=useState(false);
   useEffect(()=>{if(activeTab!=="settings")setMobileSettingsDetail(false);},[activeTab]);
   const [storeStatus, setStoreStatus] = useState<"open" | "busy" | "closed">("open");
   const [prepTime, setPrepTime] = useState<number>(20);
@@ -2484,48 +2485,68 @@ function App() {
                   <p className="text-sm text-on-surface-variant font-medium">
                     Manage your account and storefront preferences.
                   </p>
-                  <AppVersion />
                 </header>
 
                 <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start px-4 md:px-0">
                   {/* Sidebar */}
-                  <nav aria-label="Merchant settings sections" className={cn("w-full md:w-64 shrink-0 flex-col gap-2 pb-4 md:pb-0 md:pr-4",mobileSettingsDetail ? "hidden md:flex" : "flex")}>
-                     {[
-                       { id: "storefront", label: "My Shop", icon: Store, iconTone: "bg-primary/10 text-primary" },
-                       { id: "operations", label: "Opening Hours", icon: CalendarClock, iconTone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
-                       { id: "preferences", label: "Notifications & Appearance", icon: BellRing, iconTone: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
-                       { id: "account", label: "My Account", icon: UserRound, iconTone: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" },
-                     ].map(category => {
-                       const selected = settingsCategory === category.id;
-                       return (
-                       <button
-                         key={category.id}
-                         type="button"
-                         aria-current={selected ? "page" : undefined}
-                         onClick={() => {setSettingsCategory(category.id);setMobileSettingsDetail(true);}}
-                         className={cn(
-                           "group flex items-center gap-3 min-h-14 px-3 py-2.5 rounded-xl text-sm font-bold shrink-0 whitespace-normal text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                           selected
-                             ? "bg-primary text-on-primary shadow-sm"
-                             : "text-on-surface-variant hover:bg-surface-container-high"
-                         )}
-                       >
-                         <span aria-hidden="true" className={cn(
-                           "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors",
-                           selected ? "bg-white/20 text-on-primary" : category.iconTone
-                         )}>
-                           <category.icon size={21} strokeWidth={2.2} aria-hidden="true"/>
-                         </span>
-                         <span className={cn("flex-1 min-w-0 break-words", selected ? "text-on-primary" : "text-on-surface")}>{category.label}</span>
-                         <ChevronRight aria-hidden="true" size={18} className="md:hidden shrink-0"/>
-                       </button>
-                       );
-                     })}
+                  <nav aria-label="Merchant settings sections" className={cn("w-full md:w-64 shrink-0 flex-col gap-4 pb-4 md:pb-0 md:pr-4",mobileSettingsDetail ? "hidden md:flex" : "flex")}>
+                    {([
+                      { heading: "Shop", categories: [
+                        { id: "storefront", label: "My Shop", subtitle: merchantShopGate.status==="ready" && !!user?.id && currentShop?.owner_id===user.id ? currentShop.name : "Shop profile · View only", icon: Store, iconTone: "bg-primary/10 text-primary" },
+                        { id: "operations", label: "Opening hours", subtitle: "Recorded hours · View only", icon: CalendarClock, iconTone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
+                      ]},
+                      { heading: "App preferences", categories: [
+                        { id: "preferences", label: "Notifications", subtitle: pushEnabled ? "Device alerts on" : "Device alerts off", icon: BellRing, iconTone: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+                        { id: "appearance", label: "Appearance", subtitle: darkMode ? "Dark" : "Light", icon: darkMode ? Moon : Sun, iconTone: "bg-surface-container-high text-on-surface" },
+                        { id: "language", label: "Language", subtitle: "Choose language", icon: Globe, iconTone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
+                      ]},
+                      { heading: "Account", categories: [
+                        { id: "account", label: "My account", subtitle: "Contact details · View only", icon: UserRound, iconTone: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" },
+                        { id: "payments", label: "Payments & Plans", subtitle: "Current plan and billing", icon: Wallet, iconTone: "bg-primary/10 text-primary", action: ()=>setActiveTab("payments") },
+                      ]},
+                      { heading: "Help & support", categories: [
+                        { id: "guide", label: "App guide", subtitle: "Learn to use LocalEats", icon: Sparkles, iconTone: "bg-primary/10 text-primary", action: ()=>{setActiveTab("dashboard");setOnboardingOpen(true);} },
+                        { id: "help", label: "Help & tips", icon: HelpCircle, iconTone: "bg-surface-container-high text-on-surface", action: ()=>setShowHelp(true) },
+                        { id: "diagnostics-link", label: "Diagnostics", subtitle: "Check connection", icon: Activity, iconTone: "bg-sky-500/10 text-sky-700 dark:text-sky-300", action: ()=>setIsDiagnosticOpen(true) },
+                      ]},
+                      { heading: "Privacy", categories: [
+                        { id: "privacy", label: "Legal & privacy (POPIA)", icon: ShieldCheck, iconTone: "bg-surface-container-high text-on-surface", action: ()=>setShowLegal(true) },
+                      ]},
+                      { heading: "", categories: [
+                        { id: "signout", label: "Sign Out", icon: LogOut, iconTone: "bg-error/10 text-error", action: handleSignOut },
+                      ]},
+                    ] as {heading:string;categories:{id:string;label:string;subtitle?:string;icon:LucideIcon;iconTone:string;action?:()=>void}[]}[]).map(group=>(
+                      <div key={group.heading||"signout"} className="space-y-1.5">
+                        {group.heading&&<h3 className="px-1 text-xs font-semibold tracking-wide uppercase text-on-surface-variant">{group.heading}</h3>}
+                        <div className="overflow-hidden rounded-2xl border border-outline-variant/15 bg-surface-container-low divide-y divide-outline-variant/15 md:rounded-none md:border-0 md:bg-transparent md:divide-y-0 md:space-y-1">
+                          {group.categories.map(category => {
+                            const selected = settingsCategory === category.id && !category.action;
+                            return (
+                              <button key={category.id} type="button" aria-current={selected ? "page" : undefined}
+                                onClick={()=>{if(category.action)category.action();else {setSettingsCategory(category.id);setMobileSettingsDetail(true);setMelodyOptionsOpen(false);window.scrollTo(0,0);}}}
+                                className={cn("group w-full flex items-center gap-3 min-h-14 px-3 py-2.5 text-sm font-semibold whitespace-normal text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary md:rounded-xl",
+                                  selected ? "text-on-surface md:bg-primary md:text-on-primary md:shadow-sm" : "text-on-surface hover:bg-surface-container-high",
+                                  category.id==="signout"&&"text-error")}>
+                                <span aria-hidden="true" className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors",category.iconTone,selected&&"md:bg-white/20 md:text-on-primary")}>
+                                  <category.icon size={21} strokeWidth={2.2} aria-hidden="true"/>
+                                </span>
+                                <span className="flex-1 min-w-0 break-words">
+                                  <span className="block">{category.label}</span>
+                                  {category.subtitle&&<span className={cn("block text-xs font-normal text-on-surface-variant mt-0.5",selected&&"md:text-on-primary")}>{category.subtitle}</span>}
+                                </span>
+                                {category.id!=="signout"&&<ChevronRight aria-hidden="true" size={17} className="md:hidden shrink-0 text-on-surface-variant"/>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                    <div className="text-center py-2"><AppVersion /></div>
                   </nav>
 
                   {/* Settings Content Panels */}
                   <div className={cn("flex-1 min-w-0 w-full space-y-4 max-w-3xl pb-16",mobileSettingsDetail ? "block" : "hidden md:block")}>
-                    <button type="button" className="md:hidden min-h-11 flex items-center gap-2 text-primary font-semibold" onClick={()=>setMobileSettingsDetail(false)}><ChevronLeft size={20} aria-hidden="true"/> All settings</button>
+                    <button type="button" className="md:hidden min-h-11 flex items-center gap-2 text-primary font-semibold" onClick={()=>{setMobileSettingsDetail(false);window.scrollTo(0,0);}}><ChevronLeft size={20} aria-hidden="true"/> All settings</button>
                     {settingsCategory === "diagnostics" && (
                       <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <h3 className="font-headline font-bold text-lg mb-2">Firestore Diagnostics</h3>
@@ -2537,50 +2558,18 @@ function App() {
                       <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <h3 className="font-headline font-bold text-lg mb-2">My Shop</h3>
                         
-                        {/* The full location diagnostic and location editor are retained
-                            on Storefront Profile, not duplicated in owner Settings. */}
-                        <div className="rounded-2xl border border-outline-variant/10 bg-surface-container-low px-4 py-4 space-y-2 text-left">
-                          <p className="text-xs font-semibold text-on-surface-variant">Your shop</p>
-                          {merchantShopGate.status==="ready" && !!user?.id && currentShop?.owner_id===user.id ? (
-                            <>
-                              <p className="text-base font-bold text-on-surface break-words">{currentShop?.name || "Shop"}</p>
-                              <p className="flex items-start gap-2 text-xs text-on-surface-variant">
-                                <MapPin size={14} className="shrink-0 mt-0.5" aria-hidden="true"/>
-                                <span className="break-words">{currentShop?.address || currentShop?.location || currentShop?.city || "Shop location not yet provided"}</span>
-                              </p>
-                            </>
-                          ) : (
-                            <p role="status" className="text-xs text-on-surface-variant">Shop information is being verified.</p>
-                          )}
-                        </div>
-
-                        <button
-                          onClick={() => setActiveTab("storefront")}
-                    className="w-full flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-0 p-5 bg-primary/5 hover:bg-primary/10 rounded-2xl transition-all border border-primary/20 group shadow-sm shadow-primary/5"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary group-hover:scale-110 transition-transform shrink-0">
-                        <Store size={20} />
-                      </div>
-                      <div className="text-left">
-                        <p className="font-bold text-on-surface">
-                          Shop profile
-                        </p>
-                        <p className="text-xs text-on-surface-variant line-clamp-1 md:line-clamp-none">
-                          View your shop name, photos and address. Editing is unavailable.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 self-end md:self-auto">
-                      <span className="text-[10px] items-center font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-full whitespace-nowrap">
-                        View profile
-                      </span>
-                      <ChevronRight
-                        size={18}
-                        className="text-on-surface-variant/40"
-                      />
-                    </div>
-                  </button>
+                        <button type="button" onClick={() => setActiveTab("storefront")}
+                          className="w-full flex items-center gap-3 p-4 bg-surface-container-low hover:bg-surface-container-high rounded-2xl border border-outline-variant/15 text-left min-h-14 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                          <span className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><Store size={21} aria-hidden="true" /></span>
+                          <span className="min-w-0 flex-1">
+                            {merchantShopGate.status==="ready" && !!user?.id && currentShop?.owner_id===user.id ? (
+                              <><span className="block font-bold text-on-surface break-words">{currentShop?.name || "Shop"}</span>
+                                <span className="block text-xs mt-1 text-on-surface-variant break-words">{currentShop?.address || currentShop?.location || currentShop?.city || "Shop location not yet provided"}</span></>
+                            ) : <span role="status" className="block text-xs text-on-surface-variant">Shop information is being verified.</span>}
+                            <span className="block text-xs mt-1 text-on-surface-variant">View your shop name, photos and address. Editing is unavailable.</span>
+                          </span>
+                          <ChevronRight size={18} className="shrink-0 text-on-surface-variant" aria-hidden="true"/>
+                        </button>
                       </div>
                     )}
 
@@ -2607,38 +2596,6 @@ function App() {
                     <ChevronRight
                       size={18}
                       className="text-on-surface-variant/40"
-                    />
-                  </button>
-                      </div>
-                    )}
-
-                    {settingsCategory === "account" && (
-                      <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <h3 className="font-headline font-bold text-lg mb-2">App Preferences</h3>
-                  <button
-                    onClick={() => {
-                      setActiveTab("dashboard");
-                      setOnboardingOpen(true);
-                      toast.success("Opening app guide…");
-                    }}
-                    className="w-full flex items-center justify-between p-5 bg-gradient-to-r from-primary/[0.04] to-transparent hover:from-primary/[0.08] hover:to-primary/[0.02] rounded-2xl transition-all border border-primary/10 group shadow-sm shadow-primary/[0.02]"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
-                        <Sparkles size={18} className="animate-pulse" />
-                      </div>
-                      <div className="text-left">
-                        <p className="font-bold text-on-surface">
-                          App guide
-                        </p>
-                        <p className="text-xs text-on-surface-variant">
-                          Learn how to use your dashboard.
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight
-                      size={18}
-                      className="text-primary/60"
                     />
                   </button>
                       </div>
@@ -3560,7 +3517,75 @@ function App() {
 
                     {settingsCategory === "preferences" && (
                       <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <h3 className="font-headline font-bold text-lg text-on-surface">Notifications & Appearance</h3>
+                        <h3 className="font-headline font-bold text-lg text-on-surface">Notifications</h3>
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Device notifications</h4>
+                  <div className="w-full flex items-center justify-between gap-3 p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                        <BellRing size={21} strokeWidth={2.2} aria-hidden="true"/>
+                      </div>
+                      <div className="text-left">
+                        <p className="font-bold text-on-surface">
+                          Push Notifications
+                        </p>
+                        <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
+                          {pushBusy ? "Updating device alerts…" : pushEnabled ? "Order alerts are on for this device. Orders also refresh while open." : typeof Notification === "undefined" ? "This browser does not support push notifications. Keep Orders open to receive updates." : Notification.permission === "denied" ? "Allow notifications in your browser and device settings, then turn push on again. Orders still refresh while open." : "Turn on order alerts once for this device. You can send a test to confirm they work."}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-label="LocalEats merchant push notifications"
+                      aria-checked={pushEnabled}
+                      aria-busy={pushBusy}
+                      disabled={pushBusy}
+                      onClick={() => {
+                        if (!pushEnabled) {
+                          void requestPushPermissions(user?.id, 'merchant');
+                        } else {
+                          void disablePushNotifications();
+                        }
+                      }}
+                      className={cn(
+                        "w-12 h-6 shrink-0 rounded-full transition-all relative disabled:opacity-50 disabled:cursor-wait",
+                        pushEnabled ? "bg-primary" : "bg-outline-variant",
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "absolute top-1 w-4 h-4 rounded-full bg-white transition-all",
+                          pushEnabled ? "left-7" : "left-1",
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  {pushEnabled && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-5 -mt-2">
+                      <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
+                        Test this device only. No customer order or payment is created.
+                      </p>
+                      <div className="relative z-10 flex flex-col items-end gap-2">
+                        <button type="button" disabled={pushBusy || pushTestState!=="idle"}
+                          onClick={scheduleMerchantPushTest}
+                          className="relative z-10 pointer-events-auto min-h-11 cursor-pointer rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-50"
+                          aria-label="Send a push notification test to this merchant device">
+                          {pushTestState==="countdown"?"Sending in 7 seconds…":pushTestState==="sending"?"Sending test notification…":"Send test notification"}
+                        </button>
+                        {pushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs font-medium leading-relaxed text-on-surface-variant">{pushTestStatus}</p>}
+                        <button type="button" disabled={localPushTestBusy || pushBusy}
+                          onClick={()=>{void testDeviceNotificationLocally();}}
+                          className="min-h-10 cursor-pointer rounded-xl border border-outline-variant/40 bg-surface-container-high px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+                          aria-label="Test local notifications on this device without Firebase">
+                          {localPushTestBusy?"Checking device alerts…":"Test device alert (browser only)"}
+                        </button>
+                        {localPushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs font-medium leading-relaxed text-on-surface-variant">{localPushTestStatus}</p>}
+                      </div>
+                    </div>
+                  )}
+
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Order sounds</h4>
                   <div className="w-full flex flex-col p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10">
                     <div className="flex items-center justify-between gap-3 w-full">
                       <div className="flex items-center gap-3 min-w-0">
@@ -3611,10 +3636,13 @@ function App() {
                       >
                         {/* Tone style selection */}
                         <div className="space-y-2">
-                          <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-                            Selected Alert Melody
-                          </label>
-                          <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
+                          <button type="button" aria-expanded={melodyOptionsOpen} aria-controls="alert-melody-options" onClick={()=>setMelodyOptionsOpen(!melodyOptionsOpen)}
+                            className="w-full min-h-11 flex items-center gap-2 text-left text-sm font-semibold text-on-surface">
+                            <Music2 size={20} className="text-primary shrink-0" aria-hidden="true"/> <span className="flex-1">Alert melody</span>
+                            <span className="text-xs text-on-surface-variant font-normal">{soundStyle==="calm"?"Calm Chime":soundStyle==="friendly"?"Cozy Bubble":"Success Sparkle"}</span>
+                            <ChevronRight size={17} className={cn("shrink-0 text-on-surface-variant",melodyOptionsOpen&&"rotate-90")} aria-hidden="true"/>
+                          </button>
+                          {melodyOptionsOpen&&<div id="alert-melody-options" className="grid grid-cols-1 lg:grid-cols-3 gap-2">
                             {[
                               { id: "calm" as const, label: "Calm Chime", desc: "Warm glass chords" },
                               { id: "friendly" as const, label: "Cozy Bubble", desc: "Cozy organic pop" },
@@ -3654,7 +3682,7 @@ function App() {
                                 </button>
                               );
                             })}
-                          </div>
+                          </div>}
                         </div>
 
                         {/* Volume Slider */}
@@ -3692,72 +3720,12 @@ function App() {
                     )}
                   </div>
 
-                  <div className="w-full flex items-center justify-between gap-3 p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300">
-                        <BellRing size={21} strokeWidth={2.2} aria-hidden="true"/>
                       </div>
-                      <div className="text-left">
-                        <p className="font-bold text-on-surface">
-                          Push Notifications
-                        </p>
-                        <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
-                          {pushBusy ? "Updating verified device registration…" : pushEnabled ? "Order alerts are on for this device. Orders also refresh while open." : typeof Notification === "undefined" ? "This browser does not support push notifications. Keep Orders open to receive updates." : Notification.permission === "denied" ? "Allow notifications in your browser and device settings, then turn push on again. Orders still refresh while open." : "Turn on order alerts once for this device. You can send a test to confirm they work."}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-label="LocalEats merchant push notifications"
-                      aria-checked={pushEnabled}
-                      aria-busy={pushBusy}
-                      disabled={pushBusy}
-                      onClick={() => {
-                        if (!pushEnabled) {
-                          void requestPushPermissions(user?.id, 'merchant');
-                        } else {
-                          void disablePushNotifications();
-                        }
-                      }}
-                      className={cn(
-                        "w-12 h-6 shrink-0 rounded-full transition-all relative disabled:opacity-50 disabled:cursor-wait",
-                        pushEnabled ? "bg-primary" : "bg-outline-variant",
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "absolute top-1 w-4 h-4 rounded-full bg-white transition-all",
-                          pushEnabled ? "left-7" : "left-1",
-                        )}
-                      />
-                    </button>
-                  </div>
+                    )}
 
-                  {pushEnabled && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 px-5 -mt-2">
-                      <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
-                        Test this device only. No customer order or payment is created.
-                      </p>
-                      <div className="relative z-10 flex flex-col items-end gap-2">
-                        <button type="button" disabled={pushBusy || pushTestState!=="idle"}
-                          onClick={scheduleMerchantPushTest}
-                          className="relative z-10 pointer-events-auto min-h-11 cursor-pointer rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-50"
-                          aria-label="Send a push notification test to this merchant device">
-                          {pushTestState==="countdown"?"Sending in 7 seconds…":pushTestState==="sending"?"Contacting Firebase…":"Send test notification"}
-                        </button>
-                        {pushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs font-medium leading-relaxed text-on-surface-variant">{pushTestStatus}</p>}
-                        <button type="button" disabled={localPushTestBusy || pushBusy}
-                          onClick={()=>{void testDeviceNotificationLocally();}}
-                          className="min-h-10 cursor-pointer rounded-xl border border-outline-variant/40 bg-surface-container-high px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
-                          aria-label="Test local notifications on this device without Firebase">
-                          {localPushTestBusy?"Checking device alerts…":"Test device alert (browser only)"}
-                        </button>
-                        {localPushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs font-medium leading-relaxed text-on-surface-variant">{localPushTestStatus}</p>}
-                      </div>
-                    </div>
-                  )}
-
+                    {settingsCategory === "appearance" && (
+                      <div className="space-y-4">
+                        <h3 className="font-headline font-bold text-lg text-on-surface">Appearance</h3>
                   <div className="w-full flex items-center justify-between gap-3 p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10">
                     <div className="flex items-center gap-3 min-w-0">
                       <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-on-surface">
@@ -3791,43 +3759,13 @@ function App() {
                   </div>
                       </div>
                     )}
-
-                    {settingsCategory === "account" && (
-                      <button type="button" onClick={()=>setActiveTab("payments")}
-                        className="w-full min-h-11 flex items-center justify-between gap-3 p-5 bg-surface-container-low hover:bg-surface-container-high rounded-2xl border border-outline-variant/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-                        <span className="flex items-center gap-3">
-                          <span className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><Wallet size={20} aria-hidden="true"/></span>
-                          <span className="text-left">
-                            <span className="block font-bold text-on-surface">Payments & Plans</span>
-                            <span className="block text-xs text-on-surface-variant">View your current plan and billing status</span>
-                          </span>
-                        </span>
-                        <ChevronRight size={18} className="text-on-surface-variant/60" aria-hidden="true"/>
-                      </button>
-                    )}
-
-                    {settingsCategory === "account" && (
-                      <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300 mt-8">
-                  <div className="w-full p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10"><LanguageSwitcher /></div>
-                  <button
-                    onClick={handleSignOut}
-                    className="w-full flex items-center justify-between p-5 bg-error/5 hover:bg-error/10 rounded-2xl transition-all border border-error/10 group"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-xl bg-error/10 flex items-center justify-center text-error group-hover:scale-110 transition-transform">
-                        <LogOut size={20} />
-                      </div>
-                      <div className="text-left">
-                        <p className="font-bold text-error">Sign Out</p>
-                        <p className="text-xs text-error/60">
-                          Logout from your account.
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight size={18} className="text-error/40" />
-                  </button>
+                    {settingsCategory === "language" && (
+                      <div className="space-y-4">
+                        <h3 className="font-headline font-bold text-lg text-on-surface">Language</h3>
+                        <div className="w-full p-5 bg-surface-container-low rounded-2xl border border-outline-variant/10"><LanguageSwitcher /></div>
                       </div>
                     )}
+
                   </div>
                 </div>
 
@@ -3855,7 +3793,7 @@ function App() {
               </div>
             )}
           </div>
-        <footer aria-label="Support and privacy" className="mt-4 flex flex-wrap items-center justify-center gap-x-4 border-t border-outline-variant/15 pt-2 text-xs font-semibold text-on-surface-variant">
+        <footer aria-label="Support and privacy" className={cn("mt-4 flex flex-wrap items-center justify-center gap-x-4 border-t border-outline-variant/15 pt-2 text-xs font-semibold text-on-surface-variant",activeTab==="settings"&&"hidden")}>
           <button type="button" className="min-h-11 px-2 inline-flex items-center gap-1.5" onClick={() => setShowHelp(true)}><HelpCircle size={16}/> Help & Tips</button>
           <button type="button" className="min-h-11 px-2 inline-flex items-center gap-1.5" onClick={() => setShowLegal(true)}>Legal & Privacy (POPIA)</button>
           <button type="button" className="min-h-11 px-2 inline-flex items-center gap-1.5" onClick={() => setIsDiagnosticOpen(true)}><Activity size={16}/> Diagnostics</button>

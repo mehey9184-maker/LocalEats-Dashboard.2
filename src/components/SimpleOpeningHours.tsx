@@ -46,7 +46,7 @@ export function SimpleOpeningHours({
         </span>
         <div>
           <h4 className="font-bold text-sm text-on-surface">Weekly opening hours</h4>
-          <p className="text-xs text-on-surface-variant">Editing unavailable</p>
+          <p className="text-xs text-on-surface-variant">View only</p>
         </div>
       </div>
       <div role="status" className="flex items-start gap-2 rounded-xl border border-outline-variant/15 bg-surface-container-high/40 p-3">
