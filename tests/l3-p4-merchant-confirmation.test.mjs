@@ -49,7 +49,7 @@ test("merchant controls never show an unconfirmed success on their first render"
  new Function("require","module","exports",bundle.outputFiles[0].text)(createRequire(import.meta.url),module,module.exports);
  const {PickupOrderActions}=module.exports;
  const markup=renderToStaticMarkup(React.createElement(PickupOrderActions,{order}));
- assert.match(markup,/Pickup changes are disabled pending database activation/);
+ assert.match(markup,/Pickup changes are paused/);
  assert.match(markup,/aria-describedby=/);
  assert.doesNotMatch(markup,/Shop service confirmed:/);
  assert.doesNotMatch(markup,/Awaiting handover/);

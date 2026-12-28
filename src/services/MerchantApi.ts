@@ -1,5 +1,5 @@
 import {beginMerchantCriticalWork} from "../utils/merchantUpdateGuard";
-import {merchantRequestDeadline} from "./merchantRequestDeadline";
+import {merchantRequestDeadline,retryTransientShopRead} from "./merchantRequestDeadline";
 import {createMerchantPickupRecovery} from "./merchantPickupRecovery";
 import {validateMerchantMenu} from "./merchantMenuPolicy";
 import {createMenuReadCache,verifiedMenuRevision} from "./menuReadCache";
@@ -459,7 +459,11 @@ export class MerchantApi {
     const generation=proofGeneration;
     if(pendingShopRead?.uid===uid && pendingShopRead.generation===generation)return pendingShopRead.task;
     menuProof=null;
-    const task=merchantRequestDeadline((signal,check)=>this.fetchMerchantShop(uid,signal,check),sessionCurrent(uid,generation)).then(shop=>{
+    const task=merchantRequestDeadline((signal,check)=>retryTransientShopRead(
+      ()=>this.fetchMerchantShop(uid,signal,check),check,
+      error=>error instanceof MerchantApiError && merchantReadBackoff.remaining("shop")===0 &&
+        ([502,503,504].includes(error.status??0) || (error.status===null && error.message==="Unable to reach the LocalEats merchant service."))
+    ),sessionCurrent(uid,generation)).then(shop=>{
       if(auth.currentUser?.uid!==uid||generation!==proofGeneration)throw new MerchantApiError("Your session changed. Verify shop again.");
       if(shop && shop.approval_status==="approved"){
         menuProof={uid,shop,time:Date.now()};

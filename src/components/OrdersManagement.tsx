@@ -2438,7 +2438,7 @@ Notes: "${order.notes || "None"}"
     {showOrderLoading&&loadingSkeleton}
     <OrderReadFreshContext.Provider value={canUseVerifiedOrders}>
     <div hidden={showOrderLoading} className="space-y-2 md:space-y-3">
-      <div className="flex flex-col md:flex-row md:items-center gap-2">
+      <div className={compactView?"hidden md:flex md:items-center gap-2":"flex flex-col md:flex-row md:items-center gap-2"}>
       {compactAvailable&&<div role="group" aria-label="Choose Orders layout" className="flex w-fit max-w-full gap-1 rounded-2xl border border-outline-variant/15 bg-surface-container-low p-1">
         {([{id:"original",label:"A · Original",description:"Full cards"},{id:"compact",label:"B · Compact",description:"Quick view"}] as const).map(option=>
           <button key={option.id} type="button" aria-pressed={ordersView===option.id} onClick={()=>chooseOrdersView(option.id)}
@@ -2452,6 +2452,7 @@ Notes: "${order.notes || "None"}"
       {compactView ? (
       <OrdersFocusedWorkspace
         fixedCompact
+        onChooseOriginal={()=>chooseOrdersView("original")}
         shop={currentShop}
         realOrders={displayedOrders}
         fakeOrders={fakeOrders}

@@ -3,7 +3,7 @@ import {ChevronDown, ChevronUp, ShoppingBag} from "lucide-react";
 import {motion,AnimatePresence,useReducedMotion} from "framer-motion";
 import {isNamedTestShop,ticketItemSummary} from "../services/merchantPickupPresentation";
 import type {Shop,Order} from "../types";
-import {isPickupOrder,pickupPaymentLabel,merchantOrderReference} from "../services/merchantPickupPolicy";
+import {isPickupOrder,merchantOrderReference} from "../services/merchantPickupPolicy";
 import {PickupOrderActions} from "./PickupOrderActions";
 import {OrderArrival} from "./OrderArrival";
 import {OrderCustomerNote} from "./OrderCustomerNote";
@@ -28,47 +28,46 @@ const stageFor=(entry:BoardEntry):Stage=>{
 const money=(v:unknown)=>v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))?`R ${Number(v).toFixed(2)}`:"Amount unavailable";
 
 
-function RealOrderTicket({order,style,index,renderRealOrder,shop,expanded,onToggleExpanded}:{
- shop?:Shop|null;order:Order;style:OrderBoardStyle;index:number;renderRealOrder:(order:Order,index:number)=>React.ReactNode;expanded:boolean;onToggleExpanded:()=>void
+function RealOrderTicket({order,style,index,renderRealOrder,shop,expanded,onToggleExpanded,mobileCompact}:{
+ mobileCompact?:boolean;shop?:Shop|null;order:Order;style:OrderBoardStyle;index:number;renderRealOrder:(order:Order,index:number)=>React.ReactNode;expanded:boolean;onToggleExpanded:()=>void
 }){
  const roomy=style==="expediter";
  const pickup=isPickupOrder(order);
  const testShop=isNamedTestShop(shop,order);
- return <article data-testid="styled-real-order" className={
+ return <article data-testid="styled-real-order" data-mobile-ticket={mobileCompact||undefined} data-ticket-expanded={expanded||undefined} className={
    `min-w-0 overflow-hidden bg-surface-container-lowest border border-outline-variant/30 shadow-sm ${roomy?"p-3.5 rounded-2xl space-y-2.5":"p-2.5 rounded-xl space-y-1.5"}`
  }>
-   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0">
+   <div data-ticket-meta className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0">
      <div className="min-w-0">
        <p className="font-mono text-[12px] font-bold text-slate-900 dark:text-zinc-100 break-all">#{pickup ? merchantOrderReference(order) : String(order.id).slice(-9).toUpperCase()}</p>
        {testShop&&<p className="text-[11px] font-bold text-amber-800 dark:text-amber-200">TEST SHOP · simulation</p>}
        {roomy&&<p className="text-[11px] font-semibold text-on-surface-variant mt-1">{pickup?"Counter pickup":"Existing order"}</p>}
      </div>
-     {!expanded&&<OrderArrival createdAt={order.created_at} status={order.status}/>}
+     {!expanded&&<OrderArrival createdAt={order.created_at} status={order.status} compactAge={mobileCompact}/>}
    </div>
-   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0">
+   <div data-ticket-customer className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0">
      <p className={`min-w-0 [overflow-wrap:anywhere] text-slate-900 dark:text-zinc-100 font-headline font-extrabold ${roomy?"text-[15px]":"text-sm"}`}>{order.customer_name||"Customer"}</p>
      <p className="font-bold tabular-nums text-right text-slate-900 dark:text-zinc-100 text-[14px] max-w-[7rem] [overflow-wrap:anywhere]">{money(order.total_price)}</p>
    </div>
-   <p className={`text-on-surface-variant font-semibold [overflow-wrap:anywhere] ${roomy?"text-xs":"text-[11px]"}`}>
+   <p data-ticket-items className={`text-on-surface-variant font-semibold [overflow-wrap:anywhere] ${roomy?"text-xs":"text-[11px]"}`}>
      <ShoppingBag size={12} className="inline-block mr-1" aria-hidden="true"/>{ticketItemSummary(order)}
    </p>
    <OrderCustomerNote order={order} compact={!roomy}/>
-   {pickup && !expanded ? <div className={roomy?"rounded-xl bg-surface-container-low/50 p-2":"rounded-lg bg-surface-container-low/50 p-1.5"}>
-     {!roomy&&<p className="text-[12px] font-medium text-on-surface-variant mb-1">{testShop?(order.payment_status==="paid"?"Simulated payment confirmed":"Simulated payment pending"):pickupPaymentLabel(order)}</p>}
-     <PickupOrderActions order={order} compact={!roomy} testShop={testShop}/>
+   {pickup && !expanded ? <div data-ticket-status className={roomy?"rounded-xl bg-surface-container-low/50 p-2":"rounded-lg bg-surface-container-low/50 p-1.5"}>
+     <PickupOrderActions order={order} compact={!roomy} testShop={testShop} mobileCompact={mobileCompact}/>
    </div>:!pickup && !expanded ? <span className="text-[11px] text-on-surface-variant">Existing order · view details</span> : null}
    {expanded&&<div className="border-t border-outline-variant/15 pt-3 min-w-0" onClick={e=>e.stopPropagation()}>
      {renderRealOrder(order,index)}
    </div>}
-   <button type="button" onClick={onToggleExpanded} aria-expanded={expanded}
+   <button data-ticket-details type="button" onClick={onToggleExpanded} aria-expanded={expanded}
      className="inline-flex items-center justify-between w-full gap-1 min-h-11 text-[13px] font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-     {expanded?"Hide details":"View details"}{expanded?<ChevronUp size={13}/>:<ChevronDown size={13}/>}
+     {expanded?"Hide details":mobileCompact?"Details":"View details"}{expanded?<ChevronUp size={13}/>:<ChevronDown size={13}/>}
    </button>
  </article>;
 }
 
-export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onDemoAction,renderRealOrder,stageFilter,shop,ordersVerified=false}:{
- shop?:Shop|null;entries:BoardEntry[];completedEntries?:BoardEntry[];style:OrderBoardStyle;
+export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onDemoAction,renderRealOrder,stageFilter,shop,ordersVerified=false,mobileCompact=false}:{
+ mobileCompact?:boolean;shop?:Shop|null;entries:BoardEntry[];completedEntries?:BoardEntry[];style:OrderBoardStyle;
  viewMode:"active"|"history";onDemoAction:PreviewTestPickupAction;
  renderRealOrder:(order:Order,index:number)=>React.ReactNode;
  stageFilter:"all"|"pending"|"preparing"|"ready";ordersVerified?:boolean;
@@ -104,7 +103,7 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
  },[allEntries]);
 
  const renderEntry=(entry:BoardEntry,index:number)=><motion.div key={`${entry.kind}:${entry.order.id}`} data-order-ticket={entry.order.id} layout={reduced?false:"position"} initial={reduced?false:{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,transition:{duration:reduced?0:0.18}}} transition={{layout:{duration:reduced?0:0.5,ease:[0.4,0,0.2,1]},opacity:{duration:reduced?0:0.18},y:{duration:reduced?0:0.22}}} className="min-w-0 relative">
-  {entry.kind==="fake"?<PreviewFakeOrderCard order={entry.order} onDemoAction={onDemoAction} variant={style}/>:<RealOrderTicket order={entry.order} style={style} index={index} renderRealOrder={renderRealOrder} shop={shop} expanded={expandedIds.has(entry.order.id)} onToggleExpanded={()=>toggleExpanded(entry.order.id)}/>}
+  {entry.kind==="fake"?<PreviewFakeOrderCard order={entry.order} onDemoAction={onDemoAction} variant={style}/>:<RealOrderTicket order={entry.order} style={style} index={index} renderRealOrder={renderRealOrder} shop={shop} mobileCompact={mobileCompact} expanded={expandedIds.has(entry.order.id)} onToggleExpanded={()=>toggleExpanded(entry.order.id)}/>}
  </motion.div>;
 
  if(viewMode==="history"){
@@ -124,7 +123,7 @@ export function OrdersStyleBoard({entries,completedEntries=[],style,viewMode,onD
    </section>;
  }
 
- const shownLanes=stageFilter==="all"?LANES:LANES.filter(l=>l.key===stageFilter);
+ const shownLanes=stageFilter==="all"?(mobileCompact?LANES.filter(l=>l.key!=="fulfilled"):LANES):LANES.filter(l=>l.key===stageFilter);
  return <section data-testid="dual-style-kanban" data-style={style} className="min-w-0 space-y-2">
    <div className={`grid min-w-0 items-start grid-cols-1 ${shownLanes.length===1?"":"md:grid-cols-2 2xl:grid-cols-4"} ${compact?"gap-2 lg:gap-3":"gap-3 lg:gap-4"}`}>
      {shownLanes.map(lane=>{

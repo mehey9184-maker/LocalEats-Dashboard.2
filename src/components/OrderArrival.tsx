@@ -31,7 +31,7 @@ function subscribe(listener:()=>void){
 }
 const snapshot=()=>now;
 const noSubscribe=()=>()=>{};
-export const OrderArrival=memo(function OrderArrival({createdAt,status}:{createdAt:string|undefined;status:string}){
+export const OrderArrival=memo(function OrderArrival({createdAt,status,compactAge=false}:{createdAt:string|undefined;status:string;compactAge?:boolean}){
  const [mountedAt]=useState(()=>Date.now());
  const terminal=status==="completed"||status==="cancelled";
  const clock=useSyncExternalStore(terminal?noSubscribe:subscribe,snapshot,snapshot);
@@ -39,7 +39,7 @@ export const OrderArrival=memo(function OrderArrival({createdAt,status}:{created
  const details=orderArrival(createdAt,status,timestamp);
  const dayLabel=ticketDayLabel(createdAt,timestamp);
  return <div className="min-w-0 max-w-[6.5rem] text-right text-on-surface-variant text-[11px] font-semibold tabular-nums leading-4" data-testid="order-arrival">
-  <span className="flex items-start justify-end gap-1 [overflow-wrap:anywhere]"><Clock size={12} className="shrink-0" aria-hidden="true"/>{details?<time dateTime={createdAt}>Arrived {dayLabel==="Today"?"today, ":""}{details.arrival} SAST</time>:"Time unavailable"}</span>
+  <span className={compactAge&&details?.elapsed?"sr-only":"flex items-start justify-end gap-1 [overflow-wrap:anywhere]"}><Clock size={12} className="shrink-0" aria-hidden="true"/>{details?<time dateTime={createdAt}>Arrived {dayLabel==="Today"?"today, ":""}{details.arrival} SAST</time>:"Time unavailable"}</span>
   {dayLabel==="Earlier"&&<span className="block text-amber-800 dark:text-amber-200">Earlier order</span>}
   {details?.elapsed&&<span className="block font-bold text-on-surface">{details.elapsed}</span>}
  </div>;

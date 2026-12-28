@@ -115,6 +115,7 @@ interface MenuManagementProps {
   shops: Shop[];
   user: User | null;
   menuSnapshot: MerchantMenuSnapshot<MenuItem>;
+  onRetryMenu: () => void;
   isBackgroundSyncing?:boolean;
 }
 
@@ -122,6 +123,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   shops,
   user,
   menuSnapshot,
+  onRetryMenu,
   isBackgroundSyncing=false,
 }) => {
 
@@ -188,7 +190,6 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   const selectedMenuScope=merchantMenuScope(user?.id,selectedMenuShopId);
   const visibleMenu=selectMerchantMenuSnapshot(selectedMenuScope,menuSnapshot);
   const items=visibleMenu.items;
-  const menuError=visibleMenu.state==="failed"?"Unable to load menu. Refresh the dashboard or try again.":null;
   const isMenuLoading=visibleMenu.state==="loading";
   const [activeMenuSection, setActiveMenuSection] = useState<"list" | "form">("list");
 
@@ -558,7 +559,14 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
   return (
     <div className="w-full space-y-6">
       {activeMenuSection==="list"&&<p className="text-xs text-on-surface-variant" role="status">{editableShop?(editableShop.menu_photos_enabled===true?"Edit items, prices, availability and photos. Stock and dietary editing are not available yet.":"Edit items, prices and availability. Photos, stock and dietary editing are not available yet."):"Menu is read-only until secure menu editing is enabled for your shop."}</p>}
-      {menuError && <p role="alert" className="text-sm font-semibold text-error">{menuError}</p>}
+      {visibleMenu.state==="failed" && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-container-low p-3">
+          <p className="text-sm font-semibold text-error">Menu could not be verified. Check your connection and try again.</p>
+          <button type="button" onClick={onRetryMenu} className="min-h-[44px] rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary">
+            Retry menu
+          </button>
+        </div>
+      )}
       {/* Background Revalidating Indicator */}
       {isBackgroundSyncing && (
         <div className="flex items-center justify-between p-2.5 px-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-on-surface-variant text-[13px] font-semibold">
@@ -585,7 +593,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             onClick={handleAdd}
-            disabled={!editableShop}
+            disabled={!editableShop || visibleMenu.state!=="ready"}
             className="min-h-[44px] flex-1 sm:flex-none px-4 py-2.5 rounded-[14px] bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 transition-all cursor-pointer"
           >
             <Plus size={16} />
@@ -695,7 +703,7 @@ export const MenuManagement: React.FC<MenuManagementProps> = ({
               <RotateCw size={32} className="animate-spin text-primary mx-auto" />
               <p className="text-xs font-bold text-on-surface-variant">Loading menu…</p>
             </div>
-          ) : visibleMenu.state==="failed"?(<p className="text-sm text-on-surface-variant px-2">Menu could not be verified. Try refreshing from the dashboard.</p>):filteredItems.length === 0 ? (
+          ) : visibleMenu.state==="failed" ? null : filteredItems.length === 0 ? (
             <div className="py-16 text-center space-y-3 bg-surface-container-lowest rounded-3xl border border-outline-variant/15 p-6">
               <UtensilsCrossed size={40} className="text-on-surface-variant/40 mx-auto" />
               <h3 className="font-extrabold text-base text-on-surface">

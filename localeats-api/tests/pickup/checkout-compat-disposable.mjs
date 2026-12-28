@@ -9,6 +9,8 @@ import {once} from "node:events";
 if(process.env.PICKUP_TEST_ISOLATED!=="1" || Object.keys(process.env).some(k=>/^(DATABASE_URL|SUPABASE_|FIREBASE_|PGHOST|PGDATABASE|VERCEL_ENV)/.test(k)))throw Error("Only disposable local rehearsal allowed.");
 const modulePath=process.env.EMBEDDED_PG_MODULE,customerPath=process.env.CUSTOMER_PICKUP_CLIENT;
 if(!modulePath||!path.isAbsolute(modulePath)||!customerPath||!path.isAbsolute(customerPath))throw Error("Explicit local fixture modules required.");
+const vendorNight=process.env.PICKUP_FIXTURE_NIGHT==="1";
+const pilotShop=vendorNight?"demo-vendor-africa":"shop-my-kota-ivory-park";
 const root=fileURLToPath(new URL("../../../",import.meta.url));
 const port=56000+(process.pid%700),dir=path.join(os.tmpdir(),"le-checkout-contract-"+process.pid);
 const {default:EmbeddedPostgres}=await import(pathToFileURL(modulePath).href);
@@ -28,9 +30,9 @@ try{
  // Synthetic base schema omits this optional existing storefront field.
  await setup.query("alter table public.shops add column logo_url text");
  // Existing contract requires the configured test shop ID; all contents here are fictional.
- await setup.query("insert into public.shops(id,owner_id,name,location,is_active,approval_status,lat,lng) values($1,$2,$3,$4,true,'approved',-26,28)",["shop-my-kota-ivory-park","fixture-merchant","Synthetic kitchen","Tembisa synthetic fixture"]);
- await setup.query("update public.shops set pickup_payment_methods=ARRAY['cash','card_machine'] where id=$1",["shop-my-kota-ivory-park"]);
- await setup.query("insert into public.menu_items values($1,$2,$3,30,true)",["fixture-meal","shop-my-kota-ivory-park","Fixture meal"]);
+ await setup.query("insert into public.shops(id,owner_id,name,location,is_active,approval_status,lat,lng) values($1,$2,$3,$4,true,'approved',-26,28)",[pilotShop,"fixture-merchant","Synthetic kitchen","Tembisa synthetic fixture"]);
+ await setup.query("update public.shops set pickup_payment_methods=ARRAY['cash','card_machine'] where id=$1",[pilotShop]);
+ await setup.query("insert into public.menu_items values($1,$2,$3,30,true)",["fixture-meal",pilotShop,"Fixture meal"]);
  const {authAdmin}=await import("../../dist/lib/firebaseAdmin.js");
  const {supabaseAdmin}=await import("../../dist/lib/supabaseAdmin.js");
  const {createApiApp}=await import("../../dist/server.js");
@@ -103,15 +105,50 @@ try{
  };
  // Mutation flag exists only in this fresh process with no remote DB settings.
  process.env.PICKUP_WRITES_ENABLED="false";
- process.env.PICKUP_TEST_CUSTOMER_UID="fixture-customer";
+ if(vendorNight){
+  process.env.PICKUP_VENDOR_PILOT_ENABLED="true";
+  process.env.PICKUP_VENDOR_PILOT_SHOP_ID=pilotShop;
+  process.env.PICKUP_VENDOR_PILOT_CUSTOMER_UID="fixture-customer";
+ }else process.env.PICKUP_TEST_CUSTOMER_UID="fixture-customer";
  const app=createApiApp();server=app.listen(0,"127.0.0.1");await once(server,"listening");
  const base="http://127.0.0.1:"+server.address().port;
  const customer=customerClient(base,async()=>"fixture-customer"),merchant=merchantClient(base,async()=>"fixture-merchant"),other=customerClient(base,async()=>"fixture-other");
- const intent={contract_version:"pickup-v1",idempotency_key:crypto.randomUUID(),shop_id:"shop-my-kota-ivory-park",items:[{menu_item_id:"fixture-meal",quantity:2}],delivery_type:"collection",delivery_schedule_mode:"standard",payment_method:"cash",customer_details:{name:"Fixture person",phone:"+27712345678"},launch_location:{lat:-26,lng:28}};
+ const intent={contract_version:"pickup-v1",idempotency_key:crypto.randomUUID(),shop_id:pilotShop,items:[{menu_item_id:"fixture-meal",quantity:2}],delivery_type:"collection",delivery_schedule_mode:"standard",payment_method:"cash",customer_details:{name:"Fixture person",phone:"+27712345678"},launch_location:{lat:-26,lng:28}};
  const denied=await customer.quote(intent);assert.equal(denied.quote.can_submit,false);
  const accepted={...intent,consent:{currency:"ZAR",total_minor:denied.quote.total_minor,pricing_fingerprint:denied.quote.pricing_fingerprint}};
  await assert.rejects(()=>customer.reserveRecovery({revision:0,request:accepted}),e=>e.status===503);
  process.env.PICKUP_WRITES_ENABLED="true"; // loopback fixture only
+ let closeAfterHours;
+ if(vendorNight){
+  const idS=intent.shop_id;
+  const sched=(await setup.query("select shop_schedule_open('08:00','17:00', '2026-12-27 22:30:00+02') night, shop_schedule_open('08:00','17:00', '2026-12-28 12:00:00+02') as daytime, shop_schedule_open('21:00','03:00', '2026-12-28 01:00:00+02') overnight")).rows[0];
+  assert.deepEqual(sched,{night:false,daytime:true,overnight:true});
+  // The clock is isolated via explicit SAST instants. Constrain the synthetic shop schedule outside the current hour.
+  const prior=(await setup.query("update shops set opening_time=to_char((now() at time zone 'Africa/Johannesburg')+interval '3 hours','HH24:MI'), closing_time=to_char((now() at time zone 'Africa/Johannesburg')+interval '4 hours','HH24:MI') where id=$1 returning availability_revision",[idS])).rows[0];
+  const toggle=async(who,open,confirmed,revision)=>(await setup.query('select public.merchant_set_availability($1,$2,$3,$4,$5) AS r',[who,idS,open,confirmed,revision])).rows[0].r;
+  await assert.rejects(()=>customer.quote(intent),e=>e.code==='SHOP_UNAVAILABLE');
+  await assert.rejects(()=>toggle('fixture-other',true,true,prior.availability_revision),/FORBIDDEN/);
+  await assert.rejects(()=>toggle('fixture-merchant',true,false,prior.availability_revision),/OUTSIDE_HOURS_CONFIRMATION_REQUIRED/);
+  const ov=await toggle('fixture-merchant',true,true,prior.availability_revision);
+  assert.equal(ov.effective_is_active,true);
+  assert.equal((await setup.query("select shop_effective_open(s,availability_override_until+interval '2 seconds') is_open from shops s where id=$1",[idS])).rows[0].is_open,false);
+  await assert.rejects(()=>customer.quote({...intent,launch_location:{lat:-26.05,lng:28}}), e=>e.code==="OUTSIDE_PICKUP_RADIUS");
+  assert.equal((await customer.quote({...intent,launch_location:{lat:-26.03,lng:28}})).quote.can_submit,true);
+  assert.equal((await other.quote(intent)).quote.can_submit,false);
+  const otherOrder={...intent,shop_id:"shop",items:[{menu_item_id:"item",quantity:1}]};
+  const oquote=(await customer.quote(otherOrder)).quote;
+  assert.equal(oquote.can_submit,false);
+  const offShop={...otherOrder,consent:{currency:"ZAR",total_minor:oquote.total_minor,pricing_fingerprint:oquote.pricing_fingerprint}};
+  await assert.rejects(()=>customer.reserveRecovery({revision:0,request:offShop}),e=>e.code==="PICKUP_TEST_NOT_ALLOWED");
+  await assert.rejects(()=>customer.create(offShop),e=>e.code==="PICKUP_TEST_NOT_ALLOWED");
+  console.log("PASS: SAST daytime, night and overnight, closed quote denied, wrong owner and unconfirmed after-hours rejected, 1h override expiry, ~3.34 km vs ~5.56 km, unselected shop quote/reservation/creation denied, other customer denied");
+  closeAfterHours=async()=>{
+   const closed=await toggle('fixture-merchant',false,false,ov.availability_revision);
+   assert.equal(closed.effective_is_active,false);assert.equal(closed.availability_override_until,null);
+   await assert.rejects(()=>customer.quote(intent),e=>e.code==='SHOP_UNAVAILABLE');
+   assert.equal((await setup.query("select count(*)::int n from orders where shop_id <> $1 and user_id='fixture-customer'",[idS])).rows[0].n,0);
+  };
+ }
  const q=(await customer.quote(intent)).quote;assert.equal(q.can_submit,true);assert.equal(q.total_minor,6000);assert.equal(q.service_fee_minor,0);
  const initial=await customer.recovery();assert.equal(initial.phase,"clear");
  const reserved=await customer.reserveRecovery({revision:initial.revision,request:accepted});assert.equal(reserved.phase,"reserved");
@@ -166,7 +203,14 @@ try{
  const cardFinal=await fresh.order(cardId);assert.equal(cardFinal.order.status,"collected");assert.equal(cardFinal.order.payment_method,"card_machine");assert.equal(cardFinal.order.total_price,70);
  assert.equal((await setup.query("select count(*)::int n from public.orders where idempotency_key=$1",[newIntent.idempotency_key])).rows[0].n,1);
  assert.equal((await setup.query("select count(*)::int n from public.orders where create_intent_hash is not null and (delivery_type<>'collection' or rider_id is not null or delivery_status<>'none')")).rows[0].n,0);
+ if(process.env.PICKUP_BROWSER_TEST==="1"){
+  const {runPickupBrowser}=await import("./browser-checkout.mjs");
+  await runPickupBrowser({base,root,customerPath,pilotShop,setup});
+ }
+ if(closeAfterHours)await closeAfterHours();
  process.env.PICKUP_WRITES_ENABLED="false";
+ assert.equal((await fresh.order(cardId)).order.status,'collected');
+ if(vendorNight)console.log("PASS: shop closed, override cleared, no test purchases at other shops, writes off and receipt still readable");
  console.log("PASS: changed price rejected with no new order; explicit discard and fresh R70 consent; second intentional order collected after physical-card confirmation. Local mutation flag turned off.");
  console.log("PASS: both actual client adapters + actual API routes + PostgreSQL, no real account/provider/hosted order.");
 }catch(e){console.error(e instanceof Error?e.message:"Rehearsal failed");process.exitCode=1;}

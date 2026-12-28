@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from "react";
+import React, {useMemo, useState, useSyncExternalStore} from "react";
 import {motion, useReducedMotion} from "framer-motion";
 import {Bell, ChevronDown, ClipboardList, Clock3, MoreHorizontal, RefreshCw, Search, ShieldCheck, X} from "lucide-react";
 import {compactOrderMatchesSearch,compactCompletedEntries,compactVisibleRealOrders} from "../services/merchantOrderPresentation";
@@ -16,6 +16,7 @@ type Entry = BoardEntry;
 
 interface OrdersFocusedWorkspaceProps {
   fixedCompact?:boolean;
+  onChooseOriginal?:()=>void;
   shop?:Shop|null;
   realOrders: Order[];
   fakeOrders: PreviewTestPickupOrder[];
@@ -66,6 +67,9 @@ const compareEntries=(sort:SortMode)=>(a:Entry,b:Entry)=>{
   return pa-pb||dateValue(a)-dateValue(b);
 };
 
+// The responsive choice changes presentation/export scope only. It does not authorize writes.
+const watchSmallPhone=(listener:()=>void)=>{const media=window.matchMedia("(max-width: 767px)");media.addEventListener("change",listener);return()=>media.removeEventListener("change",listener);};
+const smallPhone=()=>typeof window!=="undefined"&&window.matchMedia("(max-width: 767px)").matches;
 export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
   const {
     realOrders,fakeOrders,onDemoAction,incoming,onSimulate,onSimulateBatch,onClear,styleStorageKey,completedRealOrders,viewMode,onViewModeChange,
@@ -73,6 +77,7 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
     soundAlerts,setSoundAlerts,kitchenMode,setKitchenMode,maxConcurrentOrders,setMaxConcurrentOrders,
     startDate,endDate,setStartDate,setEndDate
   }=props;
+  const mobileCompact=useSyncExternalStore(watchSmallPhone,smallPhone,()=>false)&&props.fixedCompact===true;
   const [stage,setStage]=useState<Stage>("all");
   const [sort,setSort]=useState<SortMode>("priority");
   const [search,setSearch]=useState("");
@@ -121,7 +126,8 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
     ...fakeOrders.filter(order=>order.status==="completed")
       .map(order=>({kind:"fake" as const,order}))
   ],stage,viewMode,search).sort(compareEntries(sort)),[completedRealOrders,fakeOrders,stage,viewMode,search,sort]);
-  const matchingRealOrders=compactVisibleRealOrders(filtered,completedEntries);
+  const visibleCompletedEntries=mobileCompact?[]:completedEntries;
+  const matchingRealOrders=compactVisibleRealOrders(filtered,visibleCompletedEntries);
   // Actual pagination belongs to OrdersStyleBoard; duplicate page calculations were dead.
 
   const enterView=(mode:ViewMode)=>{setStage("all");onViewModeChange(mode);setSort(mode==="active"?"priority":"newest");};
@@ -130,9 +136,32 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
   const realActive=realOrders.length;
   const fakeActive=activeFake.length;
   const commonFocus="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  const toolsContent=(mobile:boolean)=><>
+    {mobile&&<>
+      <button type="button" className="lemo-tool-button" onClick={onRefresh}>Refresh saved orders</button>
+      {props.onChooseOriginal&&<button type="button" className="lemo-tool-button" onClick={props.onChooseOriginal}>Layout: A · Original</button>}
+      <label className="lemo-tool-row"><span>Sort orders</span><select value={sort} onChange={e=>setSort(e.target.value as SortMode)} aria-label="Sort orders" className="min-h-11 rounded-lg bg-surface-container-low px-2 text-xs font-semibold text-on-surface"><option value="priority">Priority</option><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="highest">Highest R</option></select></label>
+      <PreviewFakeOrderTrigger incoming={incoming} count={fakeOrders.length} onSimulate={testArrival} onClear={onClear}/>
+    </>}
+                <p className="text-[10px] font-black uppercase tracking-wider text-on-surface-variant">Secondary tools</p>
+                {isTestPreview&&<button type="button" onClick={testBatch} className="w-full rounded-lg text-left px-3 py-2 text-xs font-bold bg-amber-50 text-amber-900 hover:bg-amber-100 dark:bg-amber-950/20 dark:text-amber-100">Test busy queue · +24 FAKE orders</button>}
+                <button type="button" disabled={!props.canExport} onClick={()=>onExportCSV(matchingRealOrders)} className="w-full rounded-lg text-left px-3 py-2 text-xs font-semibold hover:bg-surface-container-low">Spreadsheet · matching orders</button>
+                <button type="button" disabled={!props.canExport} onClick={onExportJSON} className="w-full rounded-lg text-left px-3 py-2 text-xs font-semibold hover:bg-surface-container-low">Backup loaded orders</button>
+                <label className="flex items-center justify-between gap-3 text-xs font-semibold p-2"><span>Sound alerts</span>
+                  <input type="checkbox" checked={soundAlerts} onChange={e=>setSoundAlerts(e.target.checked)} className="accent-primary w-4 h-4"/>
+                </label>
+                <label className="flex items-center justify-between gap-3 text-xs font-semibold p-2"><span>Kitchen mode</span>
+                  <input type="checkbox" checked={kitchenMode} onChange={e=>setKitchenMode(e.target.checked)} className="accent-primary w-4 h-4"/>
+                </label>
+                <label className="block text-xs font-semibold px-2">Legacy order limit (not pickup): {maxConcurrentOrders}
+                  <input type="range" min="1" max="50" value={maxConcurrentOrders} onChange={e=>setMaxConcurrentOrders(Number(e.target.value))} className="w-full accent-primary mt-2"/>
+                </label>
+
+  </>;
   return (
-    <main data-testid="orders-focused-workspace" className="space-y-3 md:space-y-4 pb-28 md:pb-10 min-w-0 max-w-full">
-      <div className="rounded-[1.4rem] border border-outline-variant/10 bg-surface-container-lowest dark:bg-zinc-950 px-3 py-3 sm:px-5 sm:py-4 shadow-sm space-y-3">
+    <main data-testid="orders-focused-workspace" className="space-y-3 md:space-y-4 pb-28 md:pb-10 min-w-0 max-w-full" data-mobile-compact={mobileCompact||undefined}>
+      {mobileCompact&&<header data-mobile-compact-toolbar className="lemo-toolbar"><h1>{viewMode==="active"?"Orders":"History"}</h1><button type="button" className="lemo-control lemo-search" onClick={()=>setShowSearch(!showSearch)} aria-label={showSearch?"Close order search":"Search orders"} aria-expanded={showSearch}>{showSearch?<X size={18}/>:<Search size={18}/>}</button><button type="button" className="lemo-control" onClick={()=>enterView(viewMode==="active"?"history":"active")}>{viewMode==="active"?"History":"Orders"}</button><details className="lemo-tools"><summary className="lemo-control">Tools <ChevronDown size={13}/></summary><div className="lemo-tools-panel">{toolsContent(true)}</div></details></header>}
+      {!mobileCompact&&<div className="rounded-[1.4rem] border border-outline-variant/10 bg-surface-container-lowest dark:bg-zinc-950 px-3 py-3 sm:px-5 sm:py-4 shadow-sm space-y-3">
         <div className="flex flex-wrap justify-between items-center gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -187,26 +216,12 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
               <summary className={`list-none cursor-pointer min-h-9 inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/20 px-2.5 text-xs font-bold text-on-surface select-none ${commonFocus}`}>
                 <MoreHorizontal size={16} aria-hidden="true"/> Tools <ChevronDown size={12} aria-hidden="true"/>
               </summary>
-              <div className="absolute z-30 right-0 top-full mt-2 w-64 max-w-[80vw] bg-surface-container-lowest border border-outline-variant/20 rounded-xl shadow-xl p-3 space-y-2">
-                <p className="text-[10px] font-black uppercase tracking-wider text-on-surface-variant">Secondary tools</p>
-                {isTestPreview&&<button type="button" onClick={testBatch} className="w-full rounded-lg text-left px-3 py-2 text-xs font-bold bg-amber-50 text-amber-900 hover:bg-amber-100 dark:bg-amber-950/20 dark:text-amber-100">Test busy queue · +24 FAKE orders</button>}
-                <button type="button" disabled={!props.canExport} onClick={()=>onExportCSV(matchingRealOrders)} className="w-full rounded-lg text-left px-3 py-2 text-xs font-semibold hover:bg-surface-container-low">Spreadsheet · matching orders</button>
-                <button type="button" disabled={!props.canExport} onClick={onExportJSON} className="w-full rounded-lg text-left px-3 py-2 text-xs font-semibold hover:bg-surface-container-low">Backup loaded orders</button>
-                <label className="flex items-center justify-between gap-3 text-xs font-semibold p-2"><span>Sound alerts</span>
-                  <input type="checkbox" checked={soundAlerts} onChange={e=>setSoundAlerts(e.target.checked)} className="accent-primary w-4 h-4"/>
-                </label>
-                <label className="flex items-center justify-between gap-3 text-xs font-semibold p-2"><span>Kitchen mode</span>
-                  <input type="checkbox" checked={kitchenMode} onChange={e=>setKitchenMode(e.target.checked)} className="accent-primary w-4 h-4"/>
-                </label>
-                <label className="block text-xs font-semibold px-2">Legacy order limit (not pickup): {maxConcurrentOrders}
-                  <input type="range" min="1" max="50" value={maxConcurrentOrders} onChange={e=>setMaxConcurrentOrders(Number(e.target.value))} className="w-full accent-primary mt-2"/>
-                </label>
-
-              </div>
+              <div className="absolute z-30 right-0 top-full mt-2 w-64 max-w-[80vw] bg-surface-container-lowest border border-outline-variant/20 rounded-xl shadow-xl p-3 space-y-2">{toolsContent(false)}</div>
             </details>
           </div>
         </div>
-      </div>
+      </div>}
+      {mobileCompact&&isNamedTestShop(props.shop)&&<p className="text-xs font-bold text-amber-800 dark:text-amber-200">TEST SHOP · saved test orders, not food sales</p>}
 
       {isTestPreview ? (
         <details className="rounded-xl bg-amber-50/75 dark:bg-amber-950/15 border border-amber-200/60 px-3 py-2 text-xs text-amber-950 dark:text-amber-100">
@@ -217,13 +232,11 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
           <p className="pt-2 text-[11px] leading-relaxed">Fake tickets simulate Accept, Ready, payment and collection only on this page. Actual pickup and payment changes require separately approved database activation.</p>
         </details>
       ) : !pickupOrderingEnabled() ? (
-        <p role="status" className="rounded-xl border border-outline-variant/15 bg-surface-container-low px-3 py-2 text-xs text-on-surface-variant">
-          Pickup order, payment and collection changes are currently disabled. Existing orders remain available for viewing.
-        </p>
+        mobileCompact?<div data-mobile-global-pause className="lemo-warning"><span role="status">Orders paused · View only</span><details><summary>Why? <ChevronDown size={13}/></summary><p>Ordering, payment and collection changes are disabled. Saved orders can be viewed.</p></details></div>:<p role="status" className="rounded-xl border border-outline-variant/15 bg-surface-container-low px-3 py-2 text-xs text-on-surface-variant">Pickup order, payment and collection changes are currently disabled. Existing orders remain available for viewing.</p>
       ) : null}
 
       <div className="bg-surface-container-lowest dark:bg-zinc-950 border border-outline-variant/10 rounded-[1.4rem] p-3 sm:p-4 shadow-sm space-y-3 min-w-0">
-        <div className="flex items-center justify-between gap-2">
+        {!mobileCompact&&<div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-headline text-base sm:text-lg font-bold text-on-surface">{viewMode==="active"?"Kitchen queue":"Order history"}</h2>
             <p className="text-[11px] text-on-surface-variant">{viewMode==="active"?"Oldest new orders first · newest Ready first · SAST. All counts active orders.":isTestPreview?"Completed and cancelled orders, including labelled simulations":"Completed and cancelled orders"}</p>
@@ -233,7 +246,7 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
             className={`h-10 w-10 flex items-center justify-center rounded-xl bg-surface-container-low ${commonFocus}`}>
             {showSearch?<X size={17}/>:<Search size={17}/>}
           </button>
-        </div>
+        </div>}
         {showSearch&&<div className="flex gap-2 items-center rounded-xl border border-outline-variant/25 bg-surface-container-lowest px-3 py-2">
           <Search size={16} aria-hidden="true" className="text-on-surface-variant shrink-0"/>
           <input autoFocus type="search" aria-label="Search order ID, customer or product"
@@ -241,34 +254,35 @@ export function OrdersFocusedWorkspace(props:OrdersFocusedWorkspaceProps){
             placeholder="Search orders…" className="min-w-0 flex-1 bg-transparent text-sm text-on-surface outline-none"/>
         </div>}
         <div className="flex items-center justify-between gap-2 min-w-0">
-          {viewMode==="active"?<div role="group" aria-label="Queue status" className="flex min-w-0 overflow-x-auto gap-1.5 pb-1">
+          {viewMode==="active"?<div role="group" aria-label="Queue status" className={mobileCompact?"lemo-filters":"flex min-w-0 overflow-x-auto gap-1.5 pb-1"}>
             {([{key:"all",label:"All"},{key:"pending",label:"New"},{key:"preparing",label:"Preparing"},{key:"ready",label:"Ready"}] as const).map(item=>(
-              <button key={item.key} type="button" aria-pressed={stage===item.key}
+              <button key={item.key} data-order-stage={item.key} type="button" aria-pressed={stage===item.key} aria-label={mobileCompact?`${item.label} ${stageCounts[item.key]}`:undefined}
                 onClick={()=>{setStage(item.key);}}
-                className="le-compact-target shrink-0 text-xs font-bold">
-                <span className={`le-compact-visual border ${stage===item.key?"bg-primary text-on-primary border-primary":"bg-surface-container-low text-on-surface-variant border-transparent"}`}>{item.label} <span className={`ml-1 tabular-nums ${stage===item.key?"opacity-80":"opacity-60"}`}>{stageCounts[item.key]}</span></span>
+                className={mobileCompact?"lemo-filter":"le-compact-target shrink-0 text-xs font-bold"}>
+                {mobileCompact?<><span>{item.label}</span><b>{stageCounts[item.key]}</b></>:<span className={`le-compact-visual border ${stage===item.key?"bg-primary text-on-primary border-primary":"bg-surface-container-low text-on-surface-variant border-transparent"}`}>{item.label} <span className={`ml-1 tabular-nums ${stage===item.key?"opacity-80":"opacity-60"}`}>{stageCounts[item.key]}</span></span>}
               </button>
             ))}
           </div>:<div className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-variant">
             <Clock3 size={14} aria-hidden="true"/> Archived orders
           </div>}
-          <select value={sort} onChange={e=>setSort(e.target.value as SortMode)}
+          {!mobileCompact&&<select value={sort} onChange={e=>setSort(e.target.value as SortMode)}
             aria-label="Sort orders" className="shrink-0 max-w-[110px] sm:max-w-none rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold px-2 py-2 border border-outline-variant/10">
             <option value="priority">Priority</option>
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
             <option value="highest">Highest R</option>
-          </select>
+          </select>}
         </div>
         {viewMode==="history"&&<div className="flex flex-wrap gap-2 text-xs text-on-surface-variant">
           <label>From <input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} className="rounded-lg border border-outline-variant/20 px-2 py-1.5 bg-surface-container-lowest text-on-surface"/></label>
           <label>To <input type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} className="rounded-lg border border-outline-variant/20 px-2 py-1.5 bg-surface-container-lowest text-on-surface"/></label>
         </div>}
 
-        <div aria-live="polite" className="sr-only">{filtered.length+completedEntries.length} tickets match this filter, including browser samples if present. Display style: {boardStyle}.</div>
+        <div aria-live="polite" className="sr-only">{filtered.length+visibleCompletedEntries.length} tickets match this filter, including browser samples if present. Display style: {boardStyle}.</div>
         <OrdersStyleBoard
           entries={filtered}
-          completedEntries={completedEntries}
+          completedEntries={visibleCompletedEntries}
+          mobileCompact={mobileCompact}
           style={boardStyle}
           viewMode={viewMode}
           onDemoAction={onDemoAction}

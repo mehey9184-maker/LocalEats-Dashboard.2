@@ -9,7 +9,7 @@ import {pickupOrderingEnabled,type PickupAction} from "../services/merchantPicku
 import {pickupState,pickupPaymentLabel,pickupAmountLabel,merchantOrderReference} from "../services/merchantPickupPolicy";
 import {isMerchantPreviewSimulatorEnabled} from "../services/merchantPreviewSimulator";
 import {pickupPaymentMethodLabel,pickupPaymentConfirmationPrompt,pickupCollectionLabel} from "../services/merchantPickupPresentation";
-import {pickupNeedsUncollectedAttention,pickupUnpaidWaitingMinutes} from "../services/pickupNoShow";
+import {pickupNeedsUncollectedAttention,pickupWaitLabel} from "../services/pickupNoShow";
 import {OrderReadFreshContext} from "../services/merchantOrderReadContext";
 
 type SimulatedTransition = (action: PickupAction, extra: Record<string,unknown>) => Promise<void> | void;
@@ -22,7 +22,7 @@ function customerCallHref(order:{delivery_type?:unknown;id?:unknown;phone?:unkno
  return /^\+?\d{7,15}$/.test(phone)?`tel:${phone}`:null;
 }
 
-export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=false,queueSummary=false,testShop=false}:{order:Order|PreviewTestPickupOrder;onSimulate?:SimulatedTransition;compact?:boolean;recoveryOnly?:boolean;queueSummary?:boolean;testShop?:boolean}){
+export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=false,queueSummary=false,testShop=false,mobileCompact=false}:{order:Order|PreviewTestPickupOrder;onSimulate?:SimulatedTransition;compact?:boolean;recoveryOnly?:boolean;queueSummary?:boolean;testShop?:boolean;mobileCompact?:boolean}){
  const readFresh=useContext(OrderReadFreshContext);
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const [activeAction,setActiveAction]=useState<string|null>(null);
@@ -35,8 +35,12 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
  let status:string;
  try{status=pickupState(order);}catch{return <p role="alert" className="text-xs text-amber-700">Pickup state unavailable. Required schema is not installed; no action was saved.</p>;}
  const methodLabel=pickupPaymentMethodLabel(order);
+ const paymentLabel=status==="cancelled" && order.payment_status==="unpaid" ? "No payment recorded"
+   : testShop ? (order.payment_status==="paid" ? "Simulated payment confirmed" : "Simulated payment pending")
+   : pickupPaymentLabel(order);
  const collectedLabel=pickupCollectionLabel(order);
  const awaitingHandover=status==="ready_for_pickup" && order.payment_status==="paid";
+ const waitLabel=pickupWaitLabel(order);
  const needsFollowUp=!simulated && !testShop && order.delivery_type==="collection" && !!order.id &&
    !String(order.id).startsWith("FAKE-") && pickupNeedsUncollectedAttention(order);
  const callHref=simulated||testShop?null:customerCallHref(order);
@@ -46,6 +50,7 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
  const pendingPath=simulated ? null : MerchantApi.getPendingPickupCommandPath(apiOrder);
  const pending=pendingPath!==null;
  const handoverPending=pendingPath==="collect";
+ const paymentPending=pendingPath==="payment-confirmation" && (!busy || !activeAction);
  const canAct=simulated || pickupOrderingEnabled();
  const canStart=canAct && (simulated || readFresh);
  // Verification is never carried to another shop, order or revision.
@@ -107,15 +112,16 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
    }else setError(e instanceof Error?e.message:"Outcome unconfirmed.");
   }finally{setBusy(false);setActiveAction(null);}
  };
- return <div className={compact?"space-y-2 py-1":"space-y-2 py-2"} aria-busy={busy}>
+ return <div data-ticket-payment-tone={mobileCompact?(paymentPending?"attention":order.payment_status==="paid"?"paid":status==="ready_for_pickup"?"attention":"neutral"):undefined} className={compact?"space-y-2 py-1":"space-y-2 py-2"} aria-busy={busy}>
   {testShop&&!compact&&<p className="text-xs font-bold text-amber-800 dark:text-amber-200">TEST SHOP · simulated fulfillment</p>}
   {simulated && !compact && <p className="text-[10px] font-bold text-amber-900 dark:text-amber-200">Sample pickup · No real order</p>}
-  {!compact && !awaitingHandover && <p className="text-[12px] leading-5 font-semibold text-slate-700 dark:text-zinc-200">{queueSummary?null:<>Pickup · {status==="collected" ? "Collected" : status==="ready_for_pickup" ? "Ready" : status} · </>}{status==="cancelled"&&order.payment_status==="unpaid"?"No payment recorded":testShop?(order.payment_status==="paid"?"Simulated payment confirmed":"Simulated payment pending"):pickupPaymentLabel(order)}</p>}
-  {methodLabel&&<p className="text-xs font-semibold text-on-surface-variant">{methodLabel}</p>}
+  {compact && !recoveryOnly && !simulated && !paymentPending && <p data-ticket-payment-label className="text-[12px] font-medium text-on-surface-variant mb-1">{paymentLabel}</p>}
+  {!compact && !awaitingHandover && !paymentPending && <p className="text-[12px] leading-5 font-semibold text-slate-700 dark:text-zinc-200">{queueSummary?null:<>Pickup · {status==="collected" ? "Collected" : status==="ready_for_pickup" ? "Ready" : status} · </>}{paymentLabel}</p>}
+  {!paymentPending&&methodLabel&&<p data-ticket-method className="text-xs font-semibold text-on-surface-variant">{methodLabel}</p>}
   {collectedLabel&&<p className="text-xs font-semibold text-on-surface-variant">{collectedLabel}</p>}
-  {awaitingHandover && <p role="status" className="text-xs font-bold text-slate-800 dark:text-slate-100">{testShop?"Simulated payment · Awaiting simulated handover":"Paid · Awaiting handover"}</p>}
-  {!compact && <p className="text-xs">{testShop?pickupAmountLabel(order).replace("Pay at shop:","Simulated order total:"):status==="cancelled"?pickupAmountLabel(order).replace("Pay at shop:","Order total:"):status==="collected"?pickupAmountLabel(order).replace("Pay at shop:","Paid at shop:"):pickupAmountLabel(order)}</p>}
-  {!recoveryOnly && needsFollowUp ? <div className="text-xs text-amber-800 dark:text-amber-200 space-y-1">
+  {!paymentPending && awaitingHandover && <p data-ticket-handover role="status" className="text-xs font-bold text-slate-800 dark:text-slate-100">{testShop?"Simulated payment · Awaiting simulated handover":"Paid · Awaiting handover"}</p>}
+  {!compact && !paymentPending && <p className="text-xs">{pickupAmountLabel(order,testShop)}</p>}
+  {!paymentPending && !recoveryOnly && needsFollowUp ? <div className="text-xs text-amber-800 dark:text-amber-200 space-y-1">
     <p role="status" className="font-semibold">Ready · unpaid · 30+ min since last status update</p>
     <details>
       <summary className="min-h-11 content-center cursor-pointer font-bold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Follow up on unpaid pickup</summary>
@@ -127,14 +133,14 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
       </ol>
       <p className="leading-5">Waiting for the customer keeps this order Ready and unpaid. Confirm payment only after receiving it, then confirm handover only after giving them the food.</p>
     </details>
-  </div> : !compact && status==="ready_for_pickup" && order.payment_status==="unpaid" && (
+  </div> : !paymentPending && !compact && status==="ready_for_pickup" && order.payment_status==="unpaid" && (
     <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-200">
       {testShop?"Simulate payment before marking simulated handover. This is not revenue.":"Awaiting payment. Confirm payment before handing over food. Mark collected only after handover. Do not count this as revenue until payment and handover are confirmed."}
-      {pickupUnpaidWaitingMinutes(order)!==null && " · "+pickupUnpaidWaitingMinutes(order)+" min since last status update"}
+      {waitLabel && " · "+waitLabel}
     </p>
   )}
-  {!recoveryOnly && !needsFollowUp && callHref && <a className="text-xs underline" href={callHref}>Call customer: {"phone" in order && typeof order.phone==="string" ? order.phone : ""}</a>}
-  {!handoverPending && actions.length>0 && <div role="group" aria-label="Pickup order actions" className="flex flex-wrap w-full items-stretch gap-2 min-w-0">
+  {!recoveryOnly && !needsFollowUp && callHref && <a data-ticket-contact className="text-xs underline" href={callHref}>Call customer: {"phone" in order && typeof order.phone==="string" ? order.phone : ""}</a>}
+  {!paymentPending && !handoverPending && actions.length>0 && <div role="group" aria-label="Pickup order actions" className="flex flex-wrap w-full items-stretch gap-2 min-w-0">
     {actions.map(label=>{
       const reject=label==="Reject";
       const accept=label.startsWith("Accept");
@@ -145,6 +151,7 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
         onClick={()=>void act(label)}
         aria-label={reject ? (simulated ? "Reject fake order (reason required)" : "Reject order (reason required)") : accept ? "Accept order (starts preparing)" : label}
         aria-describedby={!canStart ? disabledHintId : undefined}
+        data-ticket-action={mobileCompact?(reject?"reject":ready?"ready":accept?"accept":label==="Confirm handover"?"handover":"payment"):undefined}
         title={reject ? "Reject — requires a reason" : simulated ? "TEST ONLY: local sample, no real order" : pickupOrderingEnabled() ? (readFresh?"Confirm actual order facts":"Refresh orders before starting a new action") : "Requires separately approved pickup database activation"}
         className={`${!confirmed?"disabled:opacity-50":""} min-h-11 rounded-xl inline-flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm shadow-sm disabled:cursor-not-allowed motion-safe:active:scale-[0.98] transition-transform motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
           ${confirmed ? "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : reject
@@ -155,27 +162,31 @@ export function PickupOrderActions({order,onSimulate,compact=false,recoveryOnly=
                 ? "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-[#c2410c] hover:bg-[#9a3412] text-white"
                 : "min-w-[min(8rem,100%)] flex-1 px-2 sm:px-3 bg-[#c2410c] hover:bg-[#9a3412] text-white"}` }
       >
-        {reject?<X size={17} strokeWidth={2.5} aria-hidden="true"/>:<>
+        {reject?<><X size={17} strokeWidth={2.5} aria-hidden="true"/>{mobileCompact&&<span className="lemo-reject-label">Reject</span>}</>:<>
           {busy&&activeAction===label?<Loader2 size={16} strokeWidth={2.5} aria-hidden="true" className="motion-safe:animate-spin"/>:(accept||ready)&&<Check size={16} strokeWidth={2.5} aria-hidden="true"/>}
-          <span className="min-w-0 [overflow-wrap:anywhere] text-center leading-snug">{busy&&activeAction===label?"Confirming…":confirmed?"Confirmed":accept?"Accept order":ready?"Mark ready":label}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere] text-center leading-snug">{busy&&activeAction===label?"Confirming…":confirmed?"Confirmed":accept?"Accept order":ready?"Mark ready":mobileCompact&&label==="Confirm cash received"?"Cash received":mobileCompact&&label==="Confirm card-machine payment"?"Card received":label}</span>
         </>}
       </button>;
     })}
   </div>}
   {busy && <p role="status" className="sr-only">{simulated ? "Simulating this step…" : "Confirming action…"}</p>}
-  {!simulated && canAct && pending && (handoverPending ? (
+  {paymentPending && !busy && <p role="alert" className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+    Payment confirmation pending for order #{merchantOrderReference(order)}. Do not take payment again.
+    {canAct ? " Retry the original confirmation before handover." : " Keep the order open and verify payment with the shop."}
+  </p>}
+  {!simulated && canAct && pending && !activeAction && (handoverPending || paymentPending ? (
     <>
-      {!busy && <p role="alert" className="text-xs font-semibold text-amber-800 dark:text-amber-200">Handover could not be confirmed for order #{merchantOrderReference(order)}. Retry only checks the original request for this same order; refresh to verify the latest status.</p>}
-      <button type="button" className="min-h-11 w-full rounded-xl bg-orange-500 px-3 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={busy || !isPresent} onClick={()=>void retry()}>Retry handover confirmation</button>
+      {handoverPending && !busy && <p role="alert" className="text-xs font-semibold text-amber-800 dark:text-amber-200">Handover could not be confirmed for order #{merchantOrderReference(order)}. Retry only checks the original request for this same order; refresh to verify the latest status.</p>}
+      <button type="button" className="min-h-11 w-full rounded-xl bg-orange-500 px-3 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={busy || !isPresent} onClick={()=>void retry()}>{paymentPending?"Retry payment confirmation":"Retry handover confirmation"}</button>
     </>
   ) : <button type="button" className="min-h-11 px-3 underline text-sm disabled:opacity-50" disabled={busy || !isPresent} onClick={()=>void retry()}>Retry previous action</button>)}
-  {error && <p role="alert">{error}</p>}
+  {error && !paymentPending && <p role="alert">{error}</p>}
   {showServerConfirmation && !busy && !error && (
     <p role="status" aria-live="polite" className="sr-only">
       Shop service confirmed: {confirmation!.action}. Refreshing orders.
     </p>
   )}
-  {!!actions.length && !canStart && <p id={disabledHintId} className="text-xs text-on-surface-variant">{canAct?"Refresh orders before starting a new action. An available retry checks only the previous request.":"Pickup changes are disabled pending database activation. Payment and actual handover are separate confirmations."}</p>}
+  {!!actions.length && !canStart && <p id={disabledHintId} data-paused-hint={!canAct||undefined} className="text-xs text-on-surface-variant">{canAct?"Refresh orders before starting a new action. An available retry checks only the previous request.":"Pickup changes are paused. Payment and actual handover are separate confirmations."}</p>}
   {simulated && !compact && <p className="text-[10px] text-amber-800 dark:text-amber-200">Test actions stay in this browser; no payment or order is saved.</p>}
  </div>;
 }

@@ -14,3 +14,19 @@ export async function merchantRequestDeadline<T>(
   ]);
  }finally{clearTimeout(timer);}
 }
+
+/** Retry a transient shop GET once inside its original deadline and identity fence. */
+export async function retryTransientShopRead<T>(
+ work:()=>Promise<T>, check:()=>void, transient:(error:unknown)=>boolean,
+ pause:()=>Promise<void>=()=>new Promise(resolve=>setTimeout(resolve,600)),
+):Promise<T>{
+ check();
+ try{return await work();}
+ catch(error){
+  check();
+  if(!transient(error))throw error;
+  await pause();
+  check();
+  return work();
+ }
+}

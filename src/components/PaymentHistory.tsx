@@ -85,13 +85,15 @@ export const PaymentHistory:React.FC<PaymentHistoryProps>=({
         <p className="text-[11px] text-on-surface-variant">Records for {currentShop?.name||"your shop"} (not a settlement report).</p>
         <div className="space-y-2">
           {pickupOrders.slice(0,limit).map(order=>{
+            const cancelled=(order.pickup_status ?? order.status)==="cancelled";
             const apiFlag=order.payment_status==="paid"?"Marked paid in Orders"
+              :cancelled && order.payment_status==="unpaid"?"No payment recorded"
               :order.payment_status==="unpaid"?"Payment not confirmed":"Payment status unavailable";
             return <article key={order.id} className="min-w-0 flex flex-wrap justify-between items-center gap-3 rounded-2xl bg-surface-container-low border border-outline-variant/15 p-4">
               <div className="min-w-0 space-y-1">
                 <p className="text-xs font-mono font-bold text-primary">#{String(order.id).slice(0,8).toUpperCase()}</p>
                 <p className="font-bold text-sm text-on-surface break-words">{order.customer_name||"Customer"}</p>
-                <p className="text-[11px] text-on-surface-variant">{merchantHistoryDate(order.created_at)} · Pickup · Pay at shop</p>
+                <p className="text-[11px] text-on-surface-variant">{merchantHistoryDate(order.created_at)} · {cancelled?"Cancelled pickup":"Pickup"}</p>
               </div>
               <div className="min-w-0 sm:text-right space-y-1">
                 <p className="text-sm font-bold text-on-surface">{orderValue(order.total_price)}</p>

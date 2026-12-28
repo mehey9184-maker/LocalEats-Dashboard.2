@@ -14,7 +14,8 @@ test("menu editor has no duplicate poll or catalog request; authoritative App ow
  const editor=readFileSync("src/components/MenuManagement.tsx","utf8");
  const app=readFileSync("src/App.tsx","utf8");
  assert.doesNotMatch(editor,/MerchantApi\.getMenuItems\(|setInterval\(refresh,120_000\)/);
- assert.match(app,/MerchantApi\.getMenuItems\(/);
+ assert.match(app,/MerchantApi\.getMenuItems\(menuReadShopId,force\)/);
+ assert.match(app,/onRetryMenu=\{\(\)=>void fetchAllMenuItems\(true\)\}/);
  assert.match(app,/window\.addEventListener\("merchant-menu-confirmed",refresh\)/);
  assert.match(editor,/selectMerchantMenuSnapshot\(/);
 });
