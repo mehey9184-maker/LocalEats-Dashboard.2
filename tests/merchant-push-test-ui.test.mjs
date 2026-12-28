@@ -21,8 +21,8 @@ test("Merchant Settings has a labeled test button, no artificial purchase or ord
  assert.match(app,/No customer order or payment is created/);
  assert.match(app,/role="status" aria-live="polite"/);
  assert.match(app,/relative z-10 pointer-events-auto min-h-11 cursor-pointer/);
- assert.match(app,/setPushTestStatus\("Test scheduled\. Minimize Chrome now/);
- assert.match(app,/Firebase accepted the test request\. Check for a Windows notification; delivery is not yet confirmed/);
+ assert.match(app,/setPushTestStatus\("Test scheduled\. Switch apps now/);
+ assert.match(app,/Firebase accepted the test request\. Delivery is unconfirmed/);
  assert.match(api,/POST|method:"POST"/);
  assert.match(api,/api\/v1\/push-subscriptions\/\$\{encodeURIComponent\(installationId\)\}\/test/);
  assert.doesNotMatch(api,/method:"POST"[\s\S]{0,130}order_id/);
@@ -50,14 +50,14 @@ test("sign-out uses the defined Firebase Auth instance before revoking the merch
  assert.doesNotMatch(signout,/(?<![\w.])auth\.currentUser/);
 });
 
-test("browser-only Windows check is separate from Firebase transport",()=>{
- assert.match(app,/const testWindowsNotificationLocally=async\(\)=>/);
+test("browser-only device check is separate from Firebase transport",()=>{
+ assert.match(app,/const testDeviceNotificationLocally=async\(\)=>/);
  assert.match(app,/Notification\.permission!=="granted"/);
  assert.match(app,/navigator\.serviceWorker\.getRegistration\("\/firebase-cloud-messaging-push-scope\/"\)/);
- assert.match(app,/registration\.showNotification\("LocalEats Windows check"/);
+ assert.match(app,/registration\.showNotification\("LocalEats device check"/);
  assert.match(app,/registration\.getNotifications\(\{tag\}\)/);
- assert.match(app,/Test Windows alert \(browser only\)/);
- const local=app.slice(app.indexOf("const testWindowsNotificationLocally=async()=>"),app.indexOf("const scheduleMerchantPushTest=()=>"));
+ assert.match(app,/Test device alert \(browser only\)/);
+ const local=app.slice(app.indexOf("const testDeviceNotificationLocally=async()=>"),app.indexOf("const scheduleMerchantPushTest=()=>"));
  assert.doesNotMatch(local,/MerchantApi|sendTestPushNotification|fetch\(/);
  assert.match(local,/No order or payment was created/);
 });

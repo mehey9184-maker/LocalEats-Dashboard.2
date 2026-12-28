@@ -30,6 +30,8 @@ test('only a paid Ready pickup shows the handover step on both ticket densities'
  for(const compact of [true,false]){
   const ready=render(PickupOrderActions,order,compact);
   assert.match(ready,/Paid · Awaiting handover/);
+  assert.doesNotMatch(ready,/Pay at shop: R/);
+  if(!compact)assert.match(ready,/Paid at shop: R 42\.00/);
   assert.match(ready,/<button type="button" aria-label="Confirm handover"/);
   assert.doesNotMatch(ready,/Confirm cash received|Confirm card-machine payment/);
  }

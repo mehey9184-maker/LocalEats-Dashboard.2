@@ -3,7 +3,7 @@ import {ChevronDown, ChevronUp, ShoppingBag} from "lucide-react";
 import {motion,AnimatePresence,useReducedMotion} from "framer-motion";
 import {isNamedTestShop,ticketItemSummary} from "../services/merchantPickupPresentation";
 import type {Shop,Order} from "../types";
-import {isPickupOrder,pickupPaymentLabel,merchantOrderReference} from "../services/merchantPickupPolicy";
+import {isPickupOrder,merchantOrderReference} from "../services/merchantPickupPolicy";
 import {PickupOrderActions} from "./PickupOrderActions";
 import {OrderArrival} from "./OrderArrival";
 import {OrderCustomerNote} from "./OrderCustomerNote";
@@ -54,7 +54,6 @@ function RealOrderTicket({order,style,index,renderRealOrder,shop,expanded,onTogg
    </p>
    <OrderCustomerNote order={order} compact={!roomy}/>
    {pickup && !expanded ? <div className={roomy?"rounded-xl bg-surface-container-low/50 p-2":"rounded-lg bg-surface-container-low/50 p-1.5"}>
-     {!roomy&&<p className="text-[12px] font-medium text-on-surface-variant mb-1">{testShop?(order.payment_status==="paid"?"Simulated payment confirmed":"Simulated payment pending"):pickupPaymentLabel(order)}</p>}
      <PickupOrderActions order={order} compact={!roomy} testShop={testShop}/>
    </div>:!pickup && !expanded ? <span className="text-[11px] text-on-surface-variant">Existing order · view details</span> : null}
    {expanded&&<div className="border-t border-outline-variant/15 pt-3 min-w-0" onClick={e=>e.stopPropagation()}>

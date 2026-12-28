@@ -783,7 +783,7 @@ function App() {
 
   // VAPID Push configuration moved to custom hook usePushNotifications
   const { pushEnabled, pushBusy, requestPushPermissions, disablePushNotifications } = usePushNotifications(false);
-  // Delay by seven seconds so the merchant can minimize Chrome before
+  // Delay by seven seconds so the merchant can switch apps before
   // observing a real background test. No real order or payment is created.
   const [pushTestState,setPushTestState]=useState<"idle"|"countdown"|"sending">("idle");
   const [pushTestStatus,setPushTestStatus]=useState("");
@@ -791,19 +791,19 @@ function App() {
   const [localPushTestStatus,setLocalPushTestStatus]=useState("");
   const pushTestTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   useEffect(()=>()=>{if(pushTestTimer.current)clearTimeout(pushTestTimer.current);},[]);
-  // Separate browser/Windows display from Firebase transport and the API.
+  // Separate device display from Firebase transport and the API.
   // Only an explicit click creates this local test notification.
-  const testWindowsNotificationLocally=async()=>{
+  const testDeviceNotificationLocally=async()=>{
     if(localPushTestBusy)return;
     setLocalPushTestBusy(true);
     setLocalPushTestStatus("Checking this browser's notification permission…");
     try{
       if(!("Notification" in window) || !("serviceWorker" in navigator)){
-        setLocalPushTestStatus("Chrome notification support is unavailable here.");
+        setLocalPushTestStatus("This browser does not support notifications. Keep Orders open.");
         return;
       }
       if(Notification.permission!=="granted"){
-        setLocalPushTestStatus("Chrome notifications are not allowed for this website. Check the lock icon in the address bar.");
+        setLocalPushTestStatus("Allow notifications in browser and device settings, then try again.");
         return;
       }
       const registration=await navigator.serviceWorker.getRegistration("/firebase-cloud-messaging-push-scope/");
@@ -811,17 +811,17 @@ function App() {
         setLocalPushTestStatus("The LocalEats Firebase background service worker is not active. Re-open the dashboard and register push again.");
         return;
       }
-      const tag="localeats-local-windows-check-"+Date.now();
-      await registration.showNotification("LocalEats Windows check",{
-        body:"Browser-only test; Firebase was not contacted. No order or payment was created.",
+      const tag="localeats-local-device-check-"+Date.now();
+      await registration.showNotification("LocalEats device check",{
+        body:"Local test only. Firebase was not contacted. No order or payment was created.",
         icon:"/pwa-icon-192.png",badge:"/notification-badge.png",tag,data:{type:"merchant_push_test"}
       });
       const visible=await registration.getNotifications({tag});
       setLocalPushTestStatus(visible.length>0
-        ? "Chrome created a local notification. Did Windows show it? If not, check Windows Do Not Disturb and Chrome notification settings."
-        : "Chrome accepted the local test call, but the notification was not found. Check Windows and Chrome notification settings.");
+        ? "Local alert created. If you missed it, check Do Not Disturb and browser notification settings."
+        : "No local alert found. Check browser and device notification settings.");
     }catch{
-      setLocalPushTestStatus("Chrome could not create a local notification. Check browser and Windows notification permissions.");
+      setLocalPushTestStatus("Local alert failed. Check browser and device notification permissions.");
     }finally{
       setLocalPushTestBusy(false);
     }
@@ -843,8 +843,8 @@ function App() {
       toast.error("Register push notifications first.");return;
     }
     setPushTestState("countdown");
-    setPushTestStatus("Test scheduled. Minimize Chrome now; sending in 7 seconds.");
-    toast.info("Sending a test in 7 seconds. Switch tabs or minimize Chrome now.");
+    setPushTestStatus("Test scheduled. Switch apps now. Sending in 7 seconds.");
+    toast.info("Sending a test in 7 seconds. Switch apps now.");
     const generation=merchantPushIntentGeneration();
     pushTestTimer.current=setTimeout(async()=>{
       pushTestTimer.current=null;
@@ -858,8 +858,8 @@ function App() {
       setPushTestStatus("Contacting Firebase for this device…");
       try{
         await MerchantApi.sendTestPushNotification(installation!);
-        setPushTestStatus("Firebase accepted the test request. Check for a Windows notification; delivery is not yet confirmed.");
-        toast.success("Firebase accepted the test. Did a Windows notification appear?");
+        setPushTestStatus("Firebase accepted the test request. Delivery is unconfirmed. Check this device for the alert.");
+        toast.success("Firebase accepted the test. Did this device show an alert?");
       }catch(error){
         const message=error instanceof Error?error.message:"Test alert could not be sent.";
         setPushTestStatus(message);
@@ -1269,7 +1269,7 @@ function App() {
         if(!owned)return;
         if(payload.data?.type==="pickup_new_order")void fetchOrders();
         if(payload.data?.type==="merchant_push_test")
-          toast.success("Test push reached this open dashboard. Background alerts still need a Windows check.");
+          toast.success("Test push reached this open dashboard. Test again with the dashboard in the background.");
       });
     }).then(fn=>{
       if (typeof fn !== "function") return;
@@ -2306,8 +2306,8 @@ function App() {
           kitchenMode ? "pt-4 pb-6" : "pt-[72px] md:pt-20 pb-28 md:pb-10",
         )}
       >
-        {currentShop && !currentShop.is_active && !kitchenMode && (
-          <MerchantAvailabilityNotice
+        {currentShop && !kitchenMode && (
+          <MerchantAvailabilityNotice available={currentShop.is_active===true} orderingEnabled={pickupOrderingEnabled()}
              onOpen={async () => {
                 const newStatus = true;
 
@@ -2336,6 +2336,13 @@ function App() {
         )}
         <div className="w-full">
             <React.Suspense fallback={<DashboardSkeleton />}>
+              {activeTab === "dashboard" && currentShop && !kitchenMode && pickupOrderingEnabled() && !pushEnabled && !pushBusy && (
+                <div className="mb-3 flex flex-wrap items-center justify-center gap-x-3 text-xs text-on-surface-variant">
+                  <span>Background alerts are off on this device. Keep Orders open.</span>
+                  <button type="button" className="min-h-11 font-semibold text-primary"
+                    onClick={()=>{setSettingsCategory("preferences");setActiveTab("settings");}}>Set up alerts</button>
+                </div>
+              )}
               {activeTab === "dashboard" && (
                 <DashboardOverview
                   orders={orders}
@@ -2365,6 +2372,7 @@ function App() {
                   shops={shops}
                   user={user}
                   menuSnapshot={{...menuReadStatus,items:menuItems}}
+                  onRetryMenu={()=>void fetchAllMenuItems(true)}
                 />
               )}
               {activeTab === "orders" && (
@@ -3732,10 +3740,10 @@ function App() {
                         </button>
                         {pushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs font-medium leading-relaxed text-on-surface-variant">{pushTestStatus}</p>}
                         <button type="button" disabled={localPushTestBusy || pushBusy}
-                          onClick={()=>{void testWindowsNotificationLocally();}}
+                          onClick={()=>{void testDeviceNotificationLocally();}}
                           className="min-h-10 cursor-pointer rounded-xl border border-outline-variant/40 bg-surface-container-high px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
-                          aria-label="Test Windows notifications locally without Firebase">
-                          {localPushTestBusy?"Checking Windows alerts…":"Test Windows alert (browser only)"}
+                          aria-label="Test local notifications on this device without Firebase">
+                          {localPushTestBusy?"Checking device alerts…":"Test device alert (browser only)"}
                         </button>
                         {localPushTestStatus && <p role="status" aria-live="polite" className="max-w-sm text-right text-xs font-medium leading-relaxed text-on-surface-variant">{localPushTestStatus}</p>}
                       </div>
