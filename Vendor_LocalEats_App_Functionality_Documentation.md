@@ -1,5 +1,13 @@
 # LocalEats Vendor App - Functionality & Architecture Documentation
 
+## Pickup payment and menu recovery review · 28 December 2026
+
+The local branch starts at Merchant main a62c3d2. A failed menu read offers Retry menu through the existing shop coordinator. Add stays unavailable until the menu is verified. Shop availability and pickup pauses are explained separately. Older pickup times use South African time.
+
+Both ticket layouts distinguish an unpaid order, a pending confirmation, a paid order awaiting handover and a cancelled order. If the shop loses the payment response, staff see guidance to avoid taking money twice. The retry reuses the saved command. The shop confirms handover separately after payment. Payment history reflects the recorded state of each order.
+
+An optional browser test exercises Customer and Merchant components through the compiled API and a disposable local database. The changes leave API runtime code, SQL, access controls and hosted configuration untouched.
+
 ## Security consolidation — 2026-12-24 (candidate; not deployed)
 The repository Firestore rules now preserve protected fields against deletion, insertion and modification; remove status-only public rider-pool reads; prevent merchant changes to server-owned delivery state; limit raw rider profiles to canonical UID ownership; and bind chat roles and IDs to the canonical order and shop. Pickup continues through the authenticated authoritative API. Deferred delivery requires a separately authorized minimal offer/telemetry projection and any legacy rider-ID compatibility review before activation. Real deployed Firebase rules have not been inspected or changed: this candidate requires separate staging/deployment approval. Both HTML receipt templates encode dynamic values and use a script-disabled print iframe. Browser print queue v2 removes unowned legacy jobs, scopes new jobs to authenticated UID and exact API-verified shop, and fences stale operations; it is not encrypted-at-rest storage. Push privacy uses a durable active installation generation and rejects stale/unbound alerts; authoritative order reconciliation remains. See [the security verification record](docs/MERCHANT_SECURITY_CONSOLIDATION_20261224.md).
 

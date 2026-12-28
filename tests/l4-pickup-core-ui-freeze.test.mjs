@@ -19,16 +19,19 @@ import { readFileSync } from 'node:fs';
 const freeze={
  // Owner-approved update dialog: compact notice and modal only; all unaffected fingerprints remain exact.
  // Approved High reliability repair: two warning styles extracted verbatim, staged updater adds guarded status.
- 'src/App.tsx': [516,'9f84d535'],
+ // Local review only. Background alert guidance adds one wrapper and one setup button.
+ 'src/App.tsx': [518,'72ff0cdf'],
  'src/components/MerchantOrderReadWarning.tsx': [2,'594beb14'],
  'src/components/MerchantUpdateProgress.tsx': [26,'31a4849a'],
  'src/components/ShopProfile.tsx': [101,'c3a5016e'],
  'src/components/OnboardingTour.tsx': [23,'1049ddad'],
- 'src/components/MenuManagement.tsx': [121,'d53d9744'],
+ // Failed menu read only. Replace two notices with one group, its text and a retry button.
+ 'src/components/MenuManagement.tsx': [122,'8427cd81'],
  'src/components/Marketing.tsx': [246,'13f2c59f'],
  'src/components/OrdersFocusedWorkspace.tsx': [67,'4b00c149'],
  // F1 owner-approved: remove redundant mobile-only stage tabs and hide only empty mobile lanes.
- 'src/components/OrdersStyleBoard.tsx': [33,'3188a1b7'],
+ // Compact payment label moved unchanged into PickupOrderActions to share its pending state.
+ 'src/components/OrdersStyleBoard.tsx': [32,'809dce7f'],
  'src/components/MerchantMobileNavigation.tsx': [16,'7d07c90f'],
  'src/components/OrdersManagement.tsx': [657,'2401913a'],
  'src/components/DashboardOverview.tsx': [253,'b494637c'],

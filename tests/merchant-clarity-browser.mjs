@@ -32,7 +32,7 @@ try {
       if(width<768 && ["Payments","Settings"].includes(name))await page.getByRole("button",{name:"More",exact:true}).click();
       await page.getByRole("button",{name,exact:true}).click();
     };
-    await page.goto(origin+"/tests/merchant-refinement-fixture.html");
+    await page.goto(origin+"/tests/merchant-refinement-fixture.html?menuFailed");
     await page.getByText("Summary of loaded orders, not full sales history.").waitFor();
     await page.getByRole("button",{name:"Detailed",exact:true}).click();
     assert.equal(await page.getByRole("button",{name:"Detailed",exact:true}).getAttribute("aria-pressed"),"true");
@@ -52,6 +52,16 @@ try {
     await noOverflow();
     await page.getByRole("button",{name:/A · Original/}).click();
     await tab("Menu");
+    const retry=page.getByRole("button",{name:"Retry menu",exact:true});
+    await retry.waitFor();
+    assert.equal(await page.getByText(/Menu could not be verified/).count(),1);
+    assert.equal(await page.getByText(/No menu items found/).count(),0);
+    assert.equal(await page.getByRole("button",{name:"Add item",exact:true}).isDisabled(),true);
+    assert.equal(await page.getByText(/Extra cheese, polony/).count(),0);
+    assert.ok((await retry.boundingBox()).height>=44);
+    await noOverflow();
+    await retry.click();
+    await retry.waitFor({state:"detached"});
     // Opening the editor is not enough: the producer's ready snapshot must actually render.
     await page.getByRole("heading",{name:"Extra cheese, polony and Russian with crispy chips",exact:true}).waitFor();
     assert.equal(await page.getByText("Loading menu…",{exact:true}).count(),0);
@@ -74,7 +84,7 @@ try {
     assert.equal(await page.getByRole("button",{name:/Save hours/i}).count(),0);
     await noOverflow();
     assert.deepEqual(errors,[]);assert.equal(writes,0);
-    console.log("PASS "+width+"px: Home, both Orders layouts, menu editor, payment facts, single proposed subscription and read-only hours. Zero network writes; "+requests+" external resource attempts blocked.");
+    console.log("PASS "+width+"px: Home, both Orders layouts, failed menu, retry, menu editor, payment facts, single proposed subscription and read-only hours. Zero network writes; "+requests+" external resource attempts blocked.");
     await context.close();
   }
 } finally{await browser?.close();await server.close();}

@@ -75,12 +75,17 @@ export function pickupPaymentLabel(order:unknown):string {
  if(!isPickupOrder(value))return value.payment_status==="paid" ? "Paid" : value.payment_status==="unpaid" ? "Unpaid" : "Payment status unavailable";
  return value.payment_status==="paid" ? "Paid at shop" : value.payment_status==="unpaid" ? "Unpaid · pay at shop" : "Payment status unavailable";
 }
-export function pickupAmountLabel(order:unknown):string {
+export function pickupAmountLabel(order:unknown,testShop=false):string {
  const value=asSnapshot(order);
  if(!isPickupOrder(value) || typeof value.total_price!=="number" || !Number.isFinite(value.total_price) || value.total_price<0)
   throw new Error("Pickup payable amount is unavailable.");
  const fee=typeof value.service_fee==="number" && Number.isFinite(value.service_fee) && value.service_fee>=0 ? `R ${value.service_fee.toFixed(2)}` : "unavailable";
- return `Pay at shop: R ${value.total_price.toFixed(2)} · Pickup service fee: ${fee}`;
+ const status=value.pickup_status ?? value.status;
+ const label=testShop ? "Simulated order total"
+  : status==="cancelled" ? "Order total"
+  : value.payment_status==="paid" ? "Paid at shop"
+  : value.payment_status==="unpaid" ? "Pay at shop" : "Order total";
+ return `${label}: R ${value.total_price.toFixed(2)} · Pickup service fee: ${fee}`;
 }
 
 // Pickup display matches Customer Track pickup and the home mini-tracker. Full ID remains authoritative.
